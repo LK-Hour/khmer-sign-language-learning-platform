@@ -32,6 +32,8 @@ export interface ContributionDetail extends ContributionListItem {
   user_id: string | null;
   guest_id: string | null;
   reviewed_by: string | null;
+  /** Display name of the admin who reviewed it (null if unreviewed or deleted). */
+  reviewer_name: string | null;
   reviewed_at: string | null;
   rejection_reason: string | null;
 }

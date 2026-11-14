@@ -17,6 +17,7 @@ import {
   filterContributionsByStatus,
   type ContributionStatusFilter as StatusFilter,
 } from "./contributionFilters";
+import { useTranslation } from "@/i18n/useTranslation";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -39,6 +40,7 @@ export default function ContributionReviewList({
   onRetry,
   onReview,
 }: ContributionReviewListProps) {
+  const { t } = useTranslation();
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("pending");
 
   const handleFilterChange = useCallback(
@@ -71,7 +73,7 @@ export default function ContributionReviewList({
         <Typography
           sx={{ fontSize: "0.875rem", color: "text.secondary" }}
         >
-          Select a word from the tree to view contributions.
+          {t("CONTRIBUTION.SELECT_WORD_HINT")}
         </Typography>
       </Box>
     );
@@ -113,33 +115,33 @@ export default function ContributionReviewList({
           exclusive
           onChange={handleFilterChange}
           size="small"
-          aria-label="Filter by status"
+          aria-label={t("CONTRIBUTION.FILTER_BY_STATUS")}
         >
           <ToggleButton
             value="all"
             sx={{ textTransform: "none", fontSize: "0.75rem", px: 1.5 }}
           >
-            All ({contributions.length})
+            {t("CONTRIBUTION.TAB_ALL")} ({contributions.length})
           </ToggleButton>
           <ToggleButton
             value="pending"
             sx={{ textTransform: "none", fontSize: "0.75rem", px: 1.5 }}
           >
-            Pending (
+            {t("CONTRIBUTION.STATUS_PENDING")} (
             {contributions.filter((c) => c.status === "pending").length})
           </ToggleButton>
           <ToggleButton
             value="approved"
             sx={{ textTransform: "none", fontSize: "0.75rem", px: 1.5 }}
           >
-            Approved (
+            {t("CONTRIBUTION.STATUS_APPROVED")} (
             {contributions.filter((c) => c.status === "approved").length})
           </ToggleButton>
           <ToggleButton
             value="rejected"
             sx={{ textTransform: "none", fontSize: "0.75rem", px: 1.5 }}
           >
-            Rejected (
+            {t("CONTRIBUTION.STATUS_REJECTED")} (
             {contributions.filter((c) => c.status === "rejected").length})
           </ToggleButton>
         </ToggleButtonGroup>
@@ -155,9 +157,13 @@ export default function ContributionReviewList({
             py: 4,
           }}
         >
-          {contributions.length === 0
-            ? "No contributions for this word."
-            : `No ${statusFilter} contributions for this word.`}
+          {contributions.length === 0 || statusFilter === "all"
+            ? t("CONTRIBUTION.EMPTY_WORD")
+            : statusFilter === "pending"
+              ? t("CONTRIBUTION.EMPTY_PENDING")
+              : statusFilter === "approved"
+                ? t("CONTRIBUTION.EMPTY_APPROVED")
+                : t("CONTRIBUTION.EMPTY_REJECTED")}
         </Typography>
       ) : (
         <Stack spacing={2}>

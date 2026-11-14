@@ -23,7 +23,9 @@ import Close from "@mui/icons-material/Close";
 
 import { ApiError } from "@/utils/api/client";
 import { resolveApiAssetUrl } from "@/features/finger-spelling/api/config";
-import { useLocale } from "@/i18n/locale-context";
+import type { Locale } from "@/i18n/config";
+import type { TranslationKey } from "@/i18n/translations";
+import { useTranslation } from "@/i18n/useTranslation";
 
 import type { ContributionDetail } from "../api/contributionsAdminApi";
 import * as contributionsApi from "../api/contributionsAdminApi";
@@ -36,10 +38,16 @@ interface ContributionReviewPageProps {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-function formatDateTime(dateStr: string | null | undefined): string {
+const STATUS_LABEL_KEYS: Record<string, TranslationKey> = {
+  pending: "CONTRIBUTION.STATUS_PENDING",
+  approved: "CONTRIBUTION.STATUS_APPROVED",
+  rejected: "CONTRIBUTION.STATUS_REJECTED",
+};
+
+function formatDateTime(dateStr: string | null | undefined, locale: Locale): string {
   if (!dateStr) return "—";
   const date = new Date(dateStr);
-  return date.toLocaleString("en-US", {
+  return date.toLocaleString(locale === "kh" ? "km-KH" : "en-US", {
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -67,7 +75,9 @@ export default function ContributionReviewPage({
   contributionId,
 }: ContributionReviewPageProps) {
   const router = useRouter();
-  const locale = useLocale();
+  const { t, locale } = useTranslation();
+  const statusLabel = (status: string) =>
+    STATUS_LABEL_KEYS[status] ? t(STATUS_LABEL_KEYS[status]) : status;
 
   // Data state
   const [contribution, setContribution] = useState<ContributionDetail | null>(null);
@@ -94,11 +104,11 @@ export default function ContributionReviewPage({
       const data = await contributionsApi.getContribution(contributionId);
       setContribution(data);
     } catch (err) {
-      setError(loadErrorState(err, "Failed to load contribution details"));
+      setError(loadErrorState(err, t("CONTRIBUTION.DETAIL_LOAD_FAILED")));
     } finally {
       setLoading(false);
     }
-  }, [contributionId]);
+  }, [contributionId, t]);
 
   useEffect(() => {
     fetchContribution();
@@ -120,7 +130,7 @@ export default function ContributionReviewPage({
       setActionError(
         err instanceof ApiError
           ? err.message
-          : "Failed to approve contribution",
+          : t("CONTRIBUTION.APPROVE_FAILED"),
       );
     } finally {
       setActionLoading(false);
@@ -129,7 +139,7 @@ export default function ContributionReviewPage({
 
   const handleReject = async () => {
     if (!rejectionReason.trim()) {
-      setActionError("Rejection reason is required.");
+      setActionError(t("CONTRIBUTION.REJECTION_REQUIRED"));
       return;
     }
     setActionLoading(true);
@@ -144,7 +154,7 @@ export default function ContributionReviewPage({
       setActionError(
         err instanceof ApiError
           ? err.message
-          : "Failed to reject contribution",
+          : t("CONTRIBUTION.REJECT_FAILED"),
       );
     } finally {
       setActionLoading(false);
@@ -182,9 +192,10 @@ export default function ContributionReviewPage({
           onClick={handleBack}
           sx={{ mb: 2, textTransform: "none" }}
         >
-          Back to Contributions
+          {t("CONTRIBUTION.BACK_TO_LIST")}
         </Button>
-        <LoadError error={error || "Contribution not found"} onRetry={fetchContribution} />
+        <LoadError error={error || t("CONTRIBUTION.NOT_FOUND")}
+          onRetry={() => fetchContribution()} />
       </Box>
     );
   }
@@ -210,7 +221,7 @@ export default function ContributionReviewPage({
         onClick={handleBack}
         sx={{ mb: 3, textTransform: "none" }}
       >
-        Back to Contributions
+        {t("CONTRIBUTION.BACK_TO_LIST")}
       </Button>
 
       {/* Page Title */}
@@ -219,13 +230,13 @@ export default function ContributionReviewPage({
         sx={{ alignItems: "center", mb: 3, gap: 2, flexWrap: "wrap" }}
       >
         <Typography variant="h4">
-          Review Contribution
+          {t("CONTRIBUTION.REVIEW_TITLE")}
         </Typography>
         <Chip
-          label={contribution.status}
+          label={statusLabel(contribution.status)}
           color={getStatusColor(contribution.status)}
           size="small"
-          sx={{ fontWeight: 600, textTransform: "capitalize" }}
+          sx={{ fontWeight: 600 }}
         />
       </Stack>
 
@@ -247,7 +258,7 @@ export default function ContributionReviewPage({
         <Card>
           <CardContent sx={{ p: 3 }}>
             <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 2 }}>
-              Contributed Media
+              {t("CONTRIBUTION.CONTRIBUTED_MEDIA")}
             </Typography>
 
             {mediaUrl && !videoError ? (
@@ -271,13 +282,13 @@ export default function ContributionReviewPage({
                     }}
                     src={mediaUrl}
                   >
-                    Your browser does not support the video tag.
+                    {t("CONTRIBUTION.VIDEO_NOT_SUPPORTED")}
                   </video>
                 ) : (
                   <Box
                     component="img"
                     src={mediaUrl}
-                    alt={`Contribution by ${contribution.contributor_name}`}
+                    alt={t("CONTRIBUTION.MEDIA_ALT").replace("{name}", contribution.contributor_name)}
                     onError={() => setVideoError(true)}
                     sx={{
                       width: "100%",
@@ -299,8 +310,8 @@ export default function ContributionReviewPage({
               >
                 <Typography sx={{ fontSize: "0.875rem", color: "text.secondary" }}>
                   {videoError
-                    ? "Media file not available or failed to load"
-                    : "No media file attached to this contribution"}
+                    ? t("CONTRIBUTION.MEDIA_FAILED")
+                    : t("CONTRIBUTION.MEDIA_NONE")}
                 </Typography>
               </Box>
             )}
@@ -311,43 +322,49 @@ export default function ContributionReviewPage({
         <Card>
           <CardContent sx={{ p: 3 }}>
             <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 2 }}>
-              Contribution Details
+              {t("CONTRIBUTION.DETAILS_TITLE")}
             </Typography>
 
             <Stack spacing={2}>
               {/* Contributor Info */}
-              <DetailRow label="Contributor" value={contribution.contributor_name} />
+              <DetailRow label={t("CONTRIBUTION.FIELD_CONTRIBUTOR")} value={contribution.contributor_name} />
               <DetailRow
-                label="User ID"
-                value={contribution.user_id ?? "Guest"}
+                label={t("CONTRIBUTION.FIELD_USER_ID")}
+                value={contribution.user_id ?? t("CONTRIBUTION.GUEST")}
               />
               {contribution.guest_id && (
-                <DetailRow label="Guest ID" value={contribution.guest_id} />
+                <DetailRow label={t("CONTRIBUTION.FIELD_GUEST_ID")} value={contribution.guest_id} />
               )}
 
               <Divider />
 
               {/* Word Reference */}
-              <DetailRow label="Word (Khmer)" value={contribution.word_kh} />
-              <DetailRow label="Word (English)" value={contribution.word_en ?? "—"} />
-              <DetailRow label="Word ID" value={String(contribution.word_id)} />
+              <DetailRow label={t("CONTRIBUTION.FIELD_WORD_KH")} value={contribution.word_kh} />
+              <DetailRow label={t("CONTRIBUTION.FIELD_WORD_EN")} value={contribution.word_en ?? "—"} />
+              <DetailRow label={t("CONTRIBUTION.FIELD_WORD_ID")} value={String(contribution.word_id)} />
 
               <Divider />
 
               {/* Status & Review */}
-              <DetailRow label="Status" value={contribution.status} />
+              <DetailRow
+                label={t("CONTRIBUTION.FIELD_STATUS")}
+                value={statusLabel(contribution.status)}
+              />
               {contribution.reviewed_by && (
-                <DetailRow label="Reviewed By" value={contribution.reviewed_by} />
+                <DetailRow
+                  label={t("CONTRIBUTION.FIELD_REVIEWED_BY")}
+                  value={contribution.reviewer_name ?? t("CONTRIBUTION.UNKNOWN_ADMIN")}
+                />
               )}
               {contribution.reviewed_at && (
                 <DetailRow
-                  label="Reviewed At"
-                  value={formatDateTime(contribution.reviewed_at)}
+                  label={t("CONTRIBUTION.FIELD_REVIEWED_AT")}
+                  value={formatDateTime(contribution.reviewed_at, locale)}
                 />
               )}
               {contribution.rejection_reason && (
                 <DetailRow
-                  label="Rejection Reason"
+                  label={t("CONTRIBUTION.FIELD_REJECTION_REASON")}
                   value={contribution.rejection_reason}
                 />
               )}
@@ -356,8 +373,8 @@ export default function ContributionReviewPage({
 
               {/* Timestamps */}
               <DetailRow
-                label="Created At"
-                value={formatDateTime(contribution.created_at)}
+                label={t("CONTRIBUTION.FIELD_CREATED_AT")}
+                value={formatDateTime(contribution.created_at, locale)}
               />
             </Stack>
           </CardContent>
@@ -369,7 +386,7 @@ export default function ContributionReviewPage({
         <Card sx={{ mt: 3 }}>
           <CardContent sx={{ p: 3 }}>
             <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 2 }}>
-              Review Actions
+              {t("CONTRIBUTION.REVIEW_ACTIONS")}
             </Typography>
 
             {!showRejectForm ? (
@@ -388,7 +405,7 @@ export default function ContributionReviewPage({
                   onClick={handleApprove}
                   sx={{ textTransform: "none", fontWeight: 600 }}
                 >
-                  Approve
+                  {t("CONTRIBUTION.APPROVE")}
                 </Button>
                 <Button
                   variant="contained"
@@ -398,14 +415,14 @@ export default function ContributionReviewPage({
                   onClick={() => setShowRejectForm(true)}
                   sx={{ textTransform: "none", fontWeight: 600 }}
                 >
-                  Reject
+                  {t("CONTRIBUTION.REJECT")}
                 </Button>
               </Stack>
             ) : (
               <Stack spacing={2}>
                 <TextField
-                  label="Rejection Reason"
-                  placeholder="Enter the reason for rejecting this contribution..."
+                  label={t("CONTRIBUTION.FIELD_REJECTION_REASON")}
+                  placeholder={t("CONTRIBUTION.REJECTION_PLACEHOLDER")}
                   multiline
                   minRows={3}
                   maxRows={6}
@@ -417,7 +434,7 @@ export default function ContributionReviewPage({
                   error={Boolean(actionError && !rejectionReason.trim())}
                   helperText={
                     !rejectionReason.trim() && actionError
-                      ? "Rejection reason is required"
+                      ? t("CONTRIBUTION.REJECTION_REQUIRED")
                       : undefined
                   }
                 />
@@ -436,7 +453,7 @@ export default function ContributionReviewPage({
                     onClick={handleReject}
                     sx={{ textTransform: "none", fontWeight: 600 }}
                   >
-                    Confirm Rejection
+                    {t("CONTRIBUTION.CONFIRM_REJECTION")}
                   </Button>
                   <Button
                     variant="outlined"
@@ -445,7 +462,7 @@ export default function ContributionReviewPage({
                     onClick={handleCancelReject}
                     sx={{ textTransform: "none", fontWeight: 600 }}
                   >
-                    Cancel
+                    {t("CONTRIBUTION.CANCEL")}
                   </Button>
                 </Stack>
               </Stack>

@@ -84,6 +84,7 @@ def _build_contribution_detail(contribution: WordDetectionContribution) -> Contr
         user_id=contribution.user_id,
         guest_id=contribution.guest_id,
         reviewed_by=contribution.reviewed_by,
+        reviewer_name=contribution.reviewer.display_name if contribution.reviewer else None,
         reviewed_at=contribution.reviewed_at,
         rejection_reason=contribution.rejection_reason,
     )
@@ -260,6 +261,7 @@ def get_contribution(
                 joinedload(WordDetectionContribution.user),
                 joinedload(WordDetectionContribution.word),
                 joinedload(WordDetectionContribution.contribution_media),
+                joinedload(WordDetectionContribution.reviewer),
             )
             .where(WordDetectionContribution.id == contribution_id)
         )
@@ -291,6 +293,7 @@ def approve_contribution(
                 joinedload(WordDetectionContribution.user),
                 joinedload(WordDetectionContribution.word),
                 joinedload(WordDetectionContribution.contribution_media),
+                joinedload(WordDetectionContribution.reviewer),
             )
             .where(WordDetectionContribution.id == contribution_id)
         )
@@ -336,6 +339,7 @@ def reject_contribution(
                 joinedload(WordDetectionContribution.user),
                 joinedload(WordDetectionContribution.word),
                 joinedload(WordDetectionContribution.contribution_media),
+                joinedload(WordDetectionContribution.reviewer),
             )
             .where(WordDetectionContribution.id == contribution_id)
         )

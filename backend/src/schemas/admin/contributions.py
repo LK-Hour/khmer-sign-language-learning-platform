@@ -53,6 +53,7 @@ class ContributionDetail(ContributionListItem):
     user_id: UUID | None = None
     guest_id: str | None = None
     reviewed_by: UUID | None = None
+    reviewer_name: str | None = None
     reviewed_at: datetime | None = None
     rejection_reason: str | None = None
 

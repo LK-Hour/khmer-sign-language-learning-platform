@@ -20,6 +20,7 @@ import * as contributionsApi from "../api/contributionsAdminApi";
 import { resolveApiAssetUrl } from "@/features/finger-spelling/api/config";
 import StatusChip from "../components/shared/StatusChip";
 import type { StatusVariant } from "../components/shared/StatusChip";
+import { useTranslation } from "@/i18n/useTranslation";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -59,6 +60,7 @@ export default function ContributionReviewCard({
   onReviewSuccess,
   onReview,
 }: ContributionReviewCardProps) {
+  const { t } = useTranslation();
   const [showRejectInput, setShowRejectInput] = useState(false);
   const [rejectionReason, setRejectionReason] = useState("");
   const [loading, setLoading] = useState(false);
@@ -91,16 +93,16 @@ export default function ContributionReviewCard({
       onReviewSuccess();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Failed to approve contribution",
+        err instanceof Error ? err.message : t("CONTRIBUTION.APPROVE_FAILED"),
       );
     } finally {
       setLoading(false);
     }
-  }, [contribution.id, onReviewSuccess]);
+  }, [contribution.id, onReviewSuccess, t]);
 
   const handleReject = useCallback(async () => {
     if (!rejectionReason.trim()) {
-      setError("Rejection reason is required.");
+      setError(t("CONTRIBUTION.REJECTION_REQUIRED"));
       return;
     }
     setLoading(true);
@@ -115,12 +117,12 @@ export default function ContributionReviewCard({
       onReviewSuccess();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Failed to reject contribution",
+        err instanceof Error ? err.message : t("CONTRIBUTION.REJECT_FAILED"),
       );
     } finally {
       setLoading(false);
     }
-  }, [contribution.id, rejectionReason, onReviewSuccess]);
+  }, [contribution.id, rejectionReason, onReviewSuccess, t]);
 
   const handleCancelReject = useCallback(() => {
     setShowRejectInput(false);
@@ -159,7 +161,7 @@ export default function ContributionReviewCard({
               }}
               src={videoUrl}
             >
-              Your browser does not support the video tag.
+              {t("CONTRIBUTION.VIDEO_NOT_SUPPORTED")}
             </video>
           </Box>
         )}
@@ -174,7 +176,7 @@ export default function ContributionReviewCard({
             }}
           >
             <Typography sx={{ fontSize: "0.75rem", color: "text.secondary" }}>
-              Video file not available
+              {t("CONTRIBUTION.VIDEO_UNAVAILABLE")}
             </Typography>
           </Box>
         )}
@@ -226,7 +228,7 @@ export default function ContributionReviewCard({
                 onClick={() => onReview(contribution.id)}
                 sx={{ textTransform: "none", fontWeight: 600, alignSelf: "flex-start" }}
               >
-                Review Full Page
+                {t("CONTRIBUTION.REVIEW_FULL_PAGE")}
               </Button>
             )}
             {!showRejectInput ? (
@@ -246,7 +248,7 @@ export default function ContributionReviewCard({
                   onClick={handleApprove}
                   sx={{ textTransform: "none", fontWeight: 600 }}
                 >
-                  Approve
+                  {t("CONTRIBUTION.APPROVE")}
                 </Button>
                 <Button
                   variant="contained"
@@ -257,14 +259,14 @@ export default function ContributionReviewCard({
                   onClick={() => setShowRejectInput(true)}
                   sx={{ textTransform: "none", fontWeight: 600 }}
                 >
-                  Reject
+                  {t("CONTRIBUTION.REJECT")}
                 </Button>
               </Stack>
             ) : (
               <Stack spacing={1}>
                 <TextField
-                  label="Rejection Reason"
-                  placeholder="Enter reason for rejection..."
+                  label={t("CONTRIBUTION.FIELD_REJECTION_REASON")}
+                  placeholder={t("CONTRIBUTION.REJECTION_PLACEHOLDER")}
                   multiline
                   minRows={2}
                   maxRows={4}
@@ -290,7 +292,7 @@ export default function ContributionReviewCard({
                     }
                     sx={{ textTransform: "none", fontWeight: 600 }}
                   >
-                    Confirm Reject
+                    {t("CONTRIBUTION.CONFIRM_REJECTION")}
                   </Button>
                   <Button
                     variant="outlined"
@@ -299,7 +301,7 @@ export default function ContributionReviewCard({
                     onClick={handleCancelReject}
                     sx={{ textTransform: "none", fontWeight: 600 }}
                   >
-                    Cancel
+                    {t("CONTRIBUTION.CANCEL")}
                   </Button>
                 </Stack>
               </Stack>

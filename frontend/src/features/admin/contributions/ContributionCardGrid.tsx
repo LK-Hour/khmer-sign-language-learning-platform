@@ -4,22 +4,26 @@ import LoadError, { loadErrorState } from "../components/shared/LoadError";
 import {
   Alert,
   Box,
-  FormControl,
+  ButtonBase,
+  Card,
   Grid,
-  InputLabel,
-  MenuItem,
-  Select,
   Skeleton,
   Stack,
   Typography,
 } from "@mui/material";
-import type { SelectChangeEvent } from "@mui/material";
+import { alpha } from "@mui/material/styles";
+import VideoLibraryOutlined from "@mui/icons-material/VideoLibraryOutlined";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import type { TranslationKey } from "@/i18n/translations";
+import { useTranslation } from "@/i18n/useTranslation";
 import { ApiError } from "@/utils/api/client";
 
 import type { ContributionDetail } from "../api/contributionsAdminApi";
 import * as contributionsApi from "../api/contributionsAdminApi";
+import SearchInput from "../components/shared/SearchInput";
+import { statusTone, type StatusTone } from "../theme/tones";
 import ContributionCard from "./ContributionCard";
 import {
   filterContributionsByStatus,
@@ -32,6 +36,19 @@ export interface ContributionCardGridProps {
   wordId: number;
 }
 
+const STATUS_TABS: Array<{ value: StatusFilter; labelKey: TranslationKey; tone: StatusTone }> = [
+  { value: "all", labelKey: "CONTRIBUTION.TAB_ALL", tone: "neutral" },
+  { value: "pending", labelKey: "CONTRIBUTION.STATUS_PENDING", tone: "warning" },
+  { value: "approved", labelKey: "CONTRIBUTION.STATUS_APPROVED", tone: "success" },
+  { value: "rejected", labelKey: "CONTRIBUTION.STATUS_REJECTED", tone: "error" },
+];
+
+const EMPTY_STATUS_KEYS: Record<Exclude<StatusFilter, "all">, TranslationKey> = {
+  pending: "CONTRIBUTION.EMPTY_PENDING",
+  approved: "CONTRIBUTION.EMPTY_APPROVED",
+  rejected: "CONTRIBUTION.EMPTY_REJECTED",
+};
+
 // ── Component ────────────────────────────────────────────────────────────────
 
 export default function ContributionCardGrid({ wordId }: ContributionCardGridProps) {
@@ -40,11 +57,17 @@ export default function ContributionCardGrid({ wordId }: ContributionCardGridPro
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [actionError, setActionError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const router = useRouter();
+  const { t, locale } = useTranslation();
 
   // ── Data fetching ────────────────────────────────────────────────────────
 
-  const fetchContributions = useCallback(async () => {
-    setLoading(true);
+  const fetchContributions = useCallback(async (opts?: { silent?: boolean }) => {
+    // Silent refreshes (after approve/reject) keep the grid on screen instead
+    // of flashing back to skeletons.
+    if (!opts?.silent) setLoading(true);
     setError(null);
     try {
       const data = await contributionsApi.listContributions({ word_id: wordId, status: "all" });
@@ -63,6 +86,7 @@ export default function ContributionCardGrid({ wordId }: ContributionCardGridPro
               user_id: null,
               guest_id: null,
               reviewed_by: null,
+              reviewer_name: null,
               reviewed_at: null,
               rejection_reason: null,
             };
@@ -71,11 +95,11 @@ export default function ContributionCardGrid({ wordId }: ContributionCardGridPro
       );
       setContributions(detailed);
     } catch (err) {
-      setError(loadErrorState(err, "Failed to load contributions"));
+      setError(loadErrorState(err, t("CONTRIBUTION.LOAD_FAILED")));
     } finally {
       setLoading(false);
     }
-  }, [wordId]);
+  }, [wordId, t]);
 
   useEffect(() => {
     fetchContributions();
@@ -83,49 +107,79 @@ export default function ContributionCardGrid({ wordId }: ContributionCardGridPro
 
   // ── Handlers ─────────────────────────────────────────────────────────────
 
-  const handleFilterChange = useCallback((event: SelectChangeEvent) => {
-    setStatusFilter(event.target.value as StatusFilter);
-  }, []);
+  const handleDetails = useCallback(
+    (id: string) => {
+      router.push(`/${locale}/admin/learning/contributions/${id}/review`);
+    },
+    [router, locale],
+  );
 
   const handleApprove = useCallback(
     async (id: string) => {
       setActionError(null);
+      setBusyId(id);
       try {
         await contributionsApi.approveContribution(id);
-        fetchContributions();
+        await fetchContributions({ silent: true });
       } catch (err) {
         setActionError(
           err instanceof ApiError
             ? err.message
-            : "Failed to approve contribution",
+            : t("CONTRIBUTION.APPROVE_FAILED"),
         );
+      } finally {
+        setBusyId(null);
       }
     },
-    [fetchContributions],
+    [fetchContributions, t],
   );
 
   const handleReject = useCallback(
     async (id: string) => {
       setActionError(null);
+      setBusyId(id);
       try {
         await contributionsApi.rejectContribution(id, "Rejected by admin");
-        fetchContributions();
+        await fetchContributions({ silent: true });
       } catch (err) {
         setActionError(
           err instanceof ApiError
             ? err.message
-            : "Failed to reject contribution",
+            : t("CONTRIBUTION.REJECT_FAILED"),
         );
+      } finally {
+        setBusyId(null);
       }
     },
-    [fetchContributions],
+    [fetchContributions, t],
   );
 
   // ── Derived state ────────────────────────────────────────────────────────
 
+  const searchedContributions = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return contributions;
+    return contributions.filter((c) =>
+      [c.contributor_name, c.word_kh, c.word_en ?? ""].some((field) =>
+        field.toLowerCase().includes(q),
+      ),
+    );
+  }, [contributions, search]);
+
+  const counts = useMemo(() => {
+    const result: Record<StatusFilter, number> = {
+      all: searchedContributions.length,
+      pending: 0,
+      approved: 0,
+      rejected: 0,
+    };
+    for (const c of searchedContributions) result[c.status] += 1;
+    return result;
+  }, [searchedContributions]);
+
   const filteredContributions = useMemo(
-    () => filterContributionsByStatus(contributions, statusFilter),
-    [contributions, statusFilter],
+    () => filterContributionsByStatus(searchedContributions, statusFilter),
+    [searchedContributions, statusFilter],
   );
 
   // ── Loading state ──────────────────────────────────────────────────────
@@ -133,13 +187,11 @@ export default function ContributionCardGrid({ wordId }: ContributionCardGridPro
   if (loading) {
     return (
       <Box>
-        <Stack direction="row" sx={{ mb: 3, justifyContent: "flex-start" }}>
-          <Skeleton variant="rounded" width={160} height={40} />
-        </Stack>
-        <Grid container spacing={2}>
+        <Skeleton variant="rounded" height={68} sx={{ mb: 3, borderRadius: "14px" }} />
+        <Grid container spacing={2.5}>
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <Grid key={i} size={{ xs: 12, sm: 6, md: 4 }}>
-              <Skeleton variant="rounded" height={280} />
+              <Skeleton variant="rounded" height={320} sx={{ borderRadius: "14px" }} />
             </Grid>
           ))}
         </Grid>
@@ -151,7 +203,7 @@ export default function ContributionCardGrid({ wordId }: ContributionCardGridPro
 
   if (error) {
     return (
-      <LoadError error={error} onRetry={fetchContributions} />
+      <LoadError error={error} onRetry={() => fetchContributions()} />
     );
   }
 
@@ -159,24 +211,98 @@ export default function ContributionCardGrid({ wordId }: ContributionCardGridPro
 
   return (
     <Box>
-      {/* Status filter dropdown */}
-      <Stack direction="row" sx={{ mb: 3, justifyContent: "flex-start" }}>
-        <FormControl size="small" sx={{ minWidth: 160 }}>
-          <InputLabel id="contribution-status-filter-label">Status</InputLabel>
-          <Select
-            labelId="contribution-status-filter-label"
-            id="contribution-status-filter"
-            value={statusFilter}
-            label="Status"
-            onChange={handleFilterChange}
-          >
-            <MenuItem value="all">All</MenuItem>
-            <MenuItem value="pending">Pending</MenuItem>
-            <MenuItem value="approved">Approved</MenuItem>
-            <MenuItem value="rejected">Rejected</MenuItem>
-          </Select>
-        </FormControl>
-      </Stack>
+      {/* ── Toolbar: status tabs + search ─────────────────────────── */}
+      <Card
+        sx={(theme) => ({
+          mb: 3,
+          p: 1.5,
+          borderRadius: "14px",
+          border: `1px solid ${theme.palette.divider}`,
+          boxShadow: "none",
+          display: "flex",
+          flexDirection: { xs: "column", md: "row" },
+          alignItems: { xs: "stretch", md: "center" },
+          justifyContent: "space-between",
+          gap: 1.5,
+        })}
+      >
+        <Box
+          role="tablist"
+          aria-label={t("CONTRIBUTION.FILTER_BY_STATUS")}
+          sx={(theme) => ({
+            display: "inline-flex",
+            flexWrap: "wrap",
+            gap: 0.5,
+            p: 0.5,
+            borderRadius: "10px",
+            bgcolor: "background.neutral",
+            border: `1px solid ${theme.palette.divider}`,
+            alignSelf: { xs: "flex-start", md: "center" },
+          })}
+        >
+          {STATUS_TABS.map((tab) => {
+            const active = statusFilter === tab.value;
+            return (
+              <ButtonBase
+                key={tab.value}
+                role="tab"
+                aria-selected={active}
+                onClick={() => setStatusFilter(tab.value)}
+                sx={(theme) => ({
+                  gap: 1,
+                  height: 32,
+                  px: 1.5,
+                  borderRadius: "8px",
+                  fontSize: "0.8125rem",
+                  fontWeight: active ? 700 : 500,
+                  color: active ? "text.primary" : "text.secondary",
+                  bgcolor: active ? "background.paper" : "transparent",
+                  boxShadow: active
+                    ? `0 1px 3px ${alpha(theme.palette.grey[500], 0.24)}`
+                    : "none",
+                  transition: theme.transitions.create(["background-color", "color"], {
+                    duration: 120,
+                  }),
+                  "&:hover": { color: "text.primary" },
+                  "&.Mui-focusVisible": {
+                    outline: `2px solid ${theme.palette.primary.main}`,
+                  },
+                })}
+              >
+                {t(tab.labelKey)}
+                <Box
+                  component="span"
+                  sx={(theme) => {
+                    const tone = statusTone(theme, tab.tone);
+                    return {
+                      minWidth: 20,
+                      height: 18,
+                      px: 0.625,
+                      borderRadius: "6px",
+                      fontSize: "0.6875rem",
+                      fontWeight: 700,
+                      lineHeight: "18px",
+                      textAlign: "center",
+                      ...(tab.tone === "neutral"
+                        ? { bgcolor: "transparent", color: "text.secondary" }
+                        : tone),
+                    };
+                  }}
+                >
+                  {counts[tab.value]}
+                </Box>
+              </ButtonBase>
+            );
+          })}
+        </Box>
+
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder={t("CONTRIBUTION.SEARCH_PLACEHOLDER")}
+          sx={{ width: { xs: "100%", md: 260 }, height: 40, bgcolor: "background.neutral" }}
+        />
+      </Card>
 
       {actionError && (
         <Alert severity="error" sx={{ mb: 2 }} onClose={() => setActionError(null)}>
@@ -186,26 +312,35 @@ export default function ContributionCardGrid({ wordId }: ContributionCardGridPro
 
       {/* Contribution cards grid */}
       {filteredContributions.length === 0 ? (
-        <Typography
-          sx={{
-            fontSize: "0.875rem",
+        <Stack
+          spacing={1}
+          sx={(theme) => ({
+            alignItems: "center",
+            py: 8,
+            borderRadius: "14px",
+            border: `1px dashed ${theme.palette.divider}`,
             color: "text.secondary",
-            textAlign: "center",
-            py: 6,
-          }}
+          })}
         >
-          {contributions.length === 0
-            ? "No contributions for this word yet."
-            : `No ${statusFilter} contributions found.`}
-        </Typography>
+          <VideoLibraryOutlined sx={{ fontSize: 36, color: "text.disabled" }} />
+          <Typography sx={{ fontSize: "0.875rem", fontWeight: 600 }}>
+            {contributions.length === 0
+              ? t("CONTRIBUTION.EMPTY_WORD")
+              : search.trim() || statusFilter === "all"
+                ? t("CONTRIBUTION.EMPTY_SEARCH")
+                : t(EMPTY_STATUS_KEYS[statusFilter])}
+          </Typography>
+        </Stack>
       ) : (
-        <Grid container spacing={2}>
+        <Grid container spacing={2.5}>
           {filteredContributions.map((contribution) => (
             <Grid key={contribution.id} size={{ xs: 12, sm: 6, md: 4 }}>
               <ContributionCard
                 contribution={contribution}
                 onApprove={handleApprove}
                 onReject={handleReject}
+                onDetails={handleDetails}
+                busy={busyId === contribution.id}
               />
             </Grid>
           ))}

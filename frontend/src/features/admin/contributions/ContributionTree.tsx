@@ -5,6 +5,7 @@ import { Box, Typography } from "@mui/material";
 import type { ContributionTreeNode } from "../api/contributionsAdminApi";
 
 import ContributionTreeNodeComponent from "./ContributionTreeNode";
+import { useTranslation } from "@/i18n/useTranslation";
 
 // ── Props ────────────────────────────────────────────────────────────────────
 
@@ -26,6 +27,7 @@ export default function ContributionTree({
   selectedWordId,
   onSelectWord,
 }: ContributionTreeProps) {
+  const { t } = useTranslation();
   return (
     <Box sx={{ p: 1.5 }}>
       {/* Empty state */}
@@ -37,7 +39,7 @@ export default function ContributionTree({
             px: 0.5,
           }}
         >
-          No curriculum data available.
+          {t("CONTRIBUTION.NO_CURRICULUM")}
         </Typography>
       ) : (
         /* Tree nodes */
