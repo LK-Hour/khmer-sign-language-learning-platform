@@ -13,6 +13,7 @@ import {
 
 import type { UserResponse } from "../api/userAdminApi";
 import StatusChip from "../components/shared/StatusChip";
+import { useTranslation } from "@/i18n/useTranslation";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -31,6 +32,7 @@ export default function UserDetailPanel({
   open,
   onClose,
 }: UserDetailPanelProps) {
+  const { t } = useTranslation();
   if (!user) return null;
 
   return (
@@ -46,7 +48,7 @@ export default function UserDetailPanel({
         {/* Header */}
         <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center" }}>
           <Typography variant="h6" sx={{ fontWeight: 700, color: "text.primary" }}>
-            User Details
+            {t("USERS_ADMIN.DETAILS")}
           </Typography>
           <IconButton onClick={onClose} size="small">
             <Close fontSize="small" />
@@ -69,7 +71,7 @@ export default function UserDetailPanel({
               {user.display_name}
             </Typography>
             <Typography sx={{ fontSize: "0.75rem", color: "text.secondary" }}>
-              {user.email ?? "No email"}
+              {user.email ?? t("USERS_ADMIN.NO_EMAIL")}
             </Typography>
           </Stack>
         </Stack>
@@ -78,24 +80,24 @@ export default function UserDetailPanel({
 
         {/* Details */}
         <Box>
-          <DetailRow label="Username" value={user.username} />
-          <DetailRow label="Account Type" value={user.account_type} />
-          <DetailRow label="Auth Provider" value={user.auth_provider} />
-          <DetailRow label="Guest" value={user.is_guest ? "Yes" : "No"} />
+          <DetailRow label={t("LOGIN.USERNAME_LABEL")} value={user.username} />
+          <DetailRow label={t("USERS_ADMIN.ACCOUNT_TYPE")} value={user.account_type} />
+          <DetailRow label={t("USERS_ADMIN.AUTH_PROVIDER")} value={user.auth_provider} />
+          <DetailRow label={t("NAV.GUEST")} value={user.is_guest ? t("USERS_ADMIN.YES") : t("USERS_ADMIN.NO")} />
           <DetailRow
-            label="Status"
+            label={t("ADMIN.STATUS")}
             value={<StatusChip variant={user.is_active ? "active" : "inactive"} />}
           />
           <DetailRow
-            label="Last Login"
+            label={t("USERS_ADMIN.LAST_LOGIN")}
             value={
               user.last_login_at
                 ? new Date(user.last_login_at).toLocaleString()
-                : "Never"
+                : t("USERS_ADMIN.NEVER")
             }
           />
           <DetailRow
-            label="Created"
+            label={t("USERS_ADMIN.CREATED")}
             value={new Date(user.created_at).toLocaleString()}
           />
         </Box>

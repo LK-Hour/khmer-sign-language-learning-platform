@@ -3,6 +3,7 @@
 import { Alert, Button } from "@mui/material";
 import LostDatabaseConnectionView from "@/components/LostDatabaseConnectionView";
 import { ApiError, isServiceUnavailable } from "@/utils/api/client";
+import { useTranslation } from "@/i18n/useTranslation";
 
 /** Stored in an `error` string state to mean "the backend/database is down". */
 export const SERVICE_UNAVAILABLE_ERROR = "service_unavailable";
@@ -20,6 +21,7 @@ type LoadErrorProps = {
 
 /** Lost-connection view for an outage, otherwise the regular error alert with Retry. */
 export default function LoadError({ error, onRetry }: LoadErrorProps) {
+  const { t } = useTranslation();
   if (error === SERVICE_UNAVAILABLE_ERROR) {
     return <LostDatabaseConnectionView onRetry={onRetry} />;
   }
@@ -29,7 +31,7 @@ export default function LoadError({ error, onRetry }: LoadErrorProps) {
       severity="error"
       action={
         <Button color="inherit" size="small" onClick={onRetry}>
-          Retry
+          {t("BUTTON.RETRY")}
         </Button>
       }
     >

@@ -55,12 +55,12 @@ export default function Sidebar({ width, collapsed = false, onToggleCollapse, on
           {/* Logo + expand button row-button sits on the right border edge */}
           <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", py: 2, position: "relative" }}>
             <Box sx={{ width: 32, height: 32, position: "relative" }}>
-              <Image src="/assets/logo.png" alt="KSL" fill sizes="32px" style={{ objectFit: "contain" }} />
+              <Image src="/assets/logo.png" alt={t("BRAND.LOGO_KSL_ALT")} fill sizes="32px" style={{ objectFit: "contain" }} />
             </Box>
 
             {/* Expand button-bumps out of the right border */}
             {onToggleCollapse && (
-              <Tooltip title="Expand sidebar" placement="right">
+              <Tooltip title={t("ADMIN.EXPAND_SIDEBAR")} placement="right">
                 <IconButton
                   onClick={onToggleCollapse}
                   size="small"
@@ -126,7 +126,7 @@ export default function Sidebar({ width, collapsed = false, onToggleCollapse, on
 
           {/* Back to site icon */}
           <Box sx={{ display: "flex", justifyContent: "center", py: 2, borderTop: (theme) => `1px dashed ${theme.palette.divider}` }}>
-            <Tooltip title="Back to site" placement="right">
+            <Tooltip title={t("ADMIN.BACK_TO_SITE")} placement="right">
               <IconButton component={Link} href={`/${locale}`} size="small" sx={{ color: "text.secondary" }}>
                 <ArrowBackRoundedIcon sx={{ fontSize: 20 }} />
               </IconButton>
@@ -140,7 +140,7 @@ export default function Sidebar({ width, collapsed = false, onToggleCollapse, on
           <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", pr: 1 }}>
             <SidebarHeader />
             {onToggleCollapse && (
-              <Tooltip title="Collapse sidebar">
+              <Tooltip title={t("ADMIN.COLLAPSE_SIDEBAR")}>
                 <IconButton onClick={onToggleCollapse} size="small">
                   <MenuOpenRoundedIcon sx={{ fontSize: 20 }} />
                 </IconButton>

@@ -20,6 +20,7 @@ import {
 } from "../api/sentenceSpellingAdminApi";
 import { ApiError, isServiceUnavailable } from "@/utils/api/client";
 import { useLocale } from "@/i18n/locale-context";
+import { useTranslation } from "@/i18n/useTranslation";
 
 // ---------------------------------------------------------------------------
 // Component
@@ -28,6 +29,7 @@ import { useLocale } from "@/i18n/locale-context";
 export default function SentenceSpellingPage() {
   const router = useRouter();
   const locale = useLocale();
+  const { t } = useTranslation();
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(0);
@@ -69,7 +71,7 @@ export default function SentenceSpellingPage() {
       if (isServiceUnavailable(err)) {
         setLoadFailed(true);
       } else {
-        setError(err instanceof ApiError ? err.message : "Failed to load data.");
+        setError(err instanceof ApiError ? err.message : t("ADMIN.LOAD_FAILED"));
       }
     } finally {
       setLoading(false);
@@ -83,15 +85,15 @@ export default function SentenceSpellingPage() {
   // Table columns
   const columns: DataTableColumn<SentenceItem>[] = [
     { id: "id", label: "ID", width: 80 },
-    { id: "text_kh", label: "Sentence (KH)" },
+    { id: "text_kh", label: t("SENTENCE_ADMIN.SENTENCE_KH") },
     {
       id: "text_en",
-      label: "Sentence (EN)",
+      label: t("SENTENCE_ADMIN.SENTENCE_EN"),
       render: (row) => row.text_en ?? "—",
     },
     {
       id: "is_active",
-      label: "Status",
+      label: t("ADMIN.STATUS"),
       width: 120,
       render: (row) => (
         <StatusChip variant={row.is_active ? "published" : "draft"} />
@@ -99,7 +101,7 @@ export default function SentenceSpellingPage() {
     },
     {
       id: "created_at",
-      label: "Created At",
+      label: t("ADMIN.CREATED_AT"),
       width: 180,
       render: (row) =>
         row.created_at
@@ -108,7 +110,7 @@ export default function SentenceSpellingPage() {
     },
     {
       id: "actions",
-      label: "Actions",
+      label: t("ADMIN.ACTIONS"),
       width: 80,
       sortable: false,
       render: (row) => (
@@ -128,7 +130,7 @@ export default function SentenceSpellingPage() {
       setDeleteTarget(null);
       void loadData();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to delete item.");
+      setError(err instanceof ApiError ? err.message : t("SENTENCE_ADMIN.DELETE_FAILED"));
     } finally {
       setDeleting(false);
     }
@@ -137,15 +139,15 @@ export default function SentenceSpellingPage() {
   return (
     <Box>
       <PageHeader
-        title="Sentence Spelling"
-        breadcrumbs={[{ label: "Sentence Spelling" }]}
+        title={t("ADMIN.NAV_SENTENCE_SPELLING")}
+        breadcrumbs={[{ label: t("ADMIN.NAV_SENTENCE_SPELLING") }]}
         action={
           <Button
             variant="contained"
             startIcon={<Add />}
             onClick={() => router.push(`${basePath}/create`)}
           >
-            Create Sentence
+            {t("SENTENCE_ADMIN.CREATE")}
           </Button>
         }
       />
@@ -155,7 +157,7 @@ export default function SentenceSpellingPage() {
         <SearchInput
           value={search}
           onChange={setSearch}
-          placeholder="Search sentences…"
+          placeholder={t("SENTENCE_ADMIN.SEARCH")}
           sx={{ width: { xs: "100%", sm: 260 } }}
         />
       </Box>
@@ -196,9 +198,9 @@ export default function SentenceSpellingPage() {
         open={deleteTarget !== null}
         onClose={() => setDeleteTarget(null)}
         onConfirm={handleDelete}
-        title="Delete Sentence?"
-        message={`"${deleteTarget?.text_kh ?? ""}" will be deactivated and hidden from learners. The data is kept, and you can re-activate it by editing the sentence.`}
-        confirmLabel="Delete"
+        title={t("SENTENCE_ADMIN.DELETE_TITLE")}
+        message={t("SENTENCE_ADMIN.DELETE_MESSAGE").replace("{name}", deleteTarget?.text_kh ?? "")}
+        confirmLabel={t("BUTTON.DELETE")}
         loading={deleting}
       />
     </Box>

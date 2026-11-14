@@ -10,6 +10,7 @@ import DarkModeOutlined from "@mui/icons-material/DarkModeOutlined";
 import { useAdminThemeStore } from "../../store/adminTheme.store";
 import UserAvatarMenu from "./UserAvatarMenu";
 import LocaleSwitcherButton from "./LocaleSwitcherButton";
+import { useTranslation } from "@/i18n/useTranslation";
 
 interface HeaderProps {
   onMenuClick: () => void;
@@ -17,6 +18,7 @@ interface HeaderProps {
 }
 
 export default function Header({ onMenuClick, showMenuButton }: HeaderProps) {
+  const { t } = useTranslation();
   const mode = useAdminThemeStore((state) => state.mode);
   const toggleMode = useAdminThemeStore((state) => state.toggleMode);
 
@@ -47,7 +49,7 @@ export default function Header({ onMenuClick, showMenuButton }: HeaderProps) {
 
         {/* Right-side actions */}
         <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-          <IconButton size="small" onClick={toggleMode} aria-label="Toggle dark mode">
+          <IconButton size="small" onClick={toggleMode} aria-label={t("ADMIN.TOGGLE_DARK_MODE")}>
             {mode === "light" ? (
               <DarkModeOutlined sx={{ fontSize: 20 }} />
             ) : (

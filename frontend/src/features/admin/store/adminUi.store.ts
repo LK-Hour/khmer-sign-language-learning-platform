@@ -22,12 +22,15 @@ interface AdminUiState {
   expandNavNodes: (ids: string[]) => void;
 }
 
+/** Branches open the first time the sidebar is shown: Learning Management. */
+const DEFAULT_EXPANDED_NAV_IDS = ["learning-mgmt"];
+
 export const useAdminUiStore = create<AdminUiState>()(
   persist(
     (set) => ({
       track: "finger",
       curriculumTab: "units",
-      expandedNavIds: [],
+      expandedNavIds: DEFAULT_EXPANDED_NAV_IDS,
       setTrack: (track) => set({ track }),
       setCurriculumTab: (curriculumTab) => set({ curriculumTab }),
       toggleNavNode: (id, ancestorIds = []) =>
@@ -39,7 +42,21 @@ export const useAdminUiStore = create<AdminUiState>()(
           expandedNavIds: [...new Set(ids)],
         })),
     }),
-    { name: "admin-ui-storage" },
+    {
+      name: "admin-ui-storage",
+      version: 1,
+      // v0 defaulted to everything collapsed. Give browsers that stored that empty state the
+      // new default once; a sidebar the admin had already arranged is left as it was.
+      migrate: (persisted) => {
+        const state = persisted as Partial<AdminUiState>;
+        return {
+          ...state,
+          expandedNavIds: state.expandedNavIds?.length
+            ? state.expandedNavIds
+            : DEFAULT_EXPANDED_NAV_IDS,
+        } as AdminUiState;
+      },
+    },
   ),
 );
 

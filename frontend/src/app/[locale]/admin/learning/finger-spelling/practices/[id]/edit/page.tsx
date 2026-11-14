@@ -2,6 +2,7 @@
 
 import { use } from "react";
 import PracticeFormPage from "@/features/admin/curriculum/PracticeFormPage";
+import InvalidIdMessage from "@/features/admin/components/shared/InvalidIdMessage";
 
 interface EditFingerSpellingPracticePageProps {
   params: Promise<{ id: string }>;
@@ -14,7 +15,7 @@ export default function EditFingerSpellingPracticePage({
   const entityId = Number(id);
 
   if (Number.isNaN(entityId)) {
-    return <div>Invalid practice ID</div>;
+    return <InvalidIdMessage />;
   }
 
   return <PracticeFormPage track="finger" entityId={entityId} />;

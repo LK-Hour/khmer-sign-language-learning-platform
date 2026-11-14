@@ -19,6 +19,7 @@ import {
 import { ApiError, isServiceUnavailable } from "@/utils/api/client";
 import { useLocale } from "@/i18n/locale-context";
 import SuccessSnackbar from "../components/shared/SuccessSnackbar";
+import { useTranslation } from "@/i18n/useTranslation";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -35,6 +36,7 @@ export interface DictionaryPageProps {
 export default function DictionaryPage({ type }: DictionaryPageProps) {
   const router = useRouter();
   const locale = useLocale();
+  const { t } = useTranslation();
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(0);
@@ -45,7 +47,7 @@ export default function DictionaryPage({ type }: DictionaryPageProps) {
   const [error, setError] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
 
-  const title = type === "characters" ? "Characters" : "Words";
+  const title = type === "characters" ? t("FORM.CHARACTERS") : t("FORM.WORDS");
   const basePath = `/${locale}/admin/dictionary/${type}`;
 
   // Debounce search input
@@ -75,12 +77,12 @@ export default function DictionaryPage({ type }: DictionaryPageProps) {
       if (isServiceUnavailable(err)) {
         setLoadFailed(true);
       } else {
-        setError(err instanceof ApiError ? err.message : "Failed to load data.");
+        setError(err instanceof ApiError ? err.message : t("ADMIN.LOAD_FAILED"));
       }
     } finally {
       setLoading(false);
     }
-  }, [page, rowsPerPage, debouncedSearch, type]);
+  }, [page, rowsPerPage, debouncedSearch, type, t]);
 
   useEffect(() => {
     void loadData();
@@ -89,12 +91,12 @@ export default function DictionaryPage({ type }: DictionaryPageProps) {
   // Table columns
   const columns: DataTableColumn<DictionaryItem>[] = [
     { id: "id", label: "ID", width: 80 },
-    { id: "name_kh", label: "Name (KH)" },
-    { id: "name_en", label: "Name (EN)" },
-    { id: "media_count", label: "Media Count", width: 120 },
+    { id: "name_kh", label: t("ADMIN.NAME_KH") },
+    { id: "name_en", label: t("ADMIN.NAME_EN") },
+    { id: "media_count", label: t("DICT_ADMIN.MEDIA_COUNT"), width: 120 },
     {
       id: "is_active",
-      label: "Status",
+      label: t("ADMIN.STATUS"),
       width: 120,
       render: (row) => (
         <StatusChip variant={row.is_active ? "published" : "draft"} />
@@ -102,7 +104,7 @@ export default function DictionaryPage({ type }: DictionaryPageProps) {
     },
     {
       id: "created_at",
-      label: "Created At",
+      label: t("ADMIN.CREATED_AT"),
       width: 180,
       render: (row) =>
         row.created_at
@@ -111,7 +113,7 @@ export default function DictionaryPage({ type }: DictionaryPageProps) {
     },
     {
       id: "actions",
-      label: "Actions",
+      label: t("ADMIN.ACTIONS"),
       width: 80,
       sortable: false,
       render: (row) => (
@@ -127,7 +129,7 @@ export default function DictionaryPage({ type }: DictionaryPageProps) {
       <PageHeader
         title={title}
         breadcrumbs={[
-          { label: "Dictionary" },
+          { label: t("FORM.DICTIONARY") },
           { label: title },
         ]}
         action={
@@ -136,7 +138,7 @@ export default function DictionaryPage({ type }: DictionaryPageProps) {
             startIcon={<Add />}
             onClick={() => router.push(`${basePath}/create`)}
           >
-            Create {type === "characters" ? "Character" : "Word"}
+            {type === "characters" ? t("PAGE.CREATE_CHARACTER") : t("PAGE.CREATE_WORD")}
           </Button>
         }
       />
@@ -146,7 +148,9 @@ export default function DictionaryPage({ type }: DictionaryPageProps) {
         <SearchInput
           value={search}
           onChange={setSearch}
-          placeholder={`Search ${title.toLowerCase()}…`}
+          placeholder={
+            type === "characters" ? t("DICT_ADMIN.SEARCH_CHARACTERS") : t("DICT_ADMIN.SEARCH_WORDS")
+          }
           sx={{ width: { xs: "100%", sm: 260 } }}
         />
       </Box>

@@ -14,6 +14,7 @@ import {
   TableHead,
   TablePagination,
   TableRow,
+  Typography,
   useMediaQuery,
 } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
@@ -24,6 +25,14 @@ import UnfoldMoreRoundedIcon from "@mui/icons-material/UnfoldMoreRounded";
 import SearchInput from "./SearchInput";
 import FilterTabs from "./FilterTabs";
 import Scrollbar from "./Scrollbar";
+import {
+  tableActionsCellSx,
+  tableBodyRowSx,
+  tableCardSx,
+  tableFooterSx,
+  tableHeadRowSx,
+} from "./tableStyles";
+import { useTranslation } from "@/i18n/useTranslation";
 
 export interface DataTableColumn<T> {
   id: string;
@@ -50,6 +59,8 @@ export interface DataTableProps<T> {
   onFilterChange?: (index: number) => void;
   /** Called when a row is clicked (anywhere except inside the actions column). */
   onRowClick?: (row: T) => void;
+  /** Text shown when there are no rows. */
+  emptyMessage?: ReactNode;
   sx?: SxProps<Theme>;
 }
 
@@ -69,9 +80,11 @@ export default function DataTable<T extends { id: number }>({
   activeFilterIndex = 0,
   onFilterChange,
   onRowClick,
+  emptyMessage,
   sx,
 }: DataTableProps<T>) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
 
   const [selected, setSelected] = useState<number[]>([]);
@@ -221,7 +234,7 @@ export default function DataTable<T extends { id: number }>({
     : {};
 
   return (
-    <Card sx={sx}>
+    <Card sx={[tableCardSx, ...(Array.isArray(sx) ? sx : [sx])]}>
       {/* Toolbar */}
       {showToolbar && (
         <Stack
@@ -262,20 +275,7 @@ export default function DataTable<T extends { id: number }>({
             ))}
           </colgroup>
           <TableHead>
-            <TableRow
-              sx={{
-                "& .MuiTableCell-head": {
-                  position: "sticky",
-                  top: 0,
-                  fontSize: "0.6875rem",
-                  fontWeight: 700,
-                  textTransform: "uppercase",
-                  color: "text.secondary",
-                  backgroundColor: "background.neutral",
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                },
-              }}
+            <TableRow sx={tableHeadRowSx}
             >
               {selectable && (
                 <TableCell
@@ -304,6 +304,7 @@ export default function DataTable<T extends { id: number }>({
                     sx={{
                       position: "relative",
                       userSelect: "none",
+                      ...(col.id === "actions" ? { textAlign: "right" } : {}),
                       ...(colIndex === 0 && !selectable
                         ? stickyFirstColumnSx
                         : {}),
@@ -377,23 +378,16 @@ export default function DataTable<T extends { id: number }>({
                       key={row.id}
                       hover
                       selected={isSelected}
+                      tabIndex={onRowClick ? 0 : undefined}
                       onClick={() => onRowClick?.(row)}
-                      sx={{
-                        cursor: onRowClick ? "pointer" : undefined,
-                        "& .MuiTableCell-body": {
-                          fontSize: "0.875rem",
-                          borderBottomStyle: "dashed",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                        },
-                        "&:hover": {
-                          bgcolor: "rgba(145, 158, 171, 0.08)",
-                        },
-                        "&.Mui-selected": {
-                          bgcolor: "rgba(12, 68, 174, 0.04)",
-                        },
+                      onKeyDown={(e) => {
+                        if (!onRowClick || e.target !== e.currentTarget) return;
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          onRowClick(row);
+                        }
                       }}
+                      sx={tableBodyRowSx(Boolean(onRowClick))}
                     >
                       {selectable && (
                         <TableCell
@@ -402,37 +396,63 @@ export default function DataTable<T extends { id: number }>({
                         >
                           <Checkbox
                             checked={isSelected}
+                            onClick={(e) => e.stopPropagation()}
                             onChange={() => handleSelectRow(row.id)}
                             size="small"
                           />
                         </TableCell>
                       )}
-                      {columns.map((col, colIndex) => (
+                      {columns.map((col, colIndex) => {
+                        const isActions = col.id === "actions";
+                        return (
                         <TableCell
                           key={col.id}
-                          sx={
-                            colIndex === 0 && !selectable
+                          // Clicking around the 3-dot button must not open the row.
+                          onClick={isActions ? (e) => e.stopPropagation() : undefined}
+                          sx={{
+                            ...(colIndex === 0 && !selectable
                               ? stickyFirstColumnSx
-                              : undefined
-                          }
+                              : {}),
+                            ...(isActions ? tableActionsCellSx : {}),
+                          }}
                         >
                           {col.render
                             ? col.render(row)
                             : (row as Record<string, unknown>)[col.id] as ReactNode}
                         </TableCell>
-                      ))}
+                        );
+                      })}
                     </TableRow>
                   );
                 })}
+            {!loading && sortedRows.length === 0 && (
+              <TableRow>
+                <TableCell
+                  colSpan={columns.length + (selectable ? 1 : 0)}
+                  sx={{ py: 6, borderBottom: "none", textAlign: "center" }}
+                >
+                  <Typography variant="body2" color="text.secondary">
+                    {emptyMessage ?? t("ANALYTICS.NO_DATA")}
+                  </Typography>
+                </TableCell>
+              </TableRow>
+            )}
           </TableBody>
         </Table>
       </TableContainer>
 
       {/* Pagination */}
       {pagination && (
-        <Box sx={{ borderTop: (t) => `1px dashed ${t.palette.divider}` }}>
+        <Box sx={tableFooterSx}>
           <TablePagination
             component="div"
+            labelRowsPerPage={t("ADMIN.ROWS_PER_PAGE")}
+            labelDisplayedRows={({ from, to, count }) =>
+              t("ADMIN.ROWS_RANGE")
+                .replace("{from}", String(from))
+                .replace("{to}", String(to))
+                .replace("{count}", String(count))
+            }
             count={pagination.total}
             page={pagination.page}
             rowsPerPage={pagination.rowsPerPage}

@@ -31,6 +31,7 @@ import StatusChip from "../components/shared/StatusChip";
 import ConfirmDialog from "../components/shared/ConfirmDialog";
 import SuccessSnackbar from "../components/shared/SuccessSnackbar";
 import RowActionsMenu from "../components/shared/RowActionsMenu";
+import { useTranslation } from "@/i18n/useTranslation";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -64,6 +65,7 @@ export default function CurriculumTablePage({
 
   const router = useRouter();
   const locale = useLocale();
+  const { t } = useTranslation();
 
   const [units, setUnits] = useState<AdminUnit[]>([]);
   const [chapters, setChapters] = useState<AdminChapter[]>([]);
@@ -105,12 +107,12 @@ export default function CurriculumTablePage({
       if (isServiceUnavailable(err)) {
         setLoadFailed(true);
       } else {
-        setError(err instanceof ApiError ? err.message : "Failed to load data");
+        setError(err instanceof ApiError ? err.message : t("ADMIN.LOAD_FAILED"));
       }
     } finally {
       setLoading(false);
     }
-  }, [track]);
+  }, [track, t]);
 
   useEffect(() => {
     void loadAll();
@@ -150,9 +152,20 @@ export default function CurriculumTablePage({
 
   // ── Title & Labels ────────────────────────────────────────────────────────
 
-  const trackLabel = isWordDetection ? "Word Detection" : "Finger Spelling";
+  const trackLabel = isWordDetection ? t("ADMIN.TRACK_WORD_DETECTION") : t("ADMIN.TRACK_FINGER");
   const entityLabel =
-    entity === "units" ? "Units" : entity === "chapters" ? "Chapters" : "Lessons";
+    entity === "units"
+      ? t("ADMIN.NAV_UNITS")
+      : entity === "chapters"
+        ? t("ADMIN.CHAPTERS")
+        : t("ADMIN.LESSONS");
+  // Singular name, used in the delete / restore dialog titles.
+  const entitySingular =
+    entity === "units"
+      ? t("FINGER_SPELLING.LABELS.UNIT")
+      : entity === "chapters"
+        ? t("ADMIN.CHAPTER")
+        : t("ADMIN.LESSON");
   const pageTitle = `${trackLabel}-${entityLabel}`;
 
 
@@ -204,7 +217,7 @@ export default function CurriculumTablePage({
       await loadAll();
       return true;
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Action failed");
+      setError(err instanceof ApiError ? err.message : t("ADMIN.ACTION_FAILED"));
       return false;
     } finally {
       setBusy(false);
@@ -220,7 +233,7 @@ export default function CurriculumTablePage({
         : entity === "chapters"
           ? adminApi.publishChapter(track, id)
           : adminApi.publishLesson(track, id);
-    const ok = await runAction(publish, "Published successfully");
+    const ok = await runAction(publish, t("ADMIN.PUBLISH_SUCCESS"));
     if (ok) setPublishTarget(null);
   };
 
@@ -233,7 +246,7 @@ export default function CurriculumTablePage({
         : entity === "chapters"
           ? adminApi.deleteChapter(track, id)
           : adminApi.deleteLesson(track, id);
-    const ok = await runAction(remove, "Deleted successfully");
+    const ok = await runAction(remove, t("ADMIN.DELETE_SUCCESS"));
     if (ok) setDeleteTarget(null);
   };
 
@@ -246,7 +259,7 @@ export default function CurriculumTablePage({
         : entity === "chapters"
           ? adminApi.restoreChapter(track, id)
           : adminApi.restoreLesson(track, id);
-    const ok = await runAction(restore, "Restored successfully");
+    const ok = await runAction(restore, t("ADMIN.RESTORE_SUCCESS"));
     if (ok) setRestoreTarget(null);
   };
 
@@ -270,7 +283,7 @@ export default function CurriculumTablePage({
       cols.push(
         {
           id: "name_en",
-          label: "Unit Name",
+          label: t("ADMIN.UNIT_NAME"),
           render: (row) => (
             <Stack sx={{ opacity: row.is_active ? 1 : 0.55 }}>
               <Typography sx={{ fontSize: "0.875rem", fontWeight: 700 }}>
@@ -284,13 +297,13 @@ export default function CurriculumTablePage({
         },
         {
           id: "chapters",
-          label: "Chapters",
+          label: t("ADMIN.CHAPTERS"),
           width: 100,
           render: (row) => getChapterCount(row as AdminUnit),
         },
         {
           id: "lessons",
-          label: "Lessons",
+          label: t("ADMIN.LESSONS"),
           width: 100,
           render: (row) => getLessonCount(row),
         },
@@ -301,7 +314,7 @@ export default function CurriculumTablePage({
       cols.push(
         {
           id: "name_en",
-          label: "Chapter Name",
+          label: t("ADMIN.CHAPTER_NAME"),
           render: (row) => (
             <Stack sx={{ opacity: row.is_active ? 1 : 0.55 }}>
               <Typography sx={{ fontSize: "0.875rem", fontWeight: 700 }}>
@@ -315,7 +328,7 @@ export default function CurriculumTablePage({
         },
         {
           id: "lessons",
-          label: "Lessons",
+          label: t("ADMIN.LESSONS"),
           width: 100,
           render: (row) => (row as AdminChapter).lesson_count,
         },
@@ -326,7 +339,7 @@ export default function CurriculumTablePage({
       cols.push(
         {
           id: "name_en",
-          label: "Word (EN)",
+          label: isWordDetection ? t("ADMIN.WORD_EN") : t("ADMIN.LETTER_EN"),
           render: (row) => (
             <Stack sx={{ opacity: row.is_active ? 1 : 0.55 }}>
               <Typography sx={{ fontSize: "0.875rem", fontWeight: 700 }}>
@@ -340,7 +353,7 @@ export default function CurriculumTablePage({
         },
         {
           id: "chapter",
-          label: "Chapter",
+          label: t("ADMIN.CHAPTER"),
           render: (row) => (
             <Typography sx={{ fontSize: "0.8125rem", color: "text.secondary" }}>
               {getChapterName(row as AdminLesson)}
@@ -349,7 +362,7 @@ export default function CurriculumTablePage({
         },
         {
           id: "videos",
-          label: "Videos",
+          label: t("ADMIN.VIDEOS"),
           width: 90,
           render: (row) => getVideoCount(row as AdminLesson),
         },
@@ -359,7 +372,7 @@ export default function CurriculumTablePage({
     // Status column (shared)
     cols.push({
       id: "status",
-      label: "Status",
+      label: t("ADMIN.STATUS"),
       sortable: false,
       width: 160,
       render: (row) => (
@@ -372,7 +385,7 @@ export default function CurriculumTablePage({
     // Actions column (shared)
     cols.push({
       id: "actions",
-      label: "Actions",
+      label: t("ADMIN.ACTIONS"),
       sortable: false,
       width: 80,
       render: (row) => (
@@ -383,7 +396,7 @@ export default function CurriculumTablePage({
             ...(row.is_active && row.publish_status === "draft"
               ? [
                   {
-                    label: "Publish",
+                    label: t("ADMIN.PUBLISH"),
                     icon: <Publish fontSize="small" />,
                     color: "success.main",
                     onClick: () => setPublishTarget(row),
@@ -393,7 +406,7 @@ export default function CurriculumTablePage({
             ...(!row.is_active
               ? [
                   {
-                    label: "Restore",
+                    label: t("ADMIN.RESTORE"),
                     icon: <RestoreFromTrash fontSize="small" />,
                     color: "success.main",
                     onClick: () => setRestoreTarget(row),
@@ -406,16 +419,16 @@ export default function CurriculumTablePage({
     });
 
     return cols;
-  }, [entity, rows, chapters, units]);
+  }, [entity, rows, chapters, units, t, isWordDetection]);
 
   // ── Filter Tabs ───────────────────────────────────────────────────────────
 
   const filterTabs = [
-    { label: "All", count: rows.length },
-    { label: "Draft" },
-    { label: "Published" },
-    { label: "Active" },
-    { label: "Inactive" },
+    { label: t("ADMIN.FILTER_ALL"), count: rows.length },
+    { label: t("ADMIN.DRAFT") },
+    { label: t("ADMIN.PUBLISHED") },
+    { label: t("ADMIN.ACTIVE") },
+    { label: t("ADMIN.INACTIVE") },
   ];
 
   // ── Render ────────────────────────────────────────────────────────────────
@@ -426,7 +439,11 @@ export default function CurriculumTablePage({
         title={pageTitle}
         action={
           <Button variant="contained" startIcon={<Add />} onClick={openCreate}>
-            Create {entity === "units" ? "Unit" : entity === "chapters" ? "Chapter" : "Lesson"}
+            {entity === "units"
+              ? t("ADMIN.CREATE_UNIT")
+              : entity === "chapters"
+                ? t("ADMIN.CREATE_CHAPTER")
+                : t("ADMIN.CREATE_LESSON")}
           </Button>
         }
       />
@@ -475,9 +492,9 @@ export default function CurriculumTablePage({
         open={publishTarget !== null}
         onClose={() => setPublishTarget(null)}
         onConfirm={handlePublish}
-        title="Publish"
-        message={`Are you sure you want to publish "${publishTarget?.name_en ?? ""}"?`}
-        confirmLabel="Publish"
+        title={t("ADMIN.PUBLISH")}
+        message={t("ADMIN.PUBLISH_CONFIRM").replace("{name}", publishTarget?.name_en ?? "")}
+        confirmLabel={t("ADMIN.PUBLISH")}
         loading={busy}
       />
 
@@ -486,9 +503,9 @@ export default function CurriculumTablePage({
         open={deleteTarget !== null}
         onClose={() => setDeleteTarget(null)}
         onConfirm={handleDelete}
-        title={`Delete ${entityLabel.slice(0, -1)}?`}
-        message={`Are you sure you want to delete "${deleteTarget?.name_en ?? ""}"? This can be undone by restoring.`}
-        confirmLabel="Delete"
+        title={t("ADMIN.DELETE_TITLE").replace("{entity}", entitySingular)}
+        message={t("ADMIN.DELETE_CONFIRM").replace("{name}", deleteTarget?.name_en ?? "")}
+        confirmLabel={t("BUTTON.DELETE")}
         loading={busy}
       />
 
@@ -497,9 +514,9 @@ export default function CurriculumTablePage({
         open={restoreTarget !== null}
         onClose={() => setRestoreTarget(null)}
         onConfirm={handleRestore}
-        title={`Restore ${entityLabel.slice(0, -1)}?`}
-        message={`Are you sure you want to restore "${restoreTarget?.name_en ?? ""}"?`}
-        confirmLabel="Restore"
+        title={t("ADMIN.RESTORE_TITLE").replace("{entity}", entitySingular)}
+        message={t("ADMIN.RESTORE_CONFIRM").replace("{name}", restoreTarget?.name_en ?? "")}
+        confirmLabel={t("ADMIN.RESTORE")}
         loading={busy}
       />
 

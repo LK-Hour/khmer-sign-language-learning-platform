@@ -2,6 +2,7 @@
 
 import { use } from "react";
 import LessonFormPage from "@/features/admin/curriculum/LessonFormPage";
+import InvalidIdMessage from "@/features/admin/components/shared/InvalidIdMessage";
 
 interface EditFingerSpellingLessonPageProps {
   params: Promise<{ id: string }>;
@@ -14,7 +15,7 @@ export default function EditFingerSpellingLessonPage({
   const entityId = Number(id);
 
   if (Number.isNaN(entityId)) {
-    return <div>Invalid lesson ID</div>;
+    return <InvalidIdMessage />;
   }
 
   return <LessonFormPage track="finger" entityId={entityId} />;

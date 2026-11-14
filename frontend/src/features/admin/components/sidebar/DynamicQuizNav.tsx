@@ -8,6 +8,8 @@ import type { AdminUnit } from "../../api/types";
 import { ApiError } from "@/utils/api/client";
 import type { NavTreeNodeConfig } from "./navTypes";
 import NavTreeItem from "./NavTreeItem";
+import { pillLeft } from "./treeGeometry";
+import { useTranslation } from "@/i18n/useTranslation";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -48,6 +50,7 @@ export default function DynamicQuizNav({
   onToggle,
   onNavigate,
 }: DynamicQuizNavProps) {
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [nodes, setNodes] = useState<NavTreeNodeConfig[] | null>(null);
@@ -70,12 +73,12 @@ export default function DynamicQuizNav({
       setNodes(transformed);
     } catch (err) {
       setError(
-        err instanceof ApiError ? err.message : "Failed to load units",
+        err instanceof ApiError ? err.message : t("ADMIN.LOAD_UNITS_FAILED"),
       );
     } finally {
       setLoading(false);
     }
-  }, [track]);
+  }, [track, t]);
 
   // Fetch on mount
   useEffect(() => {
@@ -86,7 +89,7 @@ export default function DynamicQuizNav({
 
   if (loading) {
     return (
-      <Stack spacing={0.5} sx={{ pl: 1.5 + depth * 1.5, pr: 1.5, py: 0.5 }}>
+      <Stack spacing={0.5} sx={{ pl: `${pillLeft(depth)}px`, pr: 1.5, py: 0.5 }}>
         {[1, 2, 3].map((i) => (
           <Skeleton key={i} variant="rounded" height={28} />
         ))}
@@ -98,14 +101,14 @@ export default function DynamicQuizNav({
 
   if (error) {
     return (
-      <Stack spacing={1} sx={{ pl: 1.5 + depth * 1.5, pr: 1.5, py: 0.5 }}>
+      <Stack spacing={1} sx={{ pl: `${pillLeft(depth)}px`, pr: 1.5, py: 0.5 }}>
         <Alert
           severity="error"
           variant="outlined"
           sx={{ fontSize: "0.75rem", py: 0.5 }}
           action={
             <Button size="small" onClick={fetchUnits}>
-              Retry
+              {t("BUTTON.RETRY")}
             </Button>
           }
         >

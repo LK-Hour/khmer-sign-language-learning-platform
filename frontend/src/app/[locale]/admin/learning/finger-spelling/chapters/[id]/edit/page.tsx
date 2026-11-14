@@ -2,6 +2,7 @@
 
 import { use } from "react";
 import ChapterFormPage from "@/features/admin/curriculum/ChapterFormPage";
+import InvalidIdMessage from "@/features/admin/components/shared/InvalidIdMessage";
 
 interface EditFingerSpellingChapterPageProps {
   params: Promise<{ id: string }>;
@@ -14,7 +15,7 @@ export default function EditFingerSpellingChapterPage({
   const entityId = Number(id);
 
   if (Number.isNaN(entityId)) {
-    return <div>Invalid chapter ID</div>;
+    return <InvalidIdMessage />;
   }
 
   return <ChapterFormPage track="finger" entityId={entityId} />;

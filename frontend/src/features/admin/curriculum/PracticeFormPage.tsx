@@ -5,10 +5,11 @@ import { useRouter } from "next/navigation";
 import {
   FormControlLabel,
   Stack,
-  Switch,
   TextField,
   Typography,
 } from "@mui/material";
+
+import IosSwitch from "../components/shared/IosSwitch";
 
 import EntityFormLayout from "../components/shared/EntityFormLayout";
 import SearchableDropdown from "../components/shared/SearchableDropdown";
@@ -31,6 +32,8 @@ import {
   type MediaResponse,
 } from "../api/mediaAdminApi";
 import type { AdminChapter, AdminTrack } from "../api/types";
+import { positiveIntegerMessage, requiredMessage, type Translate } from "../utils/validationMessages";
+import { useTranslation } from "@/i18n/useTranslation";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -50,28 +53,24 @@ interface PracticeFormValues {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-function getTrackLabel(track: PracticeTrack): string {
-  return track === "finger" ? "Finger Spelling" : "Word Detection";
-}
-
 function getListPath(track: PracticeTrack): string {
   return track === "finger"
     ? "/admin/learning/finger-spelling/practices"
     : "/admin/learning/word-detection/practices";
 }
 
-function validate(values: PracticeFormValues): Record<string, string> {
+function validate(values: PracticeFormValues, t: Translate): Record<string, string> {
   const errors: Record<string, string> = {};
 
   if (!values.chapter_id) {
-    errors.chapter_id = "Chapter is required";
+    errors.chapter_id = requiredMessage(t, "FORM.CHAPTER");
   }
   if (
     !values.lesson_count ||
     !Number.isInteger(values.lesson_count) ||
     values.lesson_count < 1
   ) {
-    errors.lesson_count = "Lesson count must be a positive integer";
+    errors.lesson_count = positiveIntegerMessage(t, "PRACTICE_ADMIN.LESSON_COUNT");
   }
 
   return errors;
@@ -86,7 +85,8 @@ export default function PracticeFormPage({
   const router = useRouter();
   const locale = useLocale();
   const isEdit = entityId !== undefined;
-  const trackLabel = getTrackLabel(track);
+  const { t } = useTranslation();
+  const trackLabel = track === "finger" ? t("ADMIN.TRACK_FINGER") : t("ADMIN.TRACK_WORD_DETECTION");
   const listPath = `/${locale}${getListPath(track)}`;
 
   const [loading, setLoading] = useState(isEdit);
@@ -107,7 +107,7 @@ export default function PracticeFormPage({
       lesson_count: 5,
       is_active: true,
     },
-    validate,
+    validate: (values) => validate(values, t),
     onSubmit: async (values) => {
       const payload = {
         chapter_id: values.chapter_id!,
@@ -256,11 +256,11 @@ export default function PracticeFormPage({
   // Breadcrumbs
   const breadcrumbs = [
     { label: trackLabel, href: listPath },
-    { label: "Practices", href: listPath },
-    { label: isEdit ? "Edit Practice" : "Create Practice" },
+    { label: t("PRACTICE_ADMIN.PRACTICES"), href: listPath },
+    { label: isEdit ? t("PRACTICE_ADMIN.EDIT") : t("PRACTICE_ADMIN.CREATE") },
   ];
 
-  const pageTitle = isEdit ? "Edit Practice" : "Create Practice";
+  const pageTitle = isEdit ? t("PRACTICE_ADMIN.EDIT") : t("PRACTICE_ADMIN.CREATE");
 
   return (
     <EntityFormLayout
@@ -278,7 +278,7 @@ export default function PracticeFormPage({
             required
             fullWidth
             type="number"
-            label="Lesson Count"
+            label={t("PRACTICE_ADMIN.LESSON_COUNT")}
             value={form.values.lesson_count}
             onChange={(e) =>
               form.setField(
@@ -293,21 +293,22 @@ export default function PracticeFormPage({
 
           {/* Active Toggle */}
           <FormControlLabel
+            sx={{ ml: 0, gap: 1.5 }}
             control={
-              <Switch
+              <IosSwitch
                 checked={form.values.is_active}
                 onChange={(e) =>
                   form.setField("is_active", e.target.checked)
                 }
               />
             }
-            label="Active"
+            label={t("FORM.ACTIVE")}
           />
         </Stack>
       }
       junctionSection={
         <JunctionFieldEditor<MediaResponse>
-          label="Practice Media"
+          label={t("PRACTICE_ADMIN.MEDIA")}
           selectedItems={mediaItems}
           onAdd={handleAddMedia}
           onRemove={handleRemoveMedia}
@@ -316,7 +317,7 @@ export default function PracticeFormPage({
           getOptionLabel={(media) =>
             media.file_url
               ? `${media.file_url} (${media.media_type})`
-              : `Media #${media.id}`
+              : t("PRACTICE_ADMIN.MEDIA_FALLBACK").replace("{id}", String(media.id))
           }
           getOptionKey={(media) => media.id}
           showOrderIndex={false}
@@ -327,7 +328,7 @@ export default function PracticeFormPage({
       <Stack spacing={3}>
         {/* Chapter selection (SearchableDropdown) */}
         <SearchableDropdown<AdminChapter>
-          label="Chapter"
+          label={t("FORM.CHAPTER")}
           value={selectedChapter}
           onChange={handleChapterChange}
           fetchOptions={fetchChapters}
@@ -338,13 +339,11 @@ export default function PracticeFormPage({
           required
           error={!!form.errors.chapter_id}
           helperText={form.errors.chapter_id}
-          placeholder="Search chapters..."
+          placeholder={t("PRACTICE_ADMIN.SEARCH_CHAPTERS")}
         />
 
         <Typography variant="body2" color="text.secondary">
-          Configure the practice session settings for the selected chapter.
-          The lesson count determines how many lessons are included in each
-          practice session.
+          {t("PRACTICE_ADMIN.HELP")}
         </Typography>
       </Stack>
     </EntityFormLayout>

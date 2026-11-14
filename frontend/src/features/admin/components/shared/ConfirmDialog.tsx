@@ -9,6 +9,7 @@ import {
   DialogTitle,
   Typography,
 } from "@mui/material";
+import { useTranslation } from "@/i18n/useTranslation";
 
 export interface ConfirmDialogProps {
   open: boolean;
@@ -27,10 +28,11 @@ export default function ConfirmDialog({
   onConfirm,
   title,
   message,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel,
+  cancelLabel,
   loading = false,
 }: ConfirmDialogProps) {
+  const { t } = useTranslation();
   return (
     <Dialog
       open={open}
@@ -70,7 +72,7 @@ export default function ConfirmDialog({
           onClick={onClose}
           disabled={loading}
         >
-          {cancelLabel}
+          {cancelLabel ?? t("BUTTON.CANCEL")}
         </Button>
         <Button
           variant="contained"
@@ -81,7 +83,7 @@ export default function ConfirmDialog({
             loading ? <CircularProgress size={18} color="inherit" /> : undefined
           }
         >
-          {confirmLabel}
+          {confirmLabel ?? t("BUTTON.CONFIRM")}
         </Button>
       </DialogActions>
     </Dialog>

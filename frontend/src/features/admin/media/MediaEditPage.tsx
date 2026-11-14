@@ -106,7 +106,7 @@ export default function MediaEditPage({ mediaId }: MediaEditPageProps) {
       .catch((error: unknown) => {
         if (cancelled) return;
         setLoadError(
-          error instanceof ApiError ? error.message : "Failed to load media details.",
+          error instanceof ApiError ? error.message : t("MEDIA_ADMIN.DETAIL_LOAD_FAILED"),
         );
       })
       .finally(() => {
@@ -135,7 +135,7 @@ export default function MediaEditPage({ mediaId }: MediaEditPageProps) {
         severity="error"
         action={
           <Button color="inherit" size="small" onClick={() => window.location.reload()}>
-            Retry
+            {t("BUTTON.RETRY")}
           </Button>
         }
       >

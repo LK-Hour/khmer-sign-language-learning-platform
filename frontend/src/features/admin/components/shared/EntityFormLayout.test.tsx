@@ -8,11 +8,20 @@
  */
 
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render as rtlRender, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 import EntityFormLayout from "./EntityFormLayout";
 import type { BreadcrumbItem } from "./EntityFormLayout";
+import { LocaleContextProvider } from "@/i18n/locale-context";
+
+// The app defaults to Khmer; pin English so the assertions can match on button text.
+const render = (ui: React.ReactElement) =>
+  rtlRender(ui, {
+    wrapper: ({ children }) => (
+      <LocaleContextProvider value="en">{children}</LocaleContextProvider>
+    ),
+  });
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 

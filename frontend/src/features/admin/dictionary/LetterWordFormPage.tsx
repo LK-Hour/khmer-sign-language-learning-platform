@@ -35,6 +35,7 @@ import {
   disassociateMedia,
   type MediaResponse,
 } from "../api/mediaAdminApi";
+import { requiredMessage, type Translate } from "../utils/validationMessages";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -56,42 +57,41 @@ interface LetterWordFormValues {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-function getLabels(entityType: EntityType, locale: string) {
+function getLabels(entityType: EntityType, locale: string, t: Translate) {
   if (entityType === "letter") {
     return {
-      entityName: "Character",
-      nameEnLabel: "Letter (EN)",
-      nameKhLabel: "Letter (KH)",
+      nameEnLabel: t("ADMIN.LETTER_EN"),
+      nameKhLabel: t("DICT_ADMIN.LETTER_KH"),
       listPath: `/${locale}/admin/dictionary/characters`,
-      junctionLabel: "Associated Media",
+      junctionLabel: t("DICT_ADMIN.ASSOCIATED_MEDIA"),
     };
   }
   return {
-    entityName: "Word",
-    nameEnLabel: "Word (EN)",
-    nameKhLabel: "Word (KH)",
+    nameEnLabel: t("ADMIN.WORD_EN"),
+    nameKhLabel: t("DICT_ADMIN.WORD_KH"),
     listPath: `/${locale}/admin/dictionary/words`,
-    junctionLabel: "Associated Media",
+    junctionLabel: t("DICT_ADMIN.ASSOCIATED_MEDIA"),
   };
 }
 
 function validate(
   values: LetterWordFormValues,
   entityType: EntityType,
+  t: Translate,
 ): Record<string, string> {
   const errors: Record<string, string> = {};
 
   if (!values.name_en.trim()) {
-    errors.name_en =
-      entityType === "letter"
-        ? "Letter (EN) is required"
-        : "Word (EN) is required";
+    errors.name_en = requiredMessage(
+      t,
+      entityType === "letter" ? "ADMIN.LETTER_EN" : "ADMIN.WORD_EN",
+    );
   }
   if (!values.name_kh.trim()) {
-    errors.name_kh =
-      entityType === "letter"
-        ? "Letter (KH) is required"
-        : "Word (KH) is required";
+    errors.name_kh = requiredMessage(
+      t,
+      entityType === "letter" ? "DICT_ADMIN.LETTER_KH" : "DICT_ADMIN.WORD_KH",
+    );
   }
 
   return errors;
@@ -106,8 +106,8 @@ export default function LetterWordFormPage({
   const router = useRouter();
   const locale = useLocale();
   const isEdit = entityId !== undefined;
-  const labels = getLabels(entityType, locale);
   const { t } = useTranslation();
+  const labels = getLabels(entityType, locale, t);
 
   const [loading, setLoading] = useState(isEdit);
   const [mediaItems, setMediaItems] = useState<JunctionItem<MediaResponse>[]>(
@@ -126,7 +126,7 @@ export default function LetterWordFormPage({
       description_kh: "",
       is_active: true,
     },
-    validate: (values) => validate(values, entityType),
+    validate: (values) => validate(values, entityType, t),
     onSubmit: async (values) => {
       // Build payload
       if (entityType === "letter") {
@@ -360,7 +360,7 @@ export default function LetterWordFormPage({
           getOptionLabel={(media) =>
             media.file_url
               ? `${media.file_url} (${media.media_type})`
-              : `Media #${media.id}`
+              : t("PRACTICE_ADMIN.MEDIA_FALLBACK").replace("{id}", String(media.id))
           }
           getOptionKey={(media) => media.id}
           showOrderIndex={false}

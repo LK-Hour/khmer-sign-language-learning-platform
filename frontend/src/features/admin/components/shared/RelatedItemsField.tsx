@@ -7,6 +7,7 @@ import { Box, Chip, Skeleton, Stack, Tooltip, Typography } from "@mui/material";
 import { useTranslation } from "@/i18n/useTranslation";
 
 import type { PublishStatus } from "../../api/types";
+import { fieldLabelSx, relationChipSx } from "./formStyles";
 import SearchableDropdown from "./SearchableDropdown";
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -124,14 +125,14 @@ export default function RelatedItemsField<T>({
 
   return (
     <Stack spacing={1.5}>
-      <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+      <Typography sx={fieldLabelSx}>
         {label} ({items.length + pending.length})
       </Typography>
 
       {loading ? (
         <Stack direction="row" spacing={1}>
           {[1, 2, 3].map((n) => (
-            <Skeleton key={n} variant="rounded" width={96} height={24} />
+            <Skeleton key={n} variant="rounded" width={96} height={34} sx={{ borderRadius: "10px" }} />
           ))}
         </Stack>
       ) : (
@@ -147,38 +148,35 @@ export default function RelatedItemsField<T>({
               disableHoverListener={!item.secondaryLabel && item.status !== "draft"}
             >
               <Chip
-                size="small"
                 variant="outlined"
                 label={chipText(item)}
                 icon={item.status ? <StatusDot status={item.status} /> : undefined}
                 {...(item.href ? { component: Link, href: item.href, clickable: true } : {})}
-                sx={{ "& .MuiChip-icon": { ml: 1, mr: -0.25 } }}
+                sx={{ ...relationChipSx, "& .MuiChip-icon": { ml: 1, mr: -0.25 } }}
               />
             </Tooltip>
           ))}
 
           {hiddenCount > 0 && (
             <Chip
-              size="small"
               label={
                 expanded
                   ? t("FORM.SHOW_LESS")
                   : `${t("FORM.SHOW_MORE")} (+${hiddenCount})`
               }
               onClick={() => setExpanded((prev) => !prev)}
-              sx={{ fontWeight: 600 }}
+              sx={{ ...relationChipSx, fontWeight: 600, bgcolor: "background.neutral" }}
             />
           )}
 
           {pending.map((item) => (
             <Tooltip key={`pending-${item.id}`} describeChild title={t("FORM.RELATED_PENDING")}>
               <Chip
-                size="small"
                 variant="outlined"
                 color="primary"
                 label={item.label}
                 onDelete={() => onUndoAttach(item)}
-                sx={{ borderStyle: "dashed" }}
+                sx={{ ...relationChipSx, borderStyle: "dashed" }}
               />
             </Tooltip>
           ))}
@@ -200,8 +198,8 @@ export default function RelatedItemsField<T>({
           option.note ? `${option.label} · ${option.note}` : option.label
         }
         getOptionKey={(option) => option.id}
-        placeholder={t("FORM.SEARCH_PLACEHOLDER")}
         clearOnSelect
+        hideLabel
       />
 
       {pending.length > 0 && (

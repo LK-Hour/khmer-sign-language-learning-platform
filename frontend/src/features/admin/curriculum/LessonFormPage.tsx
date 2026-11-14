@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { Box, Stack, TextField, Typography } from "@mui/material";
+import { Box, Chip, Divider, Stack, TextField, Typography } from "@mui/material";
 
 import EntityFormLayout from "../components/shared/EntityFormLayout";
 import PublishStatusSwitch from "../components/shared/PublishStatusSwitch";
@@ -41,6 +41,7 @@ import type {
 } from "../api/types";
 import { publishAfterSave } from "./publishAfterSave";
 import { curriculumEditPath } from "./relatedItems";
+import { positiveIntegerMessage, requiredMessage, type Translate } from "../utils/validationMessages";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -74,24 +75,24 @@ function getListPath(track: LessonTrack): string {
     : "/admin/learning/word-detection/lessons";
 }
 
-function validate(values: LessonFormValues): Record<string, string> {
+function validate(values: LessonFormValues, t: Translate): Record<string, string> {
   const errors: Record<string, string> = {};
 
   if (!values.name_en.trim()) {
-    errors.name_en = "Name (EN) is required";
+    errors.name_en = requiredMessage(t, "ADMIN.NAME_EN");
   }
   if (!values.name_kh.trim()) {
-    errors.name_kh = "Name (KH) is required";
+    errors.name_kh = requiredMessage(t, "ADMIN.NAME_KH");
   }
   if (!values.chapter_id) {
-    errors.chapter_id = "Chapter is required";
+    errors.chapter_id = requiredMessage(t, "FORM.CHAPTER");
   }
   if (
     !values.order_index ||
     !Number.isInteger(values.order_index) ||
     values.order_index < 1
   ) {
-    errors.order_index = "Order index must be a positive integer";
+    errors.order_index = positiveIntegerMessage(t, "FORM.ORDER_INDEX");
   }
 
   return errors;
@@ -127,7 +128,7 @@ export default function LessonFormPage({ track, entityId }: LessonFormPageProps)
       is_active: true,
       is_published: false,
     },
-    validate,
+    validate: (values) => validate(values, t),
     onSubmit: async (values) => {
       const payload: AdminLessonPayload = {
         chapter_id: values.chapter_id!,
@@ -151,7 +152,10 @@ export default function LessonFormPage({ track, entityId }: LessonFormPageProps)
       setInitialJunctionIds(new Set(junctionItems.map((ji) => ji.item.id)));
 
       if (!values.is_published) return saved;
-      return publishAfterSave(() => adminApi.publishLesson(track as AdminTrack, saved.id));
+      return publishAfterSave(
+        () => adminApi.publishLesson(track as AdminTrack, saved.id),
+        t("ADMIN.SAVED_NOT_PUBLISHED"),
+      );
     },
     onSuccess: (saved) => {
       const outcome =
@@ -375,10 +379,18 @@ export default function LessonFormPage({ track, entityId }: LessonFormPageProps)
       onSave={form.handleSubmit}
       onCancel={() => router.push(listPath)}
       previewPanel={
-        <Stack spacing={1.5}>
-          <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-            {t("FORM.MEDIA_PREVIEW")}
-          </Typography>
+        <Stack spacing={2}>
+          <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
+            <Typography variant="h6" sx={{ fontSize: "1rem", fontWeight: 700 }}>
+              {t("FORM.MEDIA_PREVIEW")}
+            </Typography>
+            <Chip
+              size="small"
+              label={t("FORM.PREVIEW_BADGE")}
+              sx={{ borderRadius: "999px", fontWeight: 600, color: "text.secondary" }}
+            />
+          </Stack>
+          <Divider />
           <MediaCarousel
             medias={previewMedias}
             emptyLabel={t("FORM.NO_MEDIA_ASSOCIATED")}
@@ -409,13 +421,20 @@ export default function LessonFormPage({ track, entityId }: LessonFormPageProps)
       statusSection={
         // Publish Status: applied on Save (save as draft, then publish if on)
         <PublishStatusSwitch
+          layout="inline"
           checked={form.values.is_published}
           onChange={(published) => form.setField("is_published", published)}
           inactive={!form.values.is_active}
         />
       }
+      junctionPlacement="main"
       junctionSection={
         <RelationshipSection
+          description={
+            track === "finger"
+              ? t("FORM.RELATIONSHIPS_LESSON_LETTERS_HELP")
+              : t("FORM.RELATIONSHIPS_LESSON_WORDS_HELP")
+          }
           parent={
             selectedChapter
               ? {

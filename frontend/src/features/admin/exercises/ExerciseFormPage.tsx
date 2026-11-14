@@ -7,9 +7,10 @@ import {
   FormControlLabel,
   MenuItem,
   Stack,
-  Switch,
   TextField,
 } from "@mui/material";
+
+import IosSwitch from "../components/shared/IosSwitch";
 
 import EntityFormLayout from "../components/shared/EntityFormLayout";
 import SearchableDropdown from "../components/shared/SearchableDropdown";
@@ -27,6 +28,7 @@ import type {
   AdminTrack,
   AdminUnit,
 } from "../api/types";
+import { positiveIntegerMessage, requiredMessage, type Translate } from "../utils/validationMessages";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -72,27 +74,27 @@ const TYPES_WITH_OPTIONS = new Set([
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-function validate(values: ExerciseFormValues): Record<string, string> {
+function validate(values: ExerciseFormValues, t: Translate): Record<string, string> {
   const errors: Record<string, string> = {};
 
   if (!values.lesson_id) {
-    errors.lesson_id = "Lesson is required";
+    errors.lesson_id = requiredMessage(t, "FORM.LESSON");
   }
   if (!values.question_en.trim()) {
-    errors.question_en = "Question (EN) is required";
+    errors.question_en = requiredMessage(t, "ADMIN.QUESTION_EN");
   }
   if (!values.question_kh.trim()) {
-    errors.question_kh = "Question (KH) is required";
+    errors.question_kh = requiredMessage(t, "ADMIN.QUESTION_KH");
   }
   if (!values.exercise_type) {
-    errors.exercise_type = "Exercise type is required";
+    errors.exercise_type = requiredMessage(t, "FORM.EXERCISE_TYPE");
   }
   if (
     !values.order_index ||
     !Number.isInteger(values.order_index) ||
     values.order_index < 1
   ) {
-    errors.order_index = "Order index must be a positive integer";
+    errors.order_index = positiveIntegerMessage(t, "FORM.ORDER_INDEX");
   }
 
   return errors;
@@ -156,7 +158,7 @@ export default function ExerciseFormPage({ entityId, track }: ExerciseFormPagePr
       is_active: true,
       options: [],
     },
-    validate,
+    validate: (values) => validate(values, t),
     onSubmit: async (values) => {
       const exerciseBody = {
         lesson_id: values.lesson_id!,
@@ -422,8 +424,9 @@ export default function ExerciseFormPage({ entityId, track }: ExerciseFormPagePr
 
           {/* Active Toggle */}
           <FormControlLabel
+            sx={{ ml: 0, gap: 1.5 }}
             control={
-              <Switch
+              <IosSwitch
                 checked={form.values.is_active}
                 onChange={(e) => form.setField("is_active", e.target.checked)}
               />

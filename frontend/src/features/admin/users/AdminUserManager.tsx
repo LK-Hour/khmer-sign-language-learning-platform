@@ -41,6 +41,13 @@ import PageHeader from "../components/shared/PageHeader";
 import Scrollbar from "../components/shared/Scrollbar";
 import StatusChip from "../components/shared/StatusChip";
 import RowActionsMenu from "../components/shared/RowActionsMenu";
+import {
+  tableActionsCellSx,
+  tableBodyRowSx,
+  tableCardSx,
+  tableFooterSx,
+  tableHeadRowSx,
+} from "../components/shared/tableStyles";
 import ConfirmDialog from "../components/shared/ConfirmDialog";
 import { useTranslation } from "@/i18n/useTranslation";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
@@ -177,7 +184,7 @@ export default function AdminUserManager({ roleFilter }: AdminUserManagerProps) 
         if (isServiceUnavailable(err)) {
           setLoadFailed(true);
         } else {
-          setError(err instanceof Error ? err.message : "Failed to fetch users");
+          setError(err instanceof Error ? err.message : t("USERS_ADMIN.FETCH_FAILED"));
         }
       }
     } finally {
@@ -252,7 +259,7 @@ export default function AdminUserManager({ roleFilter }: AdminUserManagerProps) 
       setDeactivateTarget(null);
       void fetchUsers();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to deactivate user");
+      setError(err instanceof ApiError ? err.message : t("USERS_ADMIN.DEACTIVATE_FAILED"));
     } finally {
       setDeactivating(false);
     }
@@ -267,7 +274,7 @@ export default function AdminUserManager({ roleFilter }: AdminUserManagerProps) 
     ? roleFilter === "admin"
       ? t("PAGE.MANAGE_ADMIN")
       : t("PAGE.MANAGE_STUDENT")
-    : "Manage platform users and their permissions";
+    : t("USERS_ADMIN.MANAGE_ALL");
 
   // ── Render ───────────────────────────────────────────────────────────────
   return (
@@ -301,7 +308,7 @@ export default function AdminUserManager({ roleFilter }: AdminUserManagerProps) 
           <InputLabel>{t("PAGE.FILTER_STATUS")}</InputLabel>
           <Select
             value={statusFilter}
-            label="Status"
+            label={t("ADMIN.STATUS")}
             onChange={handleStatusFilterChange}
           >
             <MenuItem value="all">{t("PAGE.FILTER_ALL")}</MenuItem>
@@ -337,22 +344,11 @@ export default function AdminUserManager({ roleFilter }: AdminUserManagerProps) 
           </Box>
         </Card>
       ) : (
-        <Card>
+        <Card sx={tableCardSx}>
           <TableContainer component={Scrollbar}>
             <Table sx={{ minWidth: 860 }}>
               <TableHead>
-                <TableRow
-                  sx={{
-                    "& .MuiTableCell-head": {
-                      fontSize: "0.6875rem",
-                      fontWeight: 700,
-                      textTransform: "uppercase",
-                      color: "text.secondary",
-                      bgcolor: "background.neutral",
-                      whiteSpace: "nowrap",
-                    },
-                  }}
-                >
+                <TableRow sx={tableHeadRowSx}>
                   <TableCell>{t("PAGE.NAME")}</TableCell>
                   <TableCell>{t("PAGE.EMAIL")}</TableCell>
                   <TableCell>{t("PAGE.ROLE")}</TableCell>
@@ -365,7 +361,7 @@ export default function AdminUserManager({ roleFilter }: AdminUserManagerProps) 
               <TableBody>
                 {filteredUsers.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} align="center" sx={{ py: 4 }}>
+                    <TableCell colSpan={7} align="center" sx={{ py: 6, borderBottom: "none" }}>
                        <Typography color="text.secondary">
                         {t("PAGE.NO_USERS_FOUND")}
                       </Typography>
@@ -376,15 +372,14 @@ export default function AdminUserManager({ roleFilter }: AdminUserManagerProps) 
                     <TableRow
                       key={user.id}
                       hover
-                      sx={{
-                        cursor: "pointer",
-                        "& .MuiTableCell-body": {
-                          fontSize: "0.875rem",
-                          borderBottomStyle: "dashed",
-                        },
-                        "&:hover": {
-                          bgcolor: "rgba(145, 158, 171, 0.08)",
-                        },
+                      tabIndex={0}
+                      sx={tableBodyRowSx(true)}
+                      onKeyDown={(e) => {
+                        if (e.target !== e.currentTarget) return;
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          handleRowClick(user);
+                        }
                       }}
                       onClick={() => handleRowClick(user)}
                     >
@@ -420,8 +415,8 @@ export default function AdminUserManager({ roleFilter }: AdminUserManagerProps) 
                         {new Date(user.created_at).toLocaleDateString()}
                       </TableCell>
                       <TableCell
-                        align="right"
                         onClick={(e) => e.stopPropagation()}
+                        sx={tableActionsCellSx}
                       >
                         <RowActionsMenu
                           onPreview={() => handleRowClick(user)}
@@ -441,7 +436,7 @@ export default function AdminUserManager({ roleFilter }: AdminUserManagerProps) 
               </TableBody>
             </Table>
           </TableContainer>
-          <Box sx={{ borderTop: (t) => `1px dashed ${t.palette.divider}` }}>
+          <Box sx={tableFooterSx}>
             <TablePagination
               component="div"
               count={totalCount}
@@ -463,7 +458,7 @@ export default function AdminUserManager({ roleFilter }: AdminUserManagerProps) 
         onClose={() => setDeactivateTarget(null)}
         onConfirm={handleDeactivate}
         title={t("PAGE.DEACTIVATE")}
-        message={`Are you sure you want to deactivate "${deactivateTarget?.display_name ?? ""}"?`}
+        message={t("USERS_ADMIN.DEACTIVATE_CONFIRM").replace("{name}", deactivateTarget?.display_name ?? "")}
         confirmLabel={t("PAGE.DEACTIVATE")}
         loading={deactivating}
       />

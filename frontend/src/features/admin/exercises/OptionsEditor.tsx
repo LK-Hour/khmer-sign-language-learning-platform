@@ -23,6 +23,7 @@ import ArrowDownward from "@mui/icons-material/ArrowDownward";
 import SearchableDropdown from "../components/shared/SearchableDropdown";
 import { listMedia } from "../api/mediaAdminApi";
 import type { MediaResponse } from "../api/mediaAdminApi";
+import { useTranslation } from "@/i18n/useTranslation";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -86,6 +87,7 @@ export default function OptionsEditor({
   onChange,
   exerciseType,
 }: OptionsEditorProps) {
+  const { t } = useTranslation();
   const handleFieldChange = useCallback(
     (index: number, field: keyof ExerciseOptionFormState, value: unknown) => {
       const updated = options.map((opt, i) =>
@@ -167,10 +169,10 @@ export default function OptionsEditor({
               fontSize: "0.75rem",
             }}
           >
-            Options ({exerciseType.replace(/_/g, " ")})
+            {t("EXERCISE_ADMIN.OPTIONS")} ({exerciseType.replace(/_/g, " ")})
           </Typography>
           <Button size="small" startIcon={<Add />} onClick={handleAddOption}>
-            Add Option
+            {t("EXERCISE_ADMIN.ADD_OPTION")}
           </Button>
         </Stack>
 
@@ -198,7 +200,7 @@ export default function OptionsEditor({
                       fontSize="small"
                       sx={{ color: "text.disabled", cursor: "grab" }}
                     />
-                    <Tooltip title="Move up">
+                    <Tooltip title={t("EXERCISE_ADMIN.MOVE_UP")}>
                       <span>
                         <IconButton
                           size="small"
@@ -209,7 +211,7 @@ export default function OptionsEditor({
                         </IconButton>
                       </span>
                     </Tooltip>
-                    <Tooltip title="Move down">
+                    <Tooltip title={t("EXERCISE_ADMIN.MOVE_DOWN")}>
                       <span>
                         <IconButton
                           size="small"
@@ -234,7 +236,7 @@ export default function OptionsEditor({
                     </Typography>
                   </Stack>
 
-                  <Tooltip title="Remove option">
+                  <Tooltip title={t("EXERCISE_ADMIN.REMOVE_OPTION")}>
                     <IconButton
                       size="small"
                       color="error"
@@ -256,7 +258,7 @@ export default function OptionsEditor({
                   <TextField
                     size="small"
                     fullWidth
-                    label={`Option Text (EN)`}
+                    label={t("EXERCISE_ADMIN.OPTION_TEXT_EN")}
                     value={option.option_text_en}
                     onChange={(e) =>
                       handleFieldChange(index, "option_text_en", e.target.value)
@@ -265,7 +267,7 @@ export default function OptionsEditor({
                   <TextField
                     size="small"
                     fullWidth
-                    label={`Option Text (KH)`}
+                    label={t("EXERCISE_ADMIN.OPTION_TEXT_KH")}
                     value={option.option_text_kh}
                     onChange={(e) =>
                       handleFieldChange(index, "option_text_kh", e.target.value)
@@ -283,7 +285,7 @@ export default function OptionsEditor({
                   }}
                 >
                   <SearchableDropdown<MediaResponse>
-                    label="Media"
+                    label={t("FORM.MEDIA")}
                     value={
                       option.media_id
                         ? ({ id: option.media_id, file_url: "", media_type: "image", created_at: "", associations: [] } as MediaResponse)
@@ -293,13 +295,13 @@ export default function OptionsEditor({
                     fetchOptions={fetchMediaOptions}
                     getOptionLabel={getMediaLabel}
                     getOptionKey={getMediaKey}
-                    placeholder="Search media..."
+                    placeholder={t("EXERCISE_ADMIN.SEARCH_MEDIA")}
                   />
 
                   <TextField
                     size="small"
                     type="number"
-                    label="Points"
+                    label={t("EXERCISE_ADMIN.POINTS")}
                     value={option.points}
                     onChange={(e) =>
                       handleFieldChange(
@@ -321,7 +323,7 @@ export default function OptionsEditor({
                         size="small"
                       />
                     }
-                    label="Correct"
+                    label={t("EXERCISE_ADMIN.CORRECT")}
                     sx={{
                       ".MuiFormControlLabel-label": { fontSize: "0.8125rem" },
                     }}

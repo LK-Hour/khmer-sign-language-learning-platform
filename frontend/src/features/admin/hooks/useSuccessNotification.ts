@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams, usePathname } from "next/navigation";
 
+import type { TranslationKey } from "@/i18n/translations";
+import { useTranslation } from "@/i18n/useTranslation";
+
 // ── Types ────────────────────────────────────────────────────────────────────
 
 type SuccessAction = "created" | "updated" | "published" | "upload" | "approved" | "rejected";
@@ -18,13 +21,13 @@ interface UseSuccessNotificationReturn {
 
 // ── Message map ──────────────────────────────────────────────────────────────
 
-const SUCCESS_MESSAGES: Record<SuccessAction, string> = {
-  created: "Record created successfully",
-  updated: "Record updated successfully",
-  published: "Record saved and published successfully",
-  upload: "File uploaded successfully",
-  approved: "Contribution approved successfully",
-  rejected: "Contribution rejected successfully",
+const SUCCESS_MESSAGE_KEYS: Record<SuccessAction, TranslationKey> = {
+  created: "NOTIFY.CREATED",
+  updated: "NOTIFY.UPDATED",
+  published: "NOTIFY.PUBLISHED",
+  upload: "NOTIFY.UPLOAD",
+  approved: "NOTIFY.APPROVED",
+  rejected: "NOTIFY.REJECTED",
 };
 
 // ── Hook ─────────────────────────────────────────────────────────────────────
@@ -37,14 +40,15 @@ const SUCCESS_MESSAGES: Record<SuccessAction, string> = {
 export function useSuccessNotification(): UseSuccessNotificationReturn {
   const searchParams = useSearchParams();
   const pathname = usePathname();
+  const { t } = useTranslation();
 
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
     const successParam = searchParams.get("success") as SuccessAction | null;
-    if (successParam && SUCCESS_MESSAGES[successParam]) {
-      setMessage(SUCCESS_MESSAGES[successParam]);
+    if (successParam && SUCCESS_MESSAGE_KEYS[successParam]) {
+      setMessage(t(SUCCESS_MESSAGE_KEYS[successParam]));
       setOpen(true);
 
       // Remove the ?success param from URL without triggering a navigation
@@ -53,7 +57,7 @@ export function useSuccessNotification(): UseSuccessNotificationReturn {
       const newUrl = params.toString() ? `${pathname}?${params.toString()}` : pathname;
       window.history.replaceState(null, "", newUrl);
     }
-  }, [searchParams, pathname]);
+  }, [searchParams, pathname, t]);
 
   const handleClose = useCallback(() => {
     setOpen(false);

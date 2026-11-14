@@ -6,8 +6,10 @@ import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import IconButton from "@mui/material/IconButton";
 import { useAuthStore } from "@/store/auth.store";
+import { useTranslation } from "@/i18n/useTranslation";
 
 export default function UserAvatarMenu() {
+  const { t } = useTranslation();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const open = Boolean(anchorEl);
   const user = useAuthStore((state) => state.user);
@@ -28,10 +30,12 @@ export default function UserAvatarMenu() {
 
   return (
     <>
-      <IconButton onClick={handleOpen} size="small" aria-label="User menu">
+      <IconButton onClick={handleOpen} size="small" aria-label={t("ADMIN.USER_MENU")}>
         <Avatar
           src={user?.picture ?? undefined}
-          alt={user?.first_name ?? "User"}
+          alt={user?.first_name ?? t("ADMIN.USER")}
+          // Google answers hotlinked avatars with 429 when a referrer is sent.
+          slotProps={{ img: { referrerPolicy: "no-referrer" } }}
           sx={{ width: 32, height: 32 }}
         />
       </IconButton>
@@ -48,8 +52,8 @@ export default function UserAvatarMenu() {
           },
         }}
       >
-        <MenuItem onClick={handleClose}>Profile</MenuItem>
-        <MenuItem onClick={handleLogout}>Logout</MenuItem>
+        <MenuItem onClick={handleClose}>{t("ADMIN.PROFILE")}</MenuItem>
+        <MenuItem onClick={handleLogout}>{t("NAV.LOGOUT")}</MenuItem>
       </Menu>
     </>
   );

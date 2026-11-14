@@ -5,6 +5,7 @@ import EditRounded from "@mui/icons-material/EditRounded";
 import MoreVertRounded from "@mui/icons-material/MoreVertRounded";
 import VisibilityRounded from "@mui/icons-material/VisibilityRounded";
 import {
+  Box,
   IconButton,
   ListItemIcon,
   ListItemText,
@@ -13,6 +14,7 @@ import {
   Tooltip,
 } from "@mui/material";
 import { useState, type ReactNode } from "react";
+import { useTranslation } from "@/i18n/useTranslation";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -55,10 +57,11 @@ export default function RowActionsMenu({
   extraActions,
   disabled = false,
   disabledReason,
-  previewLabel = "Preview",
-  editLabel = "Edit",
-  deleteLabel = "Delete",
+  previewLabel,
+  editLabel,
+  deleteLabel,
 }: RowActionsMenuProps) {
+  const { t } = useTranslation();
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const open = Boolean(anchorEl);
 
@@ -68,6 +71,12 @@ export default function RowActionsMenu({
   };
 
   const handleClose = () => setAnchorEl(null);
+
+  // The Menu renders in a portal, but React still bubbles its synthetic
+  // events through the component tree. Without this, clicking the trigger
+  // (even while disabled), a menu item, or the backdrop would also fire the
+  // parent table row's onClick and open the item.
+  const stopRowClick = (event: React.SyntheticEvent) => event.stopPropagation();
 
   const handleAction = (action?: () => void) => {
     handleClose();
@@ -79,14 +88,26 @@ export default function RowActionsMenu({
       size="small"
       onClick={handleOpen}
       disabled={disabled}
-      aria-label="Row actions"
+      aria-label={t("ADMIN.ROW_ACTIONS")}
+      aria-haspopup="menu"
+      aria-expanded={open || undefined}
+      sx={{
+        color: "text.secondary",
+        "&:hover": { color: "text.primary", bgcolor: "action.hover" },
+        ...(open && { color: "text.primary", bgcolor: "action.selected" }),
+      }}
     >
       <MoreVertRounded fontSize="small" />
     </IconButton>
   );
 
   return (
-    <>
+    <Box
+      component="span"
+      onClick={stopRowClick}
+      onKeyDown={stopRowClick}
+      sx={{ display: "inline-flex" }}
+    >
       {disabled && disabledReason ? (
         <Tooltip title={disabledReason}>
           <span>{trigger}</span>
@@ -108,7 +129,7 @@ export default function RowActionsMenu({
             <ListItemIcon>
               <VisibilityRounded fontSize="small" />
             </ListItemIcon>
-            <ListItemText>{previewLabel}</ListItemText>
+            <ListItemText>{previewLabel ?? t("BUTTON.PREVIEW")}</ListItemText>
           </MenuItem>
         )}
         {onEdit && (
@@ -116,7 +137,7 @@ export default function RowActionsMenu({
             <ListItemIcon>
               <EditRounded fontSize="small" />
             </ListItemIcon>
-            <ListItemText>{editLabel}</ListItemText>
+            <ListItemText>{editLabel ?? t("BUTTON.EDIT")}</ListItemText>
           </MenuItem>
         )}
         {extraActions?.map((extra, index) => (
@@ -138,10 +159,10 @@ export default function RowActionsMenu({
             <ListItemIcon>
               <DeleteRounded fontSize="small" sx={{ color: "error.main" }} />
             </ListItemIcon>
-            <ListItemText>{deleteLabel}</ListItemText>
+            <ListItemText>{deleteLabel ?? t("BUTTON.DELETE")}</ListItemText>
           </MenuItem>
         )}
       </Menu>
-    </>
+    </Box>
   );
 }

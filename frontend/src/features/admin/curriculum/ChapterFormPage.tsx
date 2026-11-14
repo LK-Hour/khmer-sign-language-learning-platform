@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { Box, Stack, TextField } from "@mui/material";
+import { Box, Divider, Stack, TextField } from "@mui/material";
 
 import EntityFormLayout from "../components/shared/EntityFormLayout";
 import PublishStatusSwitch from "../components/shared/PublishStatusSwitch";
@@ -24,6 +24,7 @@ import type {
 } from "../api/types";
 import { publishAfterSave } from "./publishAfterSave";
 import { curriculumEditPath, matchesName, toRelatedItem } from "./relatedItems";
+import { positiveIntegerMessage, requiredMessage, type Translate } from "../utils/validationMessages";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -58,24 +59,24 @@ function getListPath(track: ChapterTrack): string {
     : "/admin/learning/word-detection/chapters";
 }
 
-function validate(values: ChapterFormValues): Record<string, string> {
+function validate(values: ChapterFormValues, t: Translate): Record<string, string> {
   const errors: Record<string, string> = {};
 
   if (!values.name_en.trim()) {
-    errors.name_en = "Name (EN) is required";
+    errors.name_en = requiredMessage(t, "ADMIN.NAME_EN");
   }
   if (!values.name_kh.trim()) {
-    errors.name_kh = "Name (KH) is required";
+    errors.name_kh = requiredMessage(t, "ADMIN.NAME_KH");
   }
   if (!values.unit_id) {
-    errors.unit_id = "Unit is required";
+    errors.unit_id = requiredMessage(t, "FORM.UNIT");
   }
   if (
     !values.order_index ||
     !Number.isInteger(values.order_index) ||
     values.order_index < 1
   ) {
-    errors.order_index = "Order index must be a positive integer";
+    errors.order_index = positiveIntegerMessage(t, "FORM.ORDER_INDEX");
   }
 
   return errors;
@@ -121,7 +122,7 @@ export default function ChapterFormPage({ track, entityId }: ChapterFormPageProp
       is_published: false,
       level: null,
     },
-    validate,
+    validate: (values) => validate(values, t),
     onSubmit: async (values) => {
       const payload: AdminChapterPayload = {
         unit_id: values.unit_id!,
@@ -147,7 +148,10 @@ export default function ChapterFormPage({ track, entityId }: ChapterFormPageProp
       await lessons.attachPending(saved.id);
 
       if (!values.is_published) return saved;
-      return publishAfterSave(() => adminApi.publishChapter(track as AdminTrack, saved.id));
+      return publishAfterSave(
+        () => adminApi.publishChapter(track as AdminTrack, saved.id),
+        t("ADMIN.SAVED_NOT_PUBLISHED"),
+      );
     },
     onSuccess: (saved) => {
       const outcome =
@@ -300,6 +304,8 @@ export default function ChapterFormPage({ track, entityId }: ChapterFormPageProp
             helperText={form.errors.order_index}
             slotProps={{ htmlInput: { min: 1 } }}
           />
+
+          <Divider />
 
           {/* Publish Status: applied on Save (save as draft, then publish if on) */}
           <PublishStatusSwitch

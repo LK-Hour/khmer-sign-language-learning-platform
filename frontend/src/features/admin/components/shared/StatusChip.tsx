@@ -3,7 +3,9 @@
 import { Chip } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 
+import type { TranslationKey } from "@/i18n/translations";
 import { statusTone, type StatusTone } from "../../theme/tones";
+import { useTranslation } from "@/i18n/useTranslation";
 
 export type StatusVariant = "published" | "draft" | "active" | "inactive" | "pending";
 
@@ -21,18 +23,19 @@ const STATUS_TONES: Record<StatusVariant, StatusTone> = {
   pending: "info",
 };
 
-const DEFAULT_LABELS: Record<StatusVariant, string> = {
-  published: "Published",
-  draft: "Draft",
-  active: "Active",
-  inactive: "Inactive",
-  pending: "Pending",
+const DEFAULT_LABEL_KEYS: Record<StatusVariant, TranslationKey> = {
+  published: "ADMIN.PUBLISHED",
+  draft: "ADMIN.DRAFT",
+  active: "ADMIN.ACTIVE",
+  inactive: "ADMIN.INACTIVE",
+  pending: "CONTRIBUTION.STATUS_PENDING",
 };
 
 export default function StatusChip({ variant, label, sx }: StatusChipProps) {
+  const { t } = useTranslation();
   return (
     <Chip
-      label={label ?? DEFAULT_LABELS[variant]}
+      label={label ?? t(DEFAULT_LABEL_KEYS[variant])}
       size="small"
       sx={[
         (theme) => ({

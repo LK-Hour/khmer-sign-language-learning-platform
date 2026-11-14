@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
+import type { TranslationKey } from "@/i18n/translations";
+import { useTranslation } from "@/i18n/useTranslation";
 import { ApiError } from "@/utils/api/client";
 
 // ── Public interfaces ────────────────────────────────────────────────────────
@@ -26,15 +28,28 @@ export interface UseEntityFormReturn<TPayload> {
 
 // ── Error mapping helpers ────────────────────────────────────────────────────
 
-export function mapApiError(error: unknown): string {
+type Translate = (key: TranslationKey) => string;
+
+/**
+ * Turns a thrown error into a message for the form's error banner.
+ * Pass `t` to localize the generic messages; without it they are English.
+ */
+export function mapApiError(error: unknown, t?: Translate): string {
+  const unexpected = t
+    ? t("ADMIN.UNEXPECTED_ERROR")
+    : "An unexpected error occurred. Please try again.";
+  const network = t ? t("ADMIN.NETWORK_ERROR") : "Network error-please check your connection";
+
   if (error instanceof ApiError) {
     switch (error.status) {
       case 400:
         return error.message;
       case 409:
-        return `Conflict: ${error.message}`;
+        return t
+          ? t("ADMIN.CONFLICT_ERROR").replace("{message}", error.message)
+          : `Conflict: ${error.message}`;
       case 500:
-        return "An unexpected error occurred. Please try again.";
+        return unexpected;
       default:
         return error.message;
     }
@@ -42,7 +57,7 @@ export function mapApiError(error: unknown): string {
 
   // Network failure or other non-API errors
   if (error instanceof TypeError && error.message.includes("fetch")) {
-    return "Network error-please check your connection";
+    return network;
   }
 
   if (error instanceof Error) {
@@ -51,12 +66,12 @@ export function mapApiError(error: unknown): string {
       error.message.toLowerCase().includes("network") ||
       error.message.toLowerCase().includes("failed to fetch")
     ) {
-      return "Network error-please check your connection";
+      return network;
     }
     return error.message;
   }
 
-  return "An unexpected error occurred. Please try again.";
+  return unexpected;
 }
 
 // ── Hook implementation ──────────────────────────────────────────────────────
@@ -71,6 +86,8 @@ export function useEntityForm<TPayload extends Record<string, unknown>, TRespons
   const [serverError, setServerError] = useState<string | null>(null);
   const [isDirty, setIsDirty] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const { t } = useTranslation();
 
   // Keep a stable reference to initialValues for dirty checking
   const initialRef = useRef<TPayload>(initialValues);
@@ -130,11 +147,11 @@ export function useEntityForm<TPayload extends Record<string, unknown>, TRespons
       const response = await onSubmit(values);
       onSuccess(response);
     } catch (error: unknown) {
-      setServerError(mapApiError(error));
+      setServerError(mapApiError(error, t));
     } finally {
       setIsSubmitting(false);
     }
-  }, [values, validate, onSubmit, onSuccess]);
+  }, [values, validate, onSubmit, onSuccess, t]);
 
   const reset = useCallback(
     (newValues?: TPayload) => {

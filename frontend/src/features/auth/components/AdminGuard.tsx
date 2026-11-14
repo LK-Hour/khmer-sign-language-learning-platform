@@ -11,13 +11,15 @@ import { refreshAuthSession } from "@/utils/api/client";
 
 type AdminGuardProps = {
   children: React.ReactNode;
+  /** Shown while the session is being verified, instead of the default skeleton. */
+  fallback?: React.ReactNode;
 };
 
 function localizedPath(locale: string, path: string) {
   return `/${locale}${path === ROUTES.home ? "" : path}`;
 }
 
-export default function AdminGuard({ children }: AdminGuardProps) {
+export default function AdminGuard({ children, fallback }: AdminGuardProps) {
   const router = useRouter();
   const pathname = usePathname();
   const locale = useLocaleStore((state) => state.locale);
@@ -59,6 +61,7 @@ export default function AdminGuard({ children }: AdminGuardProps) {
   }
 
   if (isLoading || !isAdmin) {
+    if (fallback !== undefined) return fallback;
     return (
       <Container
         maxWidth="xl"

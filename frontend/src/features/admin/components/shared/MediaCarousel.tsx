@@ -7,6 +7,7 @@ import { useState } from "react";
 
 import { resolveApiAssetUrl } from "@/features/finger-spelling/api/config";
 import type { MediaResponse } from "../../api/mediaAdminApi";
+import { useTranslation } from "@/i18n/useTranslation";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -27,9 +28,10 @@ export interface MediaCarouselProps {
  */
 export function MediaCarousel({
   medias,
-  emptyLabel = "No media associated yet.",
+  emptyLabel,
   maxHeight = 300,
 }: MediaCarouselProps) {
+  const { t } = useTranslation();
   const [index, setIndex] = useState(0);
 
   const count = medias.length;
@@ -47,21 +49,21 @@ export function MediaCarousel({
           alignItems: "center",
           justifyContent: "center",
           minHeight: 160,
-          borderRadius: 1,
+          borderRadius: "12px",
           bgcolor: "background.neutral",
           border: "1px dashed",
           borderColor: "divider",
         }}
       >
         <Typography variant="body2" color="text.secondary" sx={{ p: 3, textAlign: "center" }}>
-          {emptyLabel}
+          {emptyLabel ?? t("FORM.NO_MEDIA_YET")}
         </Typography>
       </Box>
     );
   }
 
   return (
-    <Stack spacing={1}>
+    <Stack spacing={1.5}>
       {/* Media display with chevron overlay */}
       <Box
         sx={{
@@ -71,7 +73,7 @@ export function MediaCarousel({
           justifyContent: "center",
           minHeight: 160,
           maxHeight,
-          borderRadius: 1,
+          borderRadius: "12px",
           overflow: "hidden",
           bgcolor: "background.neutral",
           border: "1px solid",
@@ -115,7 +117,7 @@ export function MediaCarousel({
             component="img"
             key={resolvedUrl}
             src={resolvedUrl}
-            alt={`Media ${index + 1}`}
+            alt={t("FORM.MEDIA_ITEM_ALT").replace("{n}", String(index + 1))}
             sx={{ maxWidth: "100%", maxHeight, objectFit: "contain" }}
           />
         ) : null}
@@ -145,13 +147,36 @@ export function MediaCarousel({
 
       {/* Counter + file URL */}
       <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center" }}>
-        <Typography variant="caption" color="text.secondary">
+        <Typography
+          variant="caption"
+          sx={{
+            px: 1.25,
+            py: 0.5,
+            borderRadius: "8px",
+            bgcolor: "background.neutral",
+            fontWeight: 700,
+            fontVariantNumeric: "tabular-nums",
+          }}
+        >
           {index + 1} / {count}
         </Typography>
         <Typography
           variant="caption"
           color="text.secondary"
-          sx={{ maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+          sx={{
+            maxWidth: 180,
+            px: 1.25,
+            py: 0.5,
+            borderRadius: "8px",
+            border: "1px solid",
+            borderColor: "divider",
+            bgcolor: "background.neutral",
+            fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+            fontSize: "0.6875rem",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
         >
           {current?.file_url?.split("/").pop() ?? ""}
         </Typography>

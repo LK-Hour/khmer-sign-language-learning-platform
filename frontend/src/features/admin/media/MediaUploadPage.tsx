@@ -17,6 +17,8 @@ import { useEntityForm } from "../hooks/useEntityForm";
 import EntityFormLayout from "../components/shared/EntityFormLayout";
 import * as mediaApi from "../api/mediaAdminApi";
 import { useLocale } from "@/i18n/locale-context";
+import { useTranslation } from "@/i18n/useTranslation";
+import type { Translate } from "../utils/validationMessages";
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -44,19 +46,19 @@ interface MediaUploadFormPayload {
 
 // ── Validation ───────────────────────────────────────────────────────────────
 
-function validate(values: MediaUploadFormPayload): Record<string, string> {
+function validate(values: MediaUploadFormPayload, t: Translate): Record<string, string> {
   const errors: Record<string, string> = {};
 
   if (!values.file && !values.file_url.trim()) {
-    errors.file = "Please select a file to upload or provide a file URL";
+    errors.file = t("MEDIA_ADMIN.FILE_REQUIRED");
   }
 
   if (values.file && !ALLOWED_MIME_TYPES.includes(values.file.type)) {
-    errors.file = `Unsupported file type: ${values.file.type}. Allowed: PNG, JPEG, GIF, MP4, WebM.`;
+    errors.file = t("MEDIA_ADMIN.UNSUPPORTED_TYPE").replace("{type}", values.file.type);
   }
 
   if (!values.media_type) {
-    errors.media_type = "Media type is required";
+    errors.media_type = t("VALIDATION.REQUIRED").replace("{field}", t("MEDIA_ADMIN.MEDIA_TYPE"));
   }
 
   return errors;
@@ -67,6 +69,7 @@ function validate(values: MediaUploadFormPayload): Record<string, string> {
 export default function MediaUploadPage() {
   const router = useRouter();
   const locale = useLocale();
+  const { t } = useTranslation();
   const [uploading, setUploading] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
 
@@ -76,10 +79,10 @@ export default function MediaUploadPage() {
       media_type: "image",
       file_url: "",
     },
-    validate: validate as (values: MediaUploadFormPayload & Record<string, unknown>) => Record<string, string>,
+    validate: (values) => validate(values, t),
     onSubmit: async (values) => {
       if (!values.file) {
-        throw new Error("Please select a file to upload");
+        throw new Error(t("MEDIA_ADMIN.SELECT_FILE"));
       }
       setUploading(true);
       try {
@@ -146,11 +149,11 @@ export default function MediaUploadPage() {
 
   return (
     <EntityFormLayout
-      title="Upload Media"
+      title={t("MEDIA_ADMIN.UPLOAD_TITLE")}
       breadcrumbs={[
-        { label: "Admin", href: `/${locale}/admin` },
-        { label: "Media Library", href: `/${locale}/admin/media` },
-        { label: "Upload" },
+        { label: t("ADMIN.NAV_ADMIN"), href: `/${locale}/admin` },
+        { label: t("ADMIN.MEDIA_LIBRARY"), href: `/${locale}/admin/media` },
+        { label: t("MEDIA_ADMIN.UPLOAD") },
       ]}
       saving={form.isSubmitting || uploading}
       serverError={form.serverError}
@@ -160,7 +163,7 @@ export default function MediaUploadPage() {
         previewUrl ? (
           <Stack spacing={1.5}>
             <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-              Preview
+              {t("BUTTON.PREVIEW")}
             </Typography>
             <Box
               sx={{
@@ -185,7 +188,7 @@ export default function MediaUploadPage() {
                 <Box
                   component="img"
                   src={previewUrl}
-                  alt="Upload preview"
+                  alt={t("MEDIA_ADMIN.UPLOAD_PREVIEW_ALT")}
                   sx={{ maxWidth: "100%", maxHeight: 320, objectFit: "contain" }}
                 />
               )}
@@ -231,10 +234,10 @@ export default function MediaUploadPage() {
             <Typography variant="body1" color="text.secondary">
               {selectedFile
                 ? selectedFile.name
-                : "Click to select a file or drag and drop"}
+                : t("MEDIA_ADMIN.DROP_HINT")}
             </Typography>
             <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5 }}>
-              Supported: PNG, JPEG, GIF, MP4, WebM
+              {t("MEDIA_ADMIN.SUPPORTED")}
             </Typography>
             {selectedFile && (
               <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: "block" }}>
@@ -254,7 +257,7 @@ export default function MediaUploadPage() {
           <Stack spacing={1}>
             <LinearProgress />
             <Typography variant="caption" color="text.secondary" sx={{ textAlign: "center" }}>
-              Uploading file…
+              {t("MEDIA_ADMIN.UPLOADING")}
             </Typography>
           </Stack>
         )}
@@ -263,7 +266,7 @@ export default function MediaUploadPage() {
         <TextField
           select
           fullWidth
-          label="Media Type"
+          label={t("MEDIA_ADMIN.MEDIA_TYPE")}
           value={form.values.media_type}
           onChange={(e) => form.setField("media_type", e.target.value)}
           disabled={uploading || form.isSubmitting}
@@ -273,7 +276,11 @@ export default function MediaUploadPage() {
         >
           {MEDIA_TYPE_OPTIONS.map((option) => (
             <MenuItem key={option.value} value={option.value}>
-              {option.label}
+              {option.value === "image"
+                ? t("MEDIA_ADMIN.IMAGE")
+                : option.value === "video"
+                  ? t("MEDIA_ADMIN.VIDEO")
+                  : option.label}
             </MenuItem>
           ))}
         </TextField>
@@ -281,12 +288,12 @@ export default function MediaUploadPage() {
         {/* File URL (auto-populated or manual) */}
         <TextField
           fullWidth
-          label="File URL"
-          placeholder="Auto-populated after upload or enter manually"
+          label={t("ANALYTICS.FILE_URL")}
+          placeholder={t("MEDIA_ADMIN.FILE_URL_PLACEHOLDER")}
           value={form.values.file_url}
           onChange={(e) => form.setField("file_url", e.target.value)}
           disabled={uploading || form.isSubmitting}
-          helperText="This will be auto-populated with the file name when a file is selected, or you can enter a URL manually."
+          helperText={t("MEDIA_ADMIN.FILE_URL_HELP")}
         />
 
         {/* Error from server displayed inline (additional to the top-level alert) */}

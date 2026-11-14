@@ -2,8 +2,10 @@
 
 import { Box, Stack, Typography } from "@mui/material";
 import Image from "next/image";
+import { useTranslation } from "@/i18n/useTranslation";
 
 export default function SidebarHeader() {
+  const { t } = useTranslation();
   return (
     <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", px: 2.5, py: 2 }}>
       {/* Logo */}
@@ -17,7 +19,7 @@ export default function SidebarHeader() {
       >
         <Image
           src="/assets/logo.png"
-          alt="KSL Logo"
+          alt={t("BRAND.LOGO_KSL_ALT")}
           fill
           style={{ objectFit: "contain" }}
           priority

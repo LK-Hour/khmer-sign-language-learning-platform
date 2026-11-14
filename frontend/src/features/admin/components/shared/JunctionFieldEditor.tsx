@@ -13,7 +13,9 @@ import DeleteIcon from "@mui/icons-material/Close";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 
+import { fieldLabelSx } from "./formStyles";
 import SearchableDropdown from "./SearchableDropdown";
+import { useTranslation } from "@/i18n/useTranslation";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -53,6 +55,7 @@ export default function JunctionFieldEditor<T>({
   getOptionKey,
   showOrderIndex = false,
 }: JunctionFieldEditorProps<T>) {
+  const { t } = useTranslation();
   // Filter already-selected items from dropdown options
   const selectedKeys = useMemo(
     () => new Set(selectedItems.map((si) => getOptionKey(si.item))),
@@ -124,20 +127,20 @@ export default function JunctionFieldEditor<T>({
   return (
     <Stack spacing={2}>
       {/* Section Heading */}
-      <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+      <Typography sx={fieldLabelSx}>
         {label}
       </Typography>
 
       {/* Searchable Dropdown for adding items */}
       <SearchableDropdown<T>
-        label={`Search ${label}`}
+        label={t("FORM.SEARCH_ITEMS").replace("{label}", label)}
         value={null}
         onChange={handleAdd}
         fetchOptions={filteredFetchOptions}
         getOptionLabel={getOptionLabel}
         getOptionKey={getOptionKey}
-        placeholder={`Type to search and add ${label.toLowerCase()}…`}
         clearOnSelect
+        hideLabel
       />
 
       {/* Selected Items as Chips */}
@@ -172,7 +175,7 @@ export default function JunctionFieldEditor<T>({
                       }}
                       disabled={index === 0}
                       sx={{ p: 0.25 }}
-                      aria-label={`Move ${chipLabel} up`}
+                      aria-label={t("FORM.MOVE_ITEM_UP").replace("{name}", chipLabel)}
                     >
                       <ArrowUpwardIcon sx={{ fontSize: 14 }} />
                     </IconButton>
@@ -184,7 +187,7 @@ export default function JunctionFieldEditor<T>({
                       }}
                       disabled={index === selectedItems.length - 1}
                       sx={{ p: 0.25 }}
-                      aria-label={`Move ${chipLabel} down`}
+                      aria-label={t("FORM.MOVE_ITEM_DOWN").replace("{name}", chipLabel)}
                     >
                       <ArrowDownwardIcon sx={{ fontSize: 14 }} />
                     </IconButton>
@@ -193,7 +196,7 @@ export default function JunctionFieldEditor<T>({
                 onDelete={() => handleRemove(junctionItem.item)}
                 deleteIcon={<DeleteIcon fontSize="small" />}
                 variant="outlined"
-                sx={{ py: 2.5 }}
+                sx={{ py: 2.25, borderRadius: "10px", fontWeight: 500, fontSize: "0.8125rem" }}
               />
             );
 
@@ -225,7 +228,7 @@ export default function JunctionFieldEditor<T>({
       {/* Empty state */}
       {selectedItems.length === 0 && (
         <Typography variant="body2" color="text.secondary">
-          No items selected. Use the search above to add items.
+          {t("FORM.NO_ITEMS_SELECTED")}
         </Typography>
       )}
     </Stack>

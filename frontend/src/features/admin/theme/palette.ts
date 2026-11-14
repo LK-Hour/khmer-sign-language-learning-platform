@@ -1,8 +1,27 @@
 // Admin palette tokens following the Minimals UI Kit design language.
 // Exports light and dark palette variants used by AdminThemeProvider.
 
+// Register the custom "blackButton" color so `<Button color="blackButton">` type-checks.
+// Only the admin theme defines it, so use it inside the admin panel only.
+declare module "@mui/material/styles" {
+  interface Palette {
+    blackButton: Palette["primary"];
+  }
+  interface PaletteOptions {
+    blackButton?: PaletteOptions["primary"];
+  }
+}
+
+declare module "@mui/material/Button" {
+  interface ButtonPropsColorOverrides {
+    blackButton: true;
+  }
+}
+
 export interface AdminPalette {
   primary: { main: string; light: string; dark: string; contrastText: string };
+  /** Near-black emphasis color for the loudest action buttons (Save, Approve). */
+  blackButton: { main: string; light: string; dark: string; contrastText: string };
   warning: { main: string; light: string; dark: string };
   error: { main: string; light: string; dark: string };
   info: { main: string; light: string; dark: string };
@@ -17,6 +36,12 @@ export const lightPalette: AdminPalette = {
     main: "#0C44AE",
     light: "#3B6FD4",
     dark: "#082F7A",
+    contrastText: "#FFFFFF",
+  },
+  blackButton: {
+    main: "#1C252E",
+    light: "#454F5B",
+    dark: "#141A21", // hover
     contrastText: "#FFFFFF",
   },
   warning: {
@@ -72,6 +97,13 @@ export const darkPalette: AdminPalette = {
     light: "#9BBBFF",
     dark: "#5B8DEF",
     contrastText: "#0A1A3D",
+  },
+  // #1C252E would vanish on the #1C252E dark paper, so blackButton inverts to near-white here.
+  blackButton: {
+    main: "#FFFFFF",
+    light: "#F9FAFB",
+    dark: "#DFE3E8", // hover
+    contrastText: "#1C252E",
   },
   warning: {
     main: "#FFAB00",

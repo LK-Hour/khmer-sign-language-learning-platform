@@ -2,6 +2,7 @@
 
 import { use } from "react";
 import UnitFormPage from "@/features/admin/curriculum/UnitFormPage";
+import InvalidIdMessage from "@/features/admin/components/shared/InvalidIdMessage";
 
 interface EditFingerSpellingUnitPageProps {
   params: Promise<{ id: string }>;
@@ -14,7 +15,7 @@ export default function EditFingerSpellingUnitPage({
   const entityId = Number(id);
 
   if (Number.isNaN(entityId)) {
-    return <div>Invalid unit ID</div>;
+    return <InvalidIdMessage />;
   }
 
   return <UnitFormPage track="finger" entityId={entityId} />;

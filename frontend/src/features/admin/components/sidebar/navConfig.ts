@@ -1,6 +1,7 @@
 import BarChartRoundedIcon from "@mui/icons-material/BarChartRounded";
 import SchoolRoundedIcon from "@mui/icons-material/SchoolRounded";
 import MenuBookRoundedIcon from "@mui/icons-material/MenuBookRounded";
+import VolunteerActivismRoundedIcon from "@mui/icons-material/VolunteerActivismRounded";
 import SpellcheckRoundedIcon from "@mui/icons-material/SpellcheckRounded";
 import PeopleRoundedIcon from "@mui/icons-material/PeopleRounded";
 import PhotoLibraryRoundedIcon from "@mui/icons-material/PhotoLibraryRounded";
@@ -49,11 +50,6 @@ export const NAV_CONFIG: NavSectionConfig[] = [
             ],
           },
           {
-            id: "data-contribution",
-            title: "ADMIN.NAV_DATA_CONTRIBUTION",
-            dynamic: "contribution-tree",
-          },
-          {
             id: "unit-quiz",
             title: "ADMIN.NAV_UNIT_QUIZ",
             children: [
@@ -62,6 +58,12 @@ export const NAV_CONFIG: NavSectionConfig[] = [
             ],
           },
         ],
+      },
+      {
+        id: "data-contribution",
+        title: "ADMIN.NAV_DATA_CONTRIBUTION",
+        icon: VolunteerActivismRoundedIcon,
+        dynamic: "contribution-tree",
       },
       {
         id: "dictionary",

@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FormControlLabel, Stack, Switch, TextField, Typography } from "@mui/material";
+import { FormControlLabel, Stack, TextField, Typography } from "@mui/material";
+
+import IosSwitch from "../components/shared/IosSwitch";
 
 import EntityFormLayout from "../components/shared/EntityFormLayout";
 import { useEntityForm } from "../hooks/useEntityForm";
@@ -15,6 +17,7 @@ import {
   updateSentence,
   type SentencePayload,
 } from "../api/sentenceSpellingAdminApi";
+import { requiredMessage, type Translate } from "../utils/validationMessages";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -31,10 +34,10 @@ interface SentenceFormValues {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-function validate(values: SentenceFormValues): Record<string, string> {
+function validate(values: SentenceFormValues, t: Translate): Record<string, string> {
   const errors: Record<string, string> = {};
   if (!values.text_kh.trim()) {
-    errors.text_kh = "Sentence (KH) is required";
+    errors.text_kh = requiredMessage(t, "SENTENCE_ADMIN.SENTENCE_KH");
   }
   return errors;
 }
@@ -56,7 +59,7 @@ export default function SentenceFormPage({ entityId }: SentenceFormPageProps) {
       text_en: "",
       is_active: true,
     },
-    validate,
+    validate: (values) => validate(values, t),
     onSubmit: async (values) => {
       const payload: SentencePayload = {
         text_kh: values.text_kh,
@@ -97,9 +100,9 @@ export default function SentenceFormPage({ entityId }: SentenceFormPageProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entityId, isEdit]);
 
-  const pageTitle = isEdit ? "Edit Sentence" : "Create Sentence";
+  const pageTitle = isEdit ? t("SENTENCE_ADMIN.EDIT") : t("SENTENCE_ADMIN.CREATE");
   const breadcrumbs = [
-    { label: "Sentence Spelling", href: listPath },
+    { label: t("ADMIN.NAV_SENTENCE_SPELLING"), href: listPath },
     { label: pageTitle },
   ];
 
@@ -122,8 +125,9 @@ export default function SentenceFormPage({ entityId }: SentenceFormPageProps) {
             {t("FORM.STATUS")}
           </Typography>
           <FormControlLabel
+            sx={{ ml: 0, gap: 1.5 }}
             control={
-              <Switch
+              <IosSwitch
                 checked={form.values.is_active}
                 onChange={(e) => form.setField("is_active", e.target.checked)}
               />
@@ -139,8 +143,8 @@ export default function SentenceFormPage({ entityId }: SentenceFormPageProps) {
           fullWidth
           multiline
           minRows={2}
-          label="Sentence (KH)"
-          helperText={form.errors.text_kh ?? "Khmer characters and Khmer numerals only"}
+          label={t("SENTENCE_ADMIN.SENTENCE_KH")}
+          helperText={form.errors.text_kh ?? t("SENTENCE_SPELLING.CUSTOM.KHMER_ONLY_HINT")}
           error={!!form.errors.text_kh}
           value={form.values.text_kh}
           onChange={(e) => form.setField("text_kh", sanitizeKhmerInput(e.target.value))}
@@ -150,7 +154,7 @@ export default function SentenceFormPage({ entityId }: SentenceFormPageProps) {
           fullWidth
           multiline
           minRows={2}
-          label="Sentence (EN)-gloss / translation"
+          label={t("SENTENCE_ADMIN.SENTENCE_EN_GLOSS")}
           value={form.values.text_en}
           onChange={(e) => form.setField("text_en", e.target.value)}
         />

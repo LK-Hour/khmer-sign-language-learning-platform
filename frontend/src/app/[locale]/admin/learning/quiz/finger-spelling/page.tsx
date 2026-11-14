@@ -1,12 +1,14 @@
 "use client";
 
 import { Box, Typography } from "@mui/material";
+import { useTranslation } from "@/i18n/useTranslation";
 
 export default function QuizFingerSpellingPage() {
+  const { t } = useTranslation();
   return (
     <Box sx={{ p: 4, textAlign: "center" }}>
       <Typography color="text.secondary">
-        Select a unit from the sidebar to view its quiz exercises.
+        {t("QUIZ_ADMIN.SELECT_UNIT_HINT")}
       </Typography>
     </Box>
   );

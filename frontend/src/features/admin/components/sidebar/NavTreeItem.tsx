@@ -19,6 +19,14 @@ import { useTranslation } from "@/i18n/useTranslation";
 import { useLocale } from "@/i18n/locale-context";
 
 import DynamicContributionNav from "./DynamicContributionNav";
+import {
+  ELBOW_RADIUS,
+  ELBOW_WIDTH,
+  LINE_WIDTH,
+  ROW_HEIGHT,
+  pillLeft,
+  trunkX,
+} from "./treeGeometry";
 import DynamicQuizNav from "./DynamicQuizNav";
 
 export interface NavTreeItemProps {
@@ -53,6 +61,21 @@ const inactiveStyles = {
   "&:hover": { bgcolor: "action.hover", color: "text.primary" },
 };
 
+/**
+ * Tree lines use an opaque colour: the elbow's curve starts on top of the trunk, and with a
+ * translucent colour (like `divider`) that overlap shows up as a darker patch.
+ */
+const lineColor = (theme: Theme) =>
+  theme.palette.mode === "dark" ? theme.palette.grey[700] : theme.palette.grey[300];
+
+/** A straight vertical piece of tree line. */
+const trunkSx = {
+  position: "absolute",
+  width: 0,
+  borderLeft: `${LINE_WIDTH}px solid`,
+  borderColor: lineColor,
+} as const;
+
 const NO_ANCESTORS: string[] = [];
 
 export default function NavTreeItem({
@@ -77,15 +100,13 @@ export default function NavTreeItem({
   const Icon = node.icon;
   const translatedTitle = t(node.title as Parameters<typeof t>[0]);
 
-  // Tree line offset: items at depth > 0 show connector lines
+  // Items below the top level hang off their parent's trunk line.
   const showConnector = depth > 0;
-  // Position the vertical line under the parent's icon center
-  const connectorLeft = depth * 1.5; // spacing units from left edge
-  // Fixed row height (matches ListItemButton minHeight) so the branch elbow
-  // and the "stop at last child" cut-off stay pinned to this item's own row,
-  // regardless of how tall its expanded descendants render below it.
-  const ROW_HEIGHT = 40;
+  const lineX = trunkX(depth);
   const ROW_CENTER = ROW_HEIGHT / 2;
+  // Gap between an expanded parent's row and its children; the trunk reaches back across it
+  // so the line visibly starts at the parent instead of floating below it.
+  const PARENT_GAP = 4;
 
   // Path passed to descendants so their toggles know which branch to keep open.
   const childAncestorIds = [...ancestorIds, node.id];
@@ -115,41 +136,58 @@ export default function NavTreeItem({
     // so the trunk line for a non-last sibling stretches across the entire
     // expanded subtree height instead of stopping at the row's own bottom.
     <Box sx={{ position: "relative" }}>
-      {/* Vertical trunk: full height for non-last siblings (so it reaches the
-          next sibling below, however tall this node's expanded children are),
-          or cut off at this row's own center for the last sibling. */}
+      {/* Trunk: for a non-last sibling it runs the full height of this item and its expanded
+          children, so it reaches the next sibling. For the last sibling it stops where the
+          elbow's curve takes over. */}
       {showConnector && (
         <Box
+          aria-hidden
           sx={{
-            position: "absolute",
-            left: (theme) => theme.spacing(connectorLeft),
+            ...trunkSx,
+            left: lineX,
             top: 0,
-            height: isLast ? ROW_CENTER : "100%",
-            width: 0,
-            borderLeft: "1.5px solid",
-            borderColor: "divider",
+            ...(isLast ? { height: ROW_CENTER - ELBOW_RADIUS } : { bottom: 0 }),
           }}
         />
       )}
 
-      {/* Horizontal branch: a straight line from the trunk to the item text,
-          pinned at row center. No borderLeft needed-the trunk already covers
-          that vertical span, so adding borderLeft here would double-up. */}
+      {/* Elbow: leaves the trunk with a rounded corner and runs into this item's pill. */}
       {showConnector && (
         <Box
+          aria-hidden
           sx={{
             position: "absolute",
-            left: (theme) => theme.spacing(connectorLeft),
-            top: ROW_CENTER,
-            width: 14,
-            height: 0,
-            borderBottom: "1.5px solid",
-            borderColor: "divider",
+            left: lineX,
+            top: ROW_CENTER - ELBOW_RADIUS,
+            width: ELBOW_WIDTH,
+            height: ELBOW_RADIUS,
+            borderLeft: `${LINE_WIDTH}px solid`,
+            borderBottom: `${LINE_WIDTH}px solid`,
+            borderColor: lineColor,
+            borderBottomLeftRadius: ELBOW_RADIUS,
           }}
         />
       )}
 
-      <Box sx={{ position: "relative", pb: isParent && isExpanded ? 0.5 : 0 }}>
+      <Box
+        sx={{
+          position: "relative",
+          ml: `${pillLeft(depth)}px`,
+          pb: isParent && isExpanded ? `${PARENT_GAP}px` : 0,
+        }}
+      >
+        {/* Bridges the gap under an expanded parent, so its children's trunk starts at the row. */}
+        {isParent && isExpanded && (
+          <Box
+            aria-hidden
+            sx={{
+              ...trunkSx,
+              left: trunkX(depth + 1) - pillLeft(depth),
+              bottom: 0,
+              height: PARENT_GAP,
+            }}
+          />
+        )}
         <ListItemButton
           {...linkProps}
           onClick={handleClick}
@@ -158,7 +196,7 @@ export default function NavTreeItem({
             borderRadius: 1,
             px: 1.5,
             py: 0.25,
-            pl: showConnector ? connectorLeft + 2.5 : 1.5 + depth * 1.5,
+            pl: showConnector ? 1.25 : 1.5,
             ...(isActive ? activeStyles : isParent && isExpanded ? expandedStyles : inactiveStyles),
           }}
         >

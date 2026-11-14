@@ -8,6 +8,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useSearchOptions } from "../../hooks/useSearchOptions";
+import { useTranslation } from "@/i18n/useTranslation";
 
 export interface SearchableDropdownProps<T> {
   label: string;
@@ -27,6 +28,11 @@ export interface SearchableDropdownProps<T> {
    * Without it the chosen label stays in the box and filters the list to nothing.
    */
   clearOnSelect?: boolean;
+  /**
+   * Don't render a visible label: the field sits under its own section caption. The label
+   * is kept as the accessible name and shown as the placeholder instead.
+   */
+  hideLabel?: boolean;
 }
 
 /**
@@ -48,7 +54,9 @@ export default function SearchableDropdown<T>({
   disabled = false,
   placeholder,
   clearOnSelect = false,
+  hideLabel = false,
 }: SearchableDropdownProps<T>) {
+  const { t } = useTranslation();
   const { options, loading, search } = useSearchOptions<T>({
     fetcher: fetchOptions,
     debounceMs: 300,
@@ -91,19 +99,22 @@ export default function SearchableDropdown<T>({
       disabled={disabled}
       noOptionsText={
         <Typography variant="body2" color="text.secondary">
-          No results found
+          {t("ADMIN.NO_RESULTS")}
         </Typography>
       }
       renderInput={(params) => (
         <TextField
           {...params}
-          label={label}
-          placeholder={placeholder}
+          label={hideLabel ? undefined : label}
+          placeholder={hideLabel ? label : placeholder}
           required={required}
           error={error}
           helperText={helperText}
           slotProps={{
             ...params.slotProps,
+            htmlInput: hideLabel
+              ? { ...params.slotProps.htmlInput, "aria-label": label }
+              : params.slotProps.htmlInput,
             input: {
               ...params.slotProps.input,
               endAdornment: (

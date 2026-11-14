@@ -54,6 +54,16 @@ describe("admin dark theme contrast", () => {
     }
   });
 
+  it("blackButton stays visible and its label readable in both modes", () => {
+    for (const mode of ["light", "dark"] as const) {
+      const p = createAdminTheme(mode).palette;
+      expect(contrast(p.blackButton.contrastText, p.blackButton.main, p.background.paper)).toBeGreaterThanOrEqual(AA);
+      expect(contrast(p.blackButton.contrastText, p.blackButton.dark, p.background.paper)).toBeGreaterThanOrEqual(AA);
+      // The button itself must stand out from the card it sits on.
+      expect(getContrastRatio(p.blackButton.main, p.background.paper)).toBeGreaterThanOrEqual(3);
+    }
+  });
+
   it("error text is readable on the panel surface", () => {
     expect(contrast(palette.error.main, palette.background.paper)).toBeGreaterThanOrEqual(AA);
   });

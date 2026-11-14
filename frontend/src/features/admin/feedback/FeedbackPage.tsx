@@ -26,6 +26,8 @@ import {
   type FeedbackItem,
   type PaginatedFeedbackResponse,
 } from "../api/feedbackAdminApi";
+import { useTranslation } from "@/i18n/useTranslation";
+import type { TranslationKey } from "@/i18n/translations";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -49,18 +51,29 @@ const TYPE_CHIP_TONES: Record<string, StatusTone> = {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-function formatMoodLabel(mood: string): string {
-  return mood
-    .split("_")
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
+const MOOD_LABEL_KEYS: Record<string, TranslationKey> = {
+  very_bad: "FEEDBACK.MOOD_VERY_BAD",
+  bad: "FEEDBACK.MOOD_BAD",
+  okay: "FEEDBACK.MOOD_OKAY",
+  good: "FEEDBACK.MOOD_GOOD",
+  excellent: "FEEDBACK.MOOD_EXCELLENT",
+};
+
+const TYPE_LABEL_KEYS: Record<string, TranslationKey> = {
+  finger_spelling: "ADMIN.TRACK_FINGER",
+  words: "FORM.WORDS",
+};
+
+type Translate = (key: TranslationKey) => string;
+
+function formatMoodLabel(mood: string, t: Translate): string {
+  const key = MOOD_LABEL_KEYS[mood];
+  return key ? t(key) : mood;
 }
 
-function formatTypeLabel(type: string): string {
-  return type
-    .split("_")
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
+function formatTypeLabel(type: string, t: Translate): string {
+  const key = TYPE_LABEL_KEYS[type];
+  return key ? t(key) : type;
 }
 
 function truncate(text: string | null, maxLen = 60): string {
@@ -71,6 +84,7 @@ function truncate(text: string | null, maxLen = 60): string {
 // ── Component ────────────────────────────────────────────────────────────────
 
 export default function FeedbackPage() {
+  const { t } = useTranslation();
   // ── Filter state ─────────────────────────────────────────────────────────
   const [moodFilter, setMoodFilter] = useState<MoodFilter>("all");
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
@@ -126,7 +140,7 @@ export default function FeedbackPage() {
         if (isServiceUnavailable(err)) {
           setLoadFailed(true);
         } else {
-          setError(err?.message ?? "Failed to load feedback");
+          setError(err?.message ?? t("FEEDBACK_ADMIN.LOAD_FAILED"));
         }
         setLoading(false);
       });
@@ -144,7 +158,7 @@ export default function FeedbackPage() {
       setDeleteTarget(null);
       void fetchFeedback();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to delete feedback");
+      setError(err instanceof ApiError ? err.message : t("FEEDBACK_ADMIN.DELETE_FAILED"));
     } finally {
       setDeleting(false);
     }
@@ -161,14 +175,14 @@ export default function FeedbackPage() {
       },
       {
         id: "type",
-        label: "Type",
+        label: t("ADMIN.TYPE"),
         width: 140,
         render: (row) => {
           if (!row.type) return "—";
           const tone = TYPE_CHIP_TONES[row.type] ?? TYPE_CHIP_TONES.words;
           return (
             <Chip
-              label={formatTypeLabel(row.type)}
+              label={formatTypeLabel(row.type, t)}
               size="small"
               sx={(theme) => ({
                 ...statusTone(theme, tone),
@@ -183,26 +197,26 @@ export default function FeedbackPage() {
       },
       {
         id: "category",
-        label: "Category",
+        label: t("FEEDBACK_ADMIN.CATEGORY"),
         width: 140,
         render: (row) => row.category,
       },
       {
         id: "characteristic",
-        label: "Characteristic",
+        label: t("FEEDBACK_ADMIN.CHARACTERISTIC"),
         width: 160,
         render: (row) => row.characteristic,
       },
       {
         id: "mood",
-        label: "Mood",
+        label: t("FEEDBACK_ADMIN.MOOD"),
         width: 120,
         render: (row) => {
           if (!row.mood) return "—";
           const tone = MOOD_CHIP_TONES[row.mood] ?? MOOD_CHIP_TONES.okay;
           return (
             <Chip
-              label={formatMoodLabel(row.mood)}
+              label={formatMoodLabel(row.mood, t)}
               size="small"
               sx={(theme) => ({
                 ...statusTone(theme, tone),
@@ -217,7 +231,7 @@ export default function FeedbackPage() {
       },
       {
         id: "comment",
-        label: "Comment",
+        label: t("FEEDBACK.COMMENT_LABEL"),
         width: 220,
         render: (row) => (
           <Typography
@@ -234,7 +248,7 @@ export default function FeedbackPage() {
       },
       {
         id: "created_at",
-        label: "Created At",
+        label: t("ADMIN.CREATED_AT"),
         width: 140,
         render: (row) =>
           row.created_at
@@ -247,7 +261,7 @@ export default function FeedbackPage() {
       },
       {
         id: "actions",
-        label: "Actions",
+        label: t("ADMIN.ACTIONS"),
         width: 80,
         sortable: false,
         render: (row) => (
@@ -258,7 +272,7 @@ export default function FeedbackPage() {
         ),
       },
     ],
-    [],
+    [t],
   );
 
   // ── Handlers ─────────────────────────────────────────────────────────────
@@ -275,16 +289,16 @@ export default function FeedbackPage() {
   return (
     <Stack spacing={3}>
       <PageHeader
-        title="Feedback"
-        subtitle="Review lesson feedback submitted by learners"
+        title={t("ADMIN.NAV_FEEDBACK")}
+        subtitle={t("FEEDBACK_ADMIN.SUBTITLE")}
       />
 
       {/* Filters */}
       <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
         <TextField
           size="small"
-          label="Search"
-          placeholder="Search comments, category…"
+          label={t("FEEDBACK_ADMIN.SEARCH")}
+          placeholder={t("FEEDBACK_ADMIN.SEARCH_PLACEHOLDER")}
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           sx={{ minWidth: 220 }}
@@ -293,7 +307,7 @@ export default function FeedbackPage() {
         <TextField
           select
           size="small"
-          label="Mood"
+          label={t("FEEDBACK_ADMIN.MOOD")}
           value={moodFilter}
           onChange={(e) => {
             setMoodFilter(e.target.value as MoodFilter);
@@ -301,18 +315,18 @@ export default function FeedbackPage() {
           }}
           sx={{ minWidth: 160 }}
         >
-          <MenuItem value="all">All</MenuItem>
-          <MenuItem value="very_bad">Very Bad</MenuItem>
-          <MenuItem value="bad">Bad</MenuItem>
-          <MenuItem value="okay">Okay</MenuItem>
-          <MenuItem value="good">Good</MenuItem>
-          <MenuItem value="excellent">Excellent</MenuItem>
+          <MenuItem value="all">{t("ADMIN.FILTER_ALL")}</MenuItem>
+          <MenuItem value="very_bad">{t("FEEDBACK.MOOD_VERY_BAD")}</MenuItem>
+          <MenuItem value="bad">{t("FEEDBACK.MOOD_BAD")}</MenuItem>
+          <MenuItem value="okay">{t("FEEDBACK.MOOD_OKAY")}</MenuItem>
+          <MenuItem value="good">{t("FEEDBACK.MOOD_GOOD")}</MenuItem>
+          <MenuItem value="excellent">{t("FEEDBACK.MOOD_EXCELLENT")}</MenuItem>
         </TextField>
 
         <TextField
           select
           size="small"
-          label="Type"
+          label={t("ADMIN.TYPE")}
           value={typeFilter}
           onChange={(e) => {
             setTypeFilter(e.target.value as TypeFilter);
@@ -320,9 +334,9 @@ export default function FeedbackPage() {
           }}
           sx={{ minWidth: 160 }}
         >
-          <MenuItem value="all">All</MenuItem>
-          <MenuItem value="finger_spelling">Finger Spelling</MenuItem>
-          <MenuItem value="words">Words</MenuItem>
+          <MenuItem value="all">{t("ADMIN.FILTER_ALL")}</MenuItem>
+          <MenuItem value="finger_spelling">{t("ADMIN.TRACK_FINGER")}</MenuItem>
+          <MenuItem value="words">{t("FORM.WORDS")}</MenuItem>
         </TextField>
       </Stack>
 
@@ -355,18 +369,18 @@ export default function FeedbackPage() {
       <PreviewDrawer
         open={previewItem !== null}
         onClose={() => setPreviewItem(null)}
-        title={`Feedback #${previewItem?.id ?? ""}`}
+        title={t("FEEDBACK_ADMIN.DETAIL_TITLE").replace("{id}", String(previewItem?.id ?? ""))}
         subtitle={previewItem?.category}
         fields={
           previewItem
             ? [
-                { label: "Type", value: previewItem.type ? formatTypeLabel(previewItem.type) : "—" },
-                { label: "Category", value: previewItem.category },
-                { label: "Characteristic", value: previewItem.characteristic },
-                { label: "Mood", value: previewItem.mood ? formatMoodLabel(previewItem.mood) : "—" },
-                { label: "Comment", value: previewItem.comment ?? "—" },
+                { label: t("ADMIN.TYPE"), value: previewItem.type ? formatTypeLabel(previewItem.type, t) : "—" },
+                { label: t("FEEDBACK_ADMIN.CATEGORY"), value: previewItem.category },
+                { label: t("FEEDBACK_ADMIN.CHARACTERISTIC"), value: previewItem.characteristic },
+                { label: t("FEEDBACK_ADMIN.MOOD"), value: previewItem.mood ? formatMoodLabel(previewItem.mood, t) : "—" },
+                { label: t("FEEDBACK.COMMENT_LABEL"), value: previewItem.comment ?? "—" },
                 {
-                  label: "Created At",
+                  label: t("ADMIN.CREATED_AT"),
                   value: previewItem.created_at
                     ? new Date(previewItem.created_at).toLocaleString()
                     : "—",
@@ -381,9 +395,9 @@ export default function FeedbackPage() {
         open={deleteTarget !== null}
         onClose={() => setDeleteTarget(null)}
         onConfirm={handleDelete}
-        title="Delete Feedback?"
-        message="This feedback entry will be deactivated and hidden from the list. The data is kept and can be restored later."
-        confirmLabel="Delete"
+        title={t("FEEDBACK_ADMIN.DELETE_TITLE")}
+        message={t("FEEDBACK_ADMIN.DELETE_MESSAGE")}
+        confirmLabel={t("BUTTON.DELETE")}
         loading={deleting}
       />
     </Stack>

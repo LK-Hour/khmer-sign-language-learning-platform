@@ -1,10 +1,13 @@
 "use client";
 
-import { FormControlLabel, Stack, Switch, Typography } from "@mui/material";
+import { Box, Stack, Typography } from "@mui/material";
+import { useId } from "react";
 
 import { useTranslation } from "@/i18n/useTranslation";
 
 import { statusTone } from "../../theme/tones";
+import { fieldLabelSx } from "./formStyles";
+import IosSwitch from "./IosSwitch";
 
 export interface PublishStatusSwitchProps {
   /** true = Published, false = Draft. */
@@ -13,6 +16,11 @@ export interface PublishStatusSwitchProps {
   /** Soft-deleted rows can't be published (the backend rejects it), so the switch is locked off. */
   inactive?: boolean;
   disabled?: boolean;
+  /**
+   * "stacked" (default) fits a narrow sidebar: heading, toggle, help text.
+   * "inline" is a full-width row: heading + help on the left, toggle on the right.
+   */
+  layout?: "stacked" | "inline";
 }
 
 /**
@@ -25,8 +33,10 @@ export default function PublishStatusSwitch({
   onChange,
   inactive = false,
   disabled = false,
+  layout = "stacked",
 }: PublishStatusSwitchProps) {
   const { t } = useTranslation();
+  const id = useId();
 
   const help = inactive
     ? t("FORM.PUBLISH_HELP_INACTIVE")
@@ -34,32 +44,69 @@ export default function PublishStatusSwitch({
       ? t("FORM.PUBLISH_HELP_LIVE")
       : t("FORM.PUBLISH_HELP_DRAFT");
 
+  const heading = (
+    <Typography sx={layout === "inline" ? fieldLabelSx : { fontSize: "0.875rem", fontWeight: 600 }}>
+      {t("FORM.PUBLISH_STATUS")}
+    </Typography>
+  );
+
+  const helpText = (
+    <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
+      {help}
+    </Typography>
+  );
+
+  const stateLabel = (
+    <Typography
+      component="label"
+      htmlFor={id}
+      sx={(theme) => ({
+        fontSize: "0.875rem",
+        fontWeight: 600,
+        cursor: disabled || inactive ? "default" : "pointer",
+        color: checked ? statusTone(theme, "success").color : "text.secondary",
+      })}
+    >
+      {checked ? t("ADMIN.PUBLISHED") : t("ADMIN.DRAFT")}
+    </Typography>
+  );
+
+  const toggle = (
+    <IosSwitch
+      id={id}
+      checked={checked}
+      disabled={disabled || inactive}
+      onChange={(e) => onChange(e.target.checked)}
+    />
+  );
+
+  if (layout === "inline") {
+    return (
+      <Stack
+        direction="row"
+        spacing={2}
+        sx={{ alignItems: "center", justifyContent: "space-between" }}
+      >
+        <Box sx={{ minWidth: 0 }}>
+          {heading}
+          <Box sx={{ mt: 0.5 }}>{helpText}</Box>
+        </Box>
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", flexShrink: 0 }}>
+          {stateLabel}
+          {toggle}
+        </Stack>
+      </Stack>
+    );
+  }
+
   return (
-    <Stack spacing={0.5}>
-      <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-        {t("FORM.PUBLISH_STATUS")}
-      </Typography>
-      <FormControlLabel
-        control={
-          <Switch
-            checked={checked}
-            disabled={disabled || inactive}
-            onChange={(e) => onChange(e.target.checked)}
-          />
-        }
-        label={checked ? t("ADMIN.PUBLISHED") : t("ADMIN.DRAFT")}
-        slotProps={{
-          typography: {
-            sx: (theme) => ({
-              fontWeight: 600,
-              color: checked ? statusTone(theme, "success").color : "text.secondary",
-            }),
-          },
-        }}
-      />
-      <Typography variant="caption" sx={{ color: "text.secondary" }}>
-        {help}
-      </Typography>
+    <Stack spacing={1.25}>
+      {heading}
+      <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
+        {toggle}
+        {stateLabel}
+      </Stack>
+      {helpText}
     </Stack>
   );
 }

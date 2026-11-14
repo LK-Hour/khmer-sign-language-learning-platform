@@ -20,6 +20,8 @@ import { listExercises, deleteExercise } from "../api/adminApi";
 import type { AdminExercise, AdminTrack, PublishStatus } from "../api/types";
 import { ApiError } from "@/utils/api/client";
 import { useLocale } from "@/i18n/locale-context";
+import { useTranslation } from "@/i18n/useTranslation";
+import type { TranslationKey } from "@/i18n/translations";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -43,19 +45,16 @@ export interface UnitQuizPageProps {
 // Helpers
 // ---------------------------------------------------------------------------
 
-function typeLabel(type: string): string {
-  switch (type) {
-    case "multiple_choice":
-      return "Multiple Choice";
-    case "image_select":
-      return "Image Choice";
-    case "free_form":
-      return "Text Input";
-    case "matching":
-      return "Matching";
-    default:
-      return type;
-  }
+const TYPE_LABEL_KEYS: Record<string, TranslationKey> = {
+  multiple_choice: "QUIZ_ADMIN.TYPE_MULTIPLE_CHOICE",
+  image_select: "QUIZ_ADMIN.TYPE_IMAGE_SELECT",
+  free_form: "QUIZ_ADMIN.TYPE_FREE_FORM",
+  matching: "QUIZ_ADMIN.TYPE_MATCHING",
+};
+
+function typeLabel(type: string, t: (key: TranslationKey) => string): string {
+  const key = TYPE_LABEL_KEYS[type];
+  return key ? t(key) : type;
 }
 
 // [base color, lighter text shade used in dark mode where the base is < 4.5:1 on the surface]
@@ -96,6 +95,7 @@ function mapExercises(data: AdminExercise[]): QuizExercise[] {
 export default function UnitQuizPage({ unitId, track }: UnitQuizPageProps) {
   const router = useRouter();
   const locale = useLocale();
+  const { t } = useTranslation();
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
 
@@ -147,7 +147,7 @@ export default function UnitQuizPage({ unitId, track }: UnitQuizPageProps) {
       setDeleteTarget(null);
       await fetchExercises();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to delete exercise");
+      setError(err instanceof ApiError ? err.message : t("QUIZ_ADMIN.DELETE_FAILED"));
     } finally {
       setDeleting(false);
     }
@@ -159,16 +159,16 @@ export default function UnitQuizPage({ unitId, track }: UnitQuizPageProps) {
       { id: "id", label: "ID", width: 60 },
       {
         id: "question",
-        label: "Question",
+        label: t("QUIZ_ADMIN.QUESTION"),
         render: (row) => row.question,
       },
       {
         id: "type",
-        label: "Type",
+        label: t("ADMIN.TYPE"),
         width: 150,
         render: (row) => (
           <Chip
-            label={typeLabel(row.type)}
+            label={typeLabel(row.type, t)}
             size="small"
             sx={(theme) => ({
               ...typeChipColor(theme, row.type),
@@ -182,19 +182,19 @@ export default function UnitQuizPage({ unitId, track }: UnitQuizPageProps) {
       },
       {
         id: "options_count",
-        label: "Options count",
+        label: t("QUIZ_ADMIN.OPTIONS_COUNT"),
         width: 120,
         render: (row) => row.options_count,
       },
       {
         id: "status",
-        label: "Status",
+        label: t("ADMIN.STATUS"),
         width: 120,
         render: (row) => <StatusChip variant={row.status} />,
       },
       {
         id: "actions",
-        label: "Actions",
+        label: t("ADMIN.ACTIONS"),
         sortable: false,
         width: 80,
         render: (row) => (
@@ -205,10 +205,10 @@ export default function UnitQuizPage({ unitId, track }: UnitQuizPageProps) {
         ),
       },
     ],
-    [handleEdit],
+    [handleEdit, t],
   );
 
-  const trackLabel = track === "finger" ? "Finger Spelling" : "Word Detection";
+  const trackLabel = track === "finger" ? t("ADMIN.TRACK_FINGER") : t("ADMIN.TRACK_WORD_DETECTION");
 
   // ── Loading state ──────────────────────────────────────────────────────────
 
@@ -216,12 +216,12 @@ export default function UnitQuizPage({ unitId, track }: UnitQuizPageProps) {
     return (
       <>
         <PageHeader
-          title={`Unit ${unitId} Quiz`}
+          title={t("QUIZ_ADMIN.TITLE").replace("{id}", String(unitId))}
           breadcrumbs={[
-            { label: "Learning" },
+            { label: t("ADMIN.NAV_SECTION_LEARNING") },
             { label: trackLabel },
-            { label: "Unit Quiz" },
-            { label: `Unit ${unitId}` },
+            { label: t("PAGE.UNIT_QUIZ") },
+            { label: t("QUIZ_ADMIN.UNIT_N").replace("{id}", String(unitId)) },
           ]}
         />
         <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
@@ -237,12 +237,12 @@ export default function UnitQuizPage({ unitId, track }: UnitQuizPageProps) {
     return (
       <>
         <PageHeader
-          title={`Unit ${unitId} Quiz`}
+          title={t("QUIZ_ADMIN.TITLE").replace("{id}", String(unitId))}
           breadcrumbs={[
-            { label: "Learning" },
+            { label: t("ADMIN.NAV_SECTION_LEARNING") },
             { label: trackLabel },
-            { label: "Unit Quiz" },
-            { label: `Unit ${unitId}` },
+            { label: t("PAGE.UNIT_QUIZ") },
+            { label: t("QUIZ_ADMIN.UNIT_N").replace("{id}", String(unitId)) },
           ]}
         />
         <Box sx={{ mx: 3, mt: 2 }}>
@@ -257,12 +257,12 @@ export default function UnitQuizPage({ unitId, track }: UnitQuizPageProps) {
   return (
     <>
       <PageHeader
-        title={`Unit ${unitId} Quiz`}
+        title={t("QUIZ_ADMIN.TITLE").replace("{id}", String(unitId))}
         breadcrumbs={[
-          { label: "Learning" },
+          { label: t("ADMIN.NAV_SECTION_LEARNING") },
           { label: trackLabel },
-          { label: "Unit Quiz" },
-          { label: `Unit ${unitId}` },
+          { label: t("PAGE.UNIT_QUIZ") },
+          { label: t("QUIZ_ADMIN.UNIT_N").replace("{id}", String(unitId)) },
         ]}
         action={
           <Button
@@ -270,7 +270,7 @@ export default function UnitQuizPage({ unitId, track }: UnitQuizPageProps) {
             startIcon={<Add />}
             onClick={handleCreate}
           >
-            Add Exercise
+            {t("QUIZ_ADMIN.ADD_EXERCISE")}
           </Button>
         }
       />
@@ -294,9 +294,9 @@ export default function UnitQuizPage({ unitId, track }: UnitQuizPageProps) {
         open={deleteTarget !== null}
         onClose={() => setDeleteTarget(null)}
         onConfirm={handleDelete}
-        title="Delete Exercise?"
-        message={`Are you sure you want to delete "${deleteTarget?.question ?? ""}"? This action cannot be undone.`}
-        confirmLabel="Delete"
+        title={t("QUIZ_ADMIN.DELETE_TITLE")}
+        message={t("QUIZ_ADMIN.DELETE_MESSAGE").replace("{name}", deleteTarget?.question ?? "")}
+        confirmLabel={t("BUTTON.DELETE")}
         loading={deleting}
       />
     </>

@@ -4,6 +4,7 @@ import { IconButton, InputAdornment, OutlinedInput } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
 import CloseIcon from "@mui/icons-material/Close";
 import type { SxProps, Theme } from "@mui/material/styles";
+import { useTranslation } from "@/i18n/useTranslation";
 
 export interface SearchInputProps {
   value: string;
@@ -15,14 +16,15 @@ export interface SearchInputProps {
 export default function SearchInput({
   value,
   onChange,
-  placeholder = "Search…",
+  placeholder,
   sx,
 }: SearchInputProps) {
+  const { t } = useTranslation();
   return (
     <OutlinedInput
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      placeholder={placeholder}
+      placeholder={placeholder ?? t("FORM.SEARCH_PLACEHOLDER")}
       size="small"
       startAdornment={
         <InputAdornment position="start">

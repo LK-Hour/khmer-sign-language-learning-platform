@@ -109,7 +109,7 @@ export default function AdminMediaManager(props?: AdminMediaManagerProps) {
       if (isServiceUnavailable(err)) {
         setLoadFailed(true);
       } else {
-        setError(err instanceof ApiError ? err.message : "Failed to load media assets.");
+        setError(err instanceof ApiError ? err.message : t("MEDIA_ADMIN.LOAD_FAILED"));
       }
     } finally {
       setLoading(false);
@@ -145,7 +145,7 @@ export default function AdminMediaManager(props?: AdminMediaManagerProps) {
       setDeleteTarget(null);
       void loadMedia();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to delete media.");
+      setError(err instanceof ApiError ? err.message : t("MEDIA_ADMIN.DELETE_FAILED"));
     } finally {
       setDeleting(false);
     }
@@ -157,19 +157,19 @@ export default function AdminMediaManager(props?: AdminMediaManagerProps) {
       { id: "id", label: "ID", width: 60 },
       {
         id: "name",
-        label: typeFilter === "image" ? "Letter" : "Word",
+        label: typeFilter === "image" ? t("FORM.CHARACTER") : t("FORM.WORD"),
         width: 180,
         render: (row) => getAssociatedName(row.associations),
       },
       {
         id: "file_url",
-        label: "File URL",
+        label: t("ANALYTICS.FILE_URL"),
         sortable: false,
         render: (row) => getFileName(row.file_url),
       },
       {
         id: "media_type",
-        label: "Type",
+        label: t("ADMIN.TYPE"),
         width: 100,
         sortable: false,
         render: (row) => (
@@ -183,13 +183,13 @@ export default function AdminMediaManager(props?: AdminMediaManagerProps) {
       },
       {
         id: "size",
-        label: "Size",
+        label: t("MEDIA_ADMIN.SIZE"),
         width: 80,
         render: () => "—",
       },
       {
         id: "actions",
-        label: "Actions",
+        label: t("ADMIN.ACTIONS"),
         width: 70,
         sortable: false,
         render: (row) => (
@@ -201,26 +201,26 @@ export default function AdminMediaManager(props?: AdminMediaManagerProps) {
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [typeFilter],
+    [typeFilter, t],
   );
 
   // ── Page title based on typeFilter ─────────────────────────────────────────
   const pageTitle = typeFilter
-    ? `Media Library – ${typeFilter === "image" ? "Images" : "Videos"}`
-    : "Media Library";
+    ? `${t("ADMIN.MEDIA_LIBRARY")} – ${typeFilter === "image" ? t("ADMIN.NAV_IMAGES") : t("ADMIN.NAV_VIDEOS")}`
+    : t("ADMIN.MEDIA_LIBRARY");
 
   return (
     <>
       <PageHeader
         title={pageTitle}
-        subtitle={`${t("ADMIN.MANAGEMENT")} / Media`}
+        subtitle={`${t("ADMIN.MANAGEMENT")} / ${t("FORM.MEDIA")}`}
         action={
           <Button
             variant="contained"
             startIcon={<Add />}
             onClick={() => router.push(`/${locale}/admin/media/upload`)}
           >
-            Upload
+            {t("MEDIA_ADMIN.UPLOAD")}
           </Button>
         }
       />
@@ -228,7 +228,13 @@ export default function AdminMediaManager(props?: AdminMediaManagerProps) {
       <Stack spacing={2}>
         {/* Search */}
         <TextField
-          placeholder={`Search ${typeFilter === "image" ? "images" : typeFilter === "video" ? "videos" : "media"}...`}
+          placeholder={
+            typeFilter === "image"
+              ? t("MEDIA_ADMIN.SEARCH_IMAGES")
+              : typeFilter === "video"
+                ? t("MEDIA_ADMIN.SEARCH_VIDEOS")
+                : t("MEDIA_ADMIN.SEARCH_MEDIA")
+          }
           size="small"
           value={searchQuery}
           onChange={handleSearchChange}
@@ -251,7 +257,7 @@ export default function AdminMediaManager(props?: AdminMediaManagerProps) {
             onClose={() => setError(null)}
             action={
               <Button color="inherit" size="small" onClick={handleRetry}>
-                Retry
+                {t("BUTTON.RETRY")}
               </Button>
             }
           >
@@ -287,9 +293,9 @@ export default function AdminMediaManager(props?: AdminMediaManagerProps) {
         open={deleteTarget !== null}
         onClose={() => setDeleteTarget(null)}
         onConfirm={handleDelete}
-        title="Delete Media?"
-        message="This media asset will be deactivated and hidden from the library and from learners. The file and its letter/word links are kept, so it can be restored later."
-        confirmLabel="Delete"
+        title={t("MEDIA_ADMIN.DELETE_TITLE")}
+        message={t("MEDIA_ADMIN.DELETE_MESSAGE")}
+        confirmLabel={t("BUTTON.DELETE")}
         loading={deleting}
       />
 

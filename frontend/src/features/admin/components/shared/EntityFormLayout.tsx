@@ -9,12 +9,16 @@ import {
   Card,
   CardContent,
   CircularProgress,
+  Divider,
   Link,
   Skeleton,
   Stack,
   Typography,
 } from "@mui/material";
 import NavigateNextIcon from "@mui/icons-material/NavigateNext";
+
+import { formCardSx, stackedFieldsSx } from "./formStyles";
+import { useTranslation } from "@/i18n/useTranslation";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -38,7 +42,16 @@ export interface EntityFormLayoutProps {
   /** Full-width section rendered below the main grid, above junctionSection-typically the publish/active toggle. */
   statusSection?: ReactNode;
   junctionSection?: ReactNode; // Below-form section for junction editors
+  /**
+   * Where the junction card goes: "full" (default) spans the page under the grid; "main"
+   * stacks it in the left column, for forms whose right column is tall (media preview).
+   */
+  junctionPlacement?: "full" | "main";
 }
+
+const CARD_CONTENT_SX = { p: { xs: 2.5, sm: 3.5 }, "&:last-child": { pb: { xs: 2.5, sm: 3.5 } } };
+
+const ACTION_BUTTON_SX = { minHeight: 48, borderRadius: "12px", fontSize: "0.9375rem" };
 
 // ── Loading Skeleton ─────────────────────────────────────────────────────────
 
@@ -57,8 +70,8 @@ function FormSkeleton() {
         }}
       >
         {/* Main card skeleton */}
-        <Card>
-          <CardContent>
+        <Card sx={formCardSx}>
+          <CardContent sx={CARD_CONTENT_SX}>
             <Stack spacing={2}>
               <Skeleton variant="rounded" height={56} />
               <Skeleton variant="rounded" height={56} />
@@ -79,8 +92,8 @@ function FormSkeleton() {
         </Card>
 
         {/* Sidebar skeleton */}
-        <Card>
-          <CardContent>
+        <Card sx={{ ...formCardSx, height: "fit-content" }}>
+          <CardContent sx={CARD_CONTENT_SX}>
             <Stack spacing={2}>
               <Skeleton variant="rounded" height={160} />
               <Skeleton variant="rounded" height={40} />
@@ -107,13 +120,15 @@ export default function EntityFormLayout({
   sidebar,
   statusSection,
   junctionSection,
+  junctionPlacement = "full",
 }: EntityFormLayoutProps) {
+  const { t } = useTranslation();
   const rightColumn = previewPanel ?? sidebar;
   const hasRightColumn = Boolean(previewPanel || sidebar);
   // When both previewPanel and sidebar are provided, stack them in the right column.
   const combinedRightColumn =
     previewPanel && sidebar ? (
-      <Stack spacing={3}>
+      <Stack spacing={3} divider={<Divider flexItem />}>
         {previewPanel}
         {sidebar}
       </Stack>
@@ -121,8 +136,14 @@ export default function EntityFormLayout({
       rightColumn
     );
 
+  const junctionCard = junctionSection && (
+    <Card sx={formCardSx}>
+      <CardContent sx={CARD_CONTENT_SX}>{junctionSection}</CardContent>
+    </Card>
+  );
+
   return (
-    <Box>
+    <Box sx={stackedFieldsSx}>
       {/* ── Breadcrumbs ── */}
       <Breadcrumbs
         separator={<NavigateNextIcon fontSize="small" />}
@@ -152,7 +173,7 @@ export default function EntityFormLayout({
       </Breadcrumbs>
 
       {/* ── Page Title ── */}
-      <Typography variant="h4" sx={{ mb: 3 }}>
+      <Typography variant="h4" sx={{ mb: 3, letterSpacing: "-0.01em" }}>
         {title}
       </Typography>
 
@@ -173,63 +194,59 @@ export default function EntityFormLayout({
             sx={{
               display: "grid",
               gridTemplateColumns: hasRightColumn
-                ? { xs: "1fr", md: "2fr 1fr" }
-                : "1fr",
+                ? { xs: "minmax(0, 1fr)", md: "minmax(0, 2fr) minmax(0, 1fr)" }
+                : "minmax(0, 1fr)",
               gap: 3,
+              alignItems: "start",
             }}
           >
-            {/* Main Content Card */}
-            <Card>
-              <CardContent sx={{ p: 3 }}>{children}</CardContent>
-            </Card>
+            {/* Left column: main card, then status (and the junction card when placed here) */}
+            <Stack spacing={3}>
+              <Card sx={formCardSx}>
+                <CardContent sx={CARD_CONTENT_SX}>{children}</CardContent>
+              </Card>
+
+              {/* Status Section (publish/active toggle) */}
+              {statusSection && (
+                <Card sx={formCardSx}>
+                  <CardContent sx={CARD_CONTENT_SX}>{statusSection}</CardContent>
+                </Card>
+              )}
+
+              {junctionPlacement === "main" && junctionCard}
+            </Stack>
 
             {/* Right column: media preview takes priority over generic sidebar */}
             {hasRightColumn && (
-              <Card sx={{ height: "fit-content", position: { md: "sticky" }, top: { md: 24 } }}>
-                <CardContent sx={{ p: 3 }}>{combinedRightColumn}</CardContent>
+              <Card sx={{ ...formCardSx, position: { md: "sticky" }, top: { md: 24 } }}>
+                <CardContent sx={CARD_CONTENT_SX}>{combinedRightColumn}</CardContent>
               </Card>
             )}
           </Box>
 
-          {/* ── Status Section (publish/active toggle)-full width, below the grid ── */}
-          {statusSection && (
-            <Card sx={{ mt: 3 }}>
-              <CardContent sx={{ p: 3 }}>{statusSection}</CardContent>
-            </Card>
-          )}
+          {/* ── Junction/Relationship Section: full width under the grid ── */}
+          {junctionPlacement === "full" && junctionCard && <Box sx={{ mt: 3 }}>{junctionCard}</Box>}
 
-          {/* ── Junction/Relationship Section ── */}
-          {junctionSection && (
-            <Card
-              sx={{
-                mt: 3,
-                border: "1px dashed",
-                borderColor: "divider",
-              }}
-            >
-              <CardContent sx={{ p: 3 }}>{junctionSection}</CardContent>
-            </Card>
-          )}
-
-          {/* ── Action Buttons-bottom-center of the form, in normal page flow ── */}
-          <Stack
-            direction="row"
-            spacing={2}
-            sx={{ justifyContent: "center", mt: 4 }}
-          >
+          {/* ── Action Buttons: bottom-right of the form, in normal page flow ── */}
+          <Stack direction="row" spacing={1.5} sx={{ justifyContent: "flex-end", mt: 4 }}>
             <Button
               variant="outlined"
               color="inherit"
               size="large"
               onClick={onCancel}
               disabled={saving}
-              sx={{ minWidth: 140, minHeight: 48, fontSize: "0.9375rem" }}
+              sx={{
+                ...ACTION_BUTTON_SX,
+                minWidth: 120,
+                bgcolor: "background.paper",
+                borderColor: "divider",
+              }}
             >
-              Cancel
+              {t("BUTTON.CANCEL")}
             </Button>
             <Button
               variant="contained"
-              color="primary"
+              color="blackButton"
               size="large"
               onClick={onSave}
               disabled={saving}
@@ -238,9 +255,9 @@ export default function EntityFormLayout({
                   <CircularProgress size={20} color="inherit" />
                 ) : undefined
               }
-              sx={{ minWidth: 160, minHeight: 48, fontSize: "0.9375rem" }}
+              sx={{ ...ACTION_BUTTON_SX, minWidth: 140 }}
             >
-              {saving ? "Saving…" : "Save"}
+              {saving ? t("BUTTON.SAVING") : t("BUTTON.SAVE")}
             </Button>
           </Stack>
         </>

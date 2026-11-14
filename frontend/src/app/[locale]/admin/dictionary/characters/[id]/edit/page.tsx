@@ -2,6 +2,7 @@
 
 import { use } from "react";
 import LetterWordFormPage from "@/features/admin/dictionary/LetterWordFormPage";
+import InvalidIdMessage from "@/features/admin/components/shared/InvalidIdMessage";
 
 interface EditCharacterPageProps {
   params: Promise<{ id: string }>;
@@ -12,7 +13,7 @@ export default function EditCharacterPage({ params }: EditCharacterPageProps) {
   const entityId = Number(id);
 
   if (Number.isNaN(entityId)) {
-    return <div>Invalid character ID</div>;
+    return <InvalidIdMessage />;
   }
 
   return <LetterWordFormPage entityType="letter" entityId={entityId} />;
