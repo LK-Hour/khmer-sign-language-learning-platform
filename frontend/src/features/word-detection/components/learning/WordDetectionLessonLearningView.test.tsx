@@ -15,6 +15,10 @@ const state = vi.hoisted(() => ({
   step: null as ComponentProps<typeof WordDetectionLessonPracticeStep> | null,
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: state.push, prefetch: state.prefetch }) }));
+vi.mock("@/store/permission.store", () => ({ usePermissionStore: Object.assign(
+  (selector: (value: { hasAgreed: boolean }) => boolean) => selector({ hasAgreed: true }),
+  { getState: () => ({ hasAgreed: true }) },
+) }));
 vi.mock("@/i18n/useTranslation", () => ({ useTranslation: () => ({ locale: "en", t: state.t }) }));
 vi.mock("./WordDetectionLessonPracticeStep", () => ({ default: (props: ComponentProps<typeof WordDetectionLessonPracticeStep>) => { state.step = props; return null; } }));
 vi.mock("./WordRecordingPreview", () => ({ default: () => null }));
@@ -106,4 +110,30 @@ it("does not save an isolated 100% prediction followed by conflicting evidence",
   await act(async () => {});
   expect(state.step!.continueEnabled).toBe(false);
   expect(state.complete).not.toHaveBeenCalled();
+});
+
+it("expires a provisional result after a short pause and shows a fresh response", async () => {
+  const rendered = render(<WordDetectionLessonLearningView {...props} />);
+  await act(async () => {});
+  state.prediction = { label: "hello", confidence: 100, seq: 1, sampledAt: 100 };
+  rendered.rerender(<WordDetectionLessonLearningView {...props} />);
+  expect(state.step!.livePredictionVisible).toBe(true);
+  await act(async () => { vi.advanceTimersByTime(1499); });
+  expect(state.step!.livePredictionVisible).toBe(true);
+  await act(async () => { vi.advanceTimersByTime(1); });
+  expect(state.step!.livePredictionVisible).toBe(false);
+  expect(state.complete).not.toHaveBeenCalled();
+  state.prediction = { label: "hello", confidence: 100, seq: 2, sampledAt: 200 };
+  rendered.rerender(<WordDetectionLessonLearningView {...props} />);
+  expect(state.step!.livePredictionVisible).toBe(true);
+});
+
+it("keeps a confirmed prediction visible while progress is saving", async () => {
+  state.complete.mockImplementation(() => new Promise(() => {}));
+  await pass();
+  expect(state.step!.predictedLabel).toBe("hello");
+  expect(state.step!.progressSaveStatus).toBe("saving");
+  await act(async () => { vi.advanceTimersByTime(2000); });
+  expect(state.step!.predictedLabel).toBe("hello");
+  expect(state.step!.displayConfidence).toBe(93);
 });

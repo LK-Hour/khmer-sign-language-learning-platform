@@ -32,6 +32,7 @@ type WordDetectionLessonPracticeStepProps = {
   liveLabel?: string | null;
   liveConfidence?: number;
   liveLabelMatches?: boolean | null;
+  livePredictionVisible?: boolean;
   predictorReady?: boolean;
   recError?: string | null;
   isContinuing?: boolean;
@@ -59,6 +60,7 @@ export default function WordDetectionLessonPracticeStep({
   liveLabel,
   liveConfidence = 0,
   liveLabelMatches = null,
+  livePredictionVisible = true,
   predictorReady = false,
   recError = null,
   isContinuing = false,
@@ -80,7 +82,7 @@ export default function WordDetectionLessonPracticeStep({
   const targetWord = word.trim();
   const finalLabel = predictedLabel?.trim() || null;
   const showLivePrediction =
-    !finalLabel && predictorReady && !!liveLabel && liveLabelMatches !== null;
+    !finalLabel && livePredictionVisible && predictorReady && !!liveLabel && liveLabelMatches !== null;
   const liveIsNoAction = liveLabel === "No Action";
   const liveDisplayLabel = liveLabelMatches
     ? targetWord
@@ -157,11 +159,6 @@ export default function WordDetectionLessonPracticeStep({
         </Grid>
       </Grid>
 
-      {showLivePrediction && liveLabelMatches && (
-        <Typography role="status" sx={{ color: KslColors.textSecondary, fontSize: KslFontSizes.sm }}>
-          {t("PREDICTION.CONFIRMING_MATCH")}
-        </Typography>
-      )}
       {progressSaveStatus === "saving" || progressSaveStatus === "saved" ? (
         <Typography role="status" sx={{ color: KslColors.textSecondary, fontSize: KslFontSizes.sm }}>
           {t(progressSaveStatus === "saving" ? "PREDICTION.SAVING_PROGRESS" : "PREDICTION.PROGRESS_SAVED")}

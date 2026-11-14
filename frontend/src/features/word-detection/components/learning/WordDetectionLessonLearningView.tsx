@@ -16,20 +16,21 @@ import { useWordRealtimePredictor } from "@/features/word-detection/ml/useWordRe
 import { useWordLessonSave } from "@/features/word-detection/hooks/useWordLessonSave";
 import { submitWdRecording } from "@/features/word-detection/api/practiceRecordings";
 import { WordPredictionStability, WORD_HAND_WARMUP_FRAMES } from "@/features/word-detection/ml/wordPredictionStability";
-import { usePredictionRetry } from "@/features/shared/usePredictionRetry";
+import { labelsMatch, usePredictionRetry } from "@/features/shared/usePredictionRetry";
 import { useWordContributionUpload } from "@/features/word-detection/hooks/useWordContributionUpload";
 import { useWordRecording } from "@/features/word-detection/hooks/useWordRecording";
 import { KslColors } from "@/theme/theme";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import PermissionRequestDialog from "@/components/custom-dialog/permission-request-dialog";
-import { PERMISSION_DIALOG_CONTENT } from "@/constants/permission-dialog";
 import { usePermissionStore } from "@/store/permission.store";
 import WordDetectionLessonPracticeStep from "./WordDetectionLessonPracticeStep";
 import WordRecordingPreview from "./WordRecordingPreview";
+import { tNow } from "@/i18n/translateNow";
 
 const WORD_PREDICTION_SAMPLE_INTERVAL_MS = 100;
-const WORD_AUTO_RETRY_DELAY_MS = 1800;
+const LIVE_PREDICTION_DISPLAY_MS = 1000;
+const WORD_AUTO_RETRY_DELAY_MS = 1500;
 const WORD_AUTO_RETRY_POLL_INTERVAL_MS = 33;
 const WORD_DONATION_CONFIDENCE_THRESHOLD = 70;
 const WORD_RECORDING_DURATION_MS = 4000;
@@ -42,6 +43,20 @@ const EMPTY_WORD_DETECTION: WordDetectionLandmarks = {
   handDetected: false,
   sequenceFeatures: null,
 };
+
+type DonationSession = {
+  active: boolean;
+  canceled: boolean;
+  consented: boolean;
+  recordingStarted: boolean;
+  handled: boolean;
+  blob: Blob | null;
+  prediction: { label: string; confidence: number; seq: number } | null;
+};
+const newDonationSession = (): DonationSession => ({
+  active: true, canceled: false, consented: false, recordingStarted: false,
+  handled: false, blob: null, prediction: null,
+});
 
 type WordDetectionLessonLearningViewProps = {
   lesson: WdLessonDetail;
@@ -66,9 +81,10 @@ export default function WordDetectionLessonLearningView({
   const autoRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoRetryPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const recordingInFlightRef = useRef(false);
-  const recordingSessionRef = useRef({ active: true, canceled: false, prediction: null as {
-    label: string; confidence: number; seq: number;
-  } | null });
+  const recordingSessionRef = useRef<DonationSession>(newDonationSession());
+  const rememberedConsent = usePermissionStore((state) => state.hasAgreed);
+  const [consentedLessonId, setConsentedLessonId] = useState<number | null>(null);
+  const hasDonationConsent = rememberedConsent || consentedLessonId === lesson.id;
   const navigatingRef = useRef(false);
   const capturedPredictionRef = useRef<typeof capturedPrediction>(null);
   const [recError, setRecError] = useState<string | null>(null);
@@ -80,6 +96,7 @@ export default function WordDetectionLessonLearningView({
   const [isPermissionOpen, setIsPermissionOpen] = useState(false);
   const [handDetected, setHandDetected] = useState(false);
   const [manualRetryListening, setManualRetryListening] = useState(false);
+  const [expiredLivePredictionSeq, setExpiredLivePredictionSeq] = useState<number | null>(null);
   const [capturedPrediction, setCapturedPrediction] = useState<{
     label: string;
     confidence: number;
@@ -149,15 +166,64 @@ export default function WordDetectionLessonLearningView({
   }, []);
 
   const handlePermissionAgree = useCallback((doNotShowAgain: boolean) => {
+    setConsentedLessonId(lesson.id);
     if (doNotShowAgain) {
       usePermissionStore.getState().setAgreed();
     }
     setIsPermissionOpen(false);
-  }, []);
+  }, [lesson.id]);
 
   const handleDetection = useCallback((detection: WordDetectionLandmarks) => {
     latestDetectionRef.current = detection;
   }, []);
+
+  // A single live response is only provisional. Clear its label and score if
+  // another response does not arrive soon, while keeping delayed responses
+  // eligible for the existing stability check.
+  useEffect(() => {
+    if (!livePrediction.seq || capturedPrediction) return;
+    const seq = livePrediction.seq;
+    const timer = window.setTimeout(() => setExpiredLivePredictionSeq(seq), LIVE_PREDICTION_DISPLAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [capturedPrediction, livePrediction.seq]);
+
+  // Both recording and inference may finish first. Keep one clip per attempt
+  // until both are available; claim it synchronously to prevent duplicate upload.
+  const processDonation = useCallback(async (session: DonationSession) => {
+    if (session.canceled || !session.consented || session.handled || !session.blob || !session.prediction) return;
+    const prediction = session.prediction;
+    const blob = session.blob;
+    session.handled = true;
+    session.blob = null;
+    if (!labelsMatch(prediction.label, lesson.word) ||
+        prediction.confidence < WORD_DONATION_CONFIDENCE_THRESHOLD) return;
+
+    if (!usePermissionStore.getState().hasAgreed) {
+      // One-lesson consent allows capture, then explicit review before upload.
+      if (session.active) {
+        setRecordedBlob(blob);
+        setIsRecordingPreviewOpen(true);
+      }
+      return;
+    }
+    try {
+      const upload = session.active ? uploadContribution : submitWdRecording;
+      await upload({
+        video: blob, lessonId: lesson.id, word: lesson.word,
+        predictedLabel: prediction.label, confidence: prediction.confidence,
+      });
+    } catch (error) {
+      if (session.canceled) return;
+      if (!session.active) {
+        console.warn("Background word contribution upload failed", error);
+        return;
+      }
+      // Retain failed uploads for explicit retry without recording the sign again.
+      setRecordedBlob(blob);
+      setIsRecordingPreviewOpen(true);
+      setRecError(error instanceof Error ? error.message : tNow("RUNTIME.UPLOAD_FAILED"));
+    }
+  }, [lesson.id, lesson.word, uploadContribution]);
 
   // Continue shares this pending write and never navigates before confirmation.
   useEffect(() => {
@@ -194,8 +260,9 @@ export default function WordDetectionLessonLearningView({
       // Only previously agreed, successful donations may outlive the page.
       if (!usePermissionStore.getState().hasAgreed || !session.prediction ||
           session.prediction.confidence < WORD_DONATION_CONFIDENCE_THRESHOLD ||
-          session.prediction.label !== lesson.word) {
+          !labelsMatch(session.prediction.label, lesson.word)) {
         session.canceled = true;
+        session.blob = null;
         stopRecording();
       }
     };
@@ -206,6 +273,7 @@ export default function WordDetectionLessonLearningView({
     stabilityRef.current.reset();
     handPresentCountRef.current = 0;
     setHandDetected(false);
+    setExpiredLivePredictionSeq(null);
     setCapturedPrediction(null);
     capturedPredictionRef.current = null;
     setRecError(null);
@@ -213,8 +281,9 @@ export default function WordDetectionLessonLearningView({
     setIsRecordingPreviewOpen(false);
     recordingInFlightRef.current = false;
     recordingSessionRef.current.canceled = true;
+    recordingSessionRef.current.blob = null;
     stopRecording();
-    recordingSessionRef.current = { active: true, canceled: false, prediction: null };
+    recordingSessionRef.current = newDonationSession();
     setRetryWaiting(false);
     resetSequence();
     resetLivePrediction();
@@ -229,15 +298,8 @@ export default function WordDetectionLessonLearningView({
   }, [lesson.id, resetAttempts, resetPredictionState]);
 
   useEffect(() => {
-    if (lesson.orderIndex !== 1) {
-      return;
-    }
-
-    const { hasAgreed } = usePermissionStore.getState();
-    if (!hasAgreed) {
-      queueMicrotask(() => setIsPermissionOpen(true));
-    }
-  }, [lesson.orderIndex]);
+    queueMicrotask(() => setIsPermissionOpen(!hasDonationConsent));
+  }, [hasDonationConsent, lesson.id]);
 
   useEffect(() => {
     // Authenticate in parallel with loading the browser landmark models.
@@ -302,12 +364,14 @@ export default function WordDetectionLessonLearningView({
     if (stabilityRef.current.accept(prediction)) {
       const captured = { label: prediction.label!, confidence: prediction.confidence, seq: prediction.seq };
       capturedPredictionRef.current = captured;
-      recordingSessionRef.current.prediction = captured;
+      const session = recordingSessionRef.current;
+      session.prediction = captured;
+      void processDonation(session);
       setCapturedPrediction(captured);
       setManualRetryListening(false);
       stabilityRef.current.reset();
     }
-  }, [continueEnabled, livePrediction, manualRetryListening, retryWaiting]);
+  }, [continueEnabled, livePrediction, manualRetryListening, processDonation, retryWaiting]);
 
   const clearAutoRetryTimers = useCallback(() => {
     if (autoRetryTimerRef.current) {
@@ -377,59 +441,34 @@ export default function WordDetectionLessonLearningView({
   }, [capturedPrediction]);
 
   useEffect(() => {
-    if (!rawStream || recordingInFlightRef.current || !handDetected) return;
-    if (recordedBlob || isRecordingPreviewOpen) return;
-    if (continueEnabled) return;
-
+    // Camera access is required for recognition, but does not authorize a video
+    // donation. Do not clone tracks or construct MediaRecorder before agreement.
+    if (!hasDonationConsent || !rawStream || recordingInFlightRef.current || !handDetected) return;
+    if (recordedBlob || isRecordingPreviewOpen || continueEnabled) return;
     const session = recordingSessionRef.current;
+    if (session.canceled || session.recordingStarted) return;
+    session.consented = true;
+    session.recordingStarted = true;
     recordingInFlightRef.current = true;
 
     recordForDuration(rawStream, WORD_RECORDING_DURATION_MS)
-      .then(async ({ blob }) => {
+      .then(({ blob }) => {
         if (session.canceled) return;
-        // Use ref to get the latest prediction at the time recording finished
-        const latestPrediction = session.prediction;
-        const predictionMatches =
-          latestPrediction &&
-          latestPrediction.label === lesson.word &&
-          latestPrediction.confidence >= WORD_DONATION_CONFIDENCE_THRESHOLD;
-
-        if (predictionMatches) {
-          // Auto-donate when user has previously agreed
-          const { hasAgreed } = usePermissionStore.getState();
-          if (hasAgreed) {
-            // Auto-donate: upload directly without showing preview dialog
-            const upload = session.active ? uploadContribution : submitWdRecording;
-            await upload({
-              video: blob,
-              lessonId: lesson.id,
-              word: lesson.word,
-              predictedLabel: latestPrediction.label,
-              confidence: latestPrediction.confidence,
-            });
-          } else if (session.active) {
-            // Show preview dialog for user to choose
-            setRecordedBlob(blob);
-            setIsRecordingPreviewOpen(true);
-          }
-        } else if (session.active) {
-          // Discard silently - no preview shown
-          setRecordedBlob(null);
-        }
+        session.blob = blob;
+        return processDonation(session);
       })
-      .catch((err) => {
+      .catch((error) => {
         if (session.canceled) return;
         if (!session.active) {
-          console.warn("Background word contribution upload failed", err);
+          console.warn("Background word recording failed", error);
           return;
         }
-        const message = err instanceof Error ? err.message : "Recording failed.";
-        setRecError(message);
+        setRecError(error instanceof Error ? error.message : tNow("RUNTIME.REC_FAILED"));
       })
       .finally(() => {
         if (recordingSessionRef.current === session) recordingInFlightRef.current = false;
       });
-  }, [rawStream, recordForDuration, recordedBlob, isRecordingPreviewOpen, handDetected, lesson.word, lesson.id, continueEnabled, uploadContribution]);
+  }, [hasDonationConsent, rawStream, recordForDuration, recordedBlob, isRecordingPreviewOpen, handDetected, continueEnabled, processDonation]);
 
   // Agreed donations keep their full duration without blocking Continue.
 
@@ -462,7 +501,7 @@ export default function WordDetectionLessonLearningView({
 
   const handleUploadRecording = useCallback(
     async (doNotShowAgain: boolean) => {
-      if (!recordedBlob || !capturedPrediction) return;
+      if (!hasDonationConsent || !recordedBlob || !capturedPrediction) return;
 
       try {
         await uploadContribution({
@@ -481,7 +520,7 @@ export default function WordDetectionLessonLearningView({
         // The upload hook owns the visible error state and keeps the blob for retry.
       }
     },
-    [capturedPrediction, lesson.id, lesson.word, recordedBlob, uploadContribution],
+    [capturedPrediction, hasDonationConsent, lesson.id, lesson.word, recordedBlob, uploadContribution],
   );
 
   return (
@@ -525,6 +564,7 @@ export default function WordDetectionLessonLearningView({
         liveLabel={livePrediction.label}
         liveConfidence={livePrediction.confidence}
         liveLabelMatches={livePrediction.labelMatches}
+        livePredictionVisible={expiredLivePredictionSeq !== livePrediction.seq}
         predictorReady={predictorState === "ready"}
         recError={saveStatus === "error" ? t("WORD_DETECTION.LESSON.PROGRESS_SYNC_FAILED") : recError ?? landmarkerError ?? predictorError}
         isContinuing={isCompleting}
@@ -551,11 +591,7 @@ export default function WordDetectionLessonLearningView({
 
       <PermissionRequestDialog
         open={isPermissionOpen}
-        title={PERMISSION_DIALOG_CONTENT.title}
-        description={PERMISSION_DIALOG_CONTENT.description}
-        checkboxLabel={PERMISSION_DIALOG_CONTENT.checkboxLabel}
-        skipLabel={PERMISSION_DIALOG_CONTENT.skipLabel}
-        agreeLabel={PERMISSION_DIALOG_CONTENT.agreeLabel}
+        description={`${t("DONATION.DESCRIPTION")}\n\n${t("WORD_DETECTION.LESSON.RECORDING_CONSENT")}`}
         onClose={handlePermissionClose}
         onSkip={handlePermissionSkip}
         onAgree={handlePermissionAgree}

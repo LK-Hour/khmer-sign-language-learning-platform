@@ -18,7 +18,8 @@ endpoint before updating the frontend.
 - Hand warmup: three 100 ms samples (previously ten).
 - Captured result: at least two distinct responses spanning 300 ms, with the
   same label and confidence >= 70%. A changed label, No Action, low confidence,
-  missing hand or long sample gap resets stability.
+  or a long sample gap resets stability. Missing hands stop new requests but do
+  not invalidate responses to earlier hand-present samples.
 - Live predictions appear before the captured result; a captured match enables
   Continue. Wrong confident results retain the existing retry behavior.
 - These thresholds need camera validation on representative Khmer signs and
@@ -46,10 +47,21 @@ without fetching every sibling's media/progress.
 Recording and contribution upload do not disable Continue. Recordings own
 cloned camera tracks, so an already agreed, successful contribution can finish
 its four seconds after client-side navigation. Tracks are stopped when finished.
-Without prior agreement, leaving cancels/discards the recording; preview and
-explicit approval remain on the current lesson. This background work lasts only
+Without donation consent, no MediaRecorder is constructed and no donation tracks
+are cloned. The webcam still runs for landmark recognition. Skipping, dismissing,
+or not answering the permission dialog does not grant recording permission.
+Agree grants consent for the current lesson; Remember my choice persists it.
+With one-lesson consent, a qualifying clip is offered for review before upload,
+and leaving cancels/discards it. This background work lasts only
 within the open browser tab; closing/reloading the tab does not guarantee upload.
 A retry cancels its old recording and starts a separate session.
+
+Recording and prediction are joined in either completion order. A finished clip
+waits in memory for the current attempt's confirmed matching prediction; a confirmed
+prediction waits for the recording's full duration. Each attempt handles at most
+one clip. Reset, retry, or leaving an unqualified attempt releases the waiting clip;
+it is never paired with another lesson or attempt. Failed foreground uploads keep
+the clip in the preview for explicit retry without recording again.
 
 ## Verification
 

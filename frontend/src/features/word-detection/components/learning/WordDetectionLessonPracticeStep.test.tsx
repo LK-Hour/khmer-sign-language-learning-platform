@@ -14,11 +14,15 @@ const props: ComponentProps<typeof WordDetectionLessonPracticeStep> = {
   detectLandmarks: vi.fn(), isLandmarkerReady: true,
 };
 
-it("identifies a live 100% match as pending confirmation and keeps Continue disabled", async () => {
-  render(<WordDetectionLessonPracticeStep {...props} predictorReady liveLabel="hello" liveConfidence={100} liveLabelMatches />);
+it("clears an unconfirmed live score and label so the user can try again", async () => {
+  const { rerender } = render(<WordDetectionLessonPracticeStep {...props} predictorReady liveLabel="hello" liveConfidence={100} liveLabelMatches />);
   await act(async () => {});
-  expect(screen.getByRole("status").textContent).toBe("PREDICTION.CONFIRMING_MATCH");
+  expect(screen.queryByRole("status")).toBeNull();
   expect(screen.getByText("100%")).toBeTruthy();
+  expect(screen.getByRole("button").hasAttribute("disabled")).toBe(true);
+  rerender(<WordDetectionLessonPracticeStep {...props} predictorReady liveLabel="hello" liveConfidence={100} liveLabelMatches livePredictionVisible={false} />);
+  expect(screen.queryByText("100%")).toBeNull();
+  expect(screen.getAllByText("—")).toHaveLength(2);
   expect(screen.getByRole("button").hasAttribute("disabled")).toBe(true);
 });
 
