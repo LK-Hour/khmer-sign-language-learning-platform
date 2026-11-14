@@ -1,5 +1,7 @@
 "use client";
 
+import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
+import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
 import {
   Alert,
   Box,
@@ -7,15 +9,19 @@ import {
   Card,
   CardContent,
   CardHeader,
+  Divider,
   Grid,
   Skeleton,
   Stack,
+  Typography,
 } from "@mui/material";
-import { useCallback, useEffect, useState } from "react";
+import type { Theme } from "@mui/material/styles";
+import Link from "next/link";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import PageHeader from "@/features/admin/components/shared/PageHeader";
 import AreaChart from "@/features/admin/components/charts/AreaChart";
-import DonutChart from "@/features/admin/components/charts/DonutChart";
 import { useTranslation } from "@/i18n/useTranslation";
 import { useLocale } from "@/i18n/locale-context";
 import { useAutoRefresh } from "@/features/admin/hooks/useAutoRefresh";
@@ -29,9 +35,10 @@ import {
 import LostDatabaseConnectionView from "@/components/LostDatabaseConnectionView";
 import { isServiceUnavailable } from "@/utils/api/client";
 import { SERVICE_UNAVAILABLE_ERROR } from "../components/shared/LoadError";
-import StatCards from "./StatCards";
-import type { KpiData } from "./StatCards";
+import StatCards, { KPI_CARDS } from "./StatCards";
+import type { KpiData, KpiKey } from "./StatCards";
 import BarListChart from "./BarListChart";
+import ProgressDonut from "./ProgressDonut";
 import type { BarListItem } from "./BarListChart";
 
 // ── Section-level loading/error state ────────────────────────────────────────
@@ -70,78 +77,177 @@ function SectionError({
   );
 }
 
-// ── Skeleton placeholders ────────────────────────────────────────────────────
+// ── Skeleton placeholders (card body only; the header is always rendered) ─────
 
-function DonutChartSkeleton() {
+function ChartBodySkeleton({ height }: { height: number }) {
   return (
-    <Card elevation={0} sx={{ height: "100%" }}>
-      <CardContent>
-        <Skeleton variant="text" width={140} height={28} sx={{ mb: 2 }} />
-        <Skeleton variant="circular" width={200} height={200} sx={{ mx: "auto", mb: 2 }} />
-        <Stack direction="row" spacing={2} sx={{ justifyContent: "center" }}>
-          <Skeleton variant="rounded" width={60} height={16} />
-          <Skeleton variant="rounded" width={60} height={16} />
-        </Stack>
+    <Box sx={{ height, display: "flex", alignItems: "flex-end", gap: 1.5, pb: 1 }}>
+      {[45, 70, 55, 85, 60, 95, 75].map((h, i) => (
+        <Skeleton
+          key={i}
+          variant="rounded"
+          animation="wave"
+          sx={{ flex: 1, height: `${h}%`, borderRadius: "8px" }}
+        />
+      ))}
+    </Box>
+  );
+}
+
+function DonutBodySkeleton({ height }: { height: number }) {
+  return (
+    <Stack spacing={2} sx={{ height, alignItems: "center", justifyContent: "center" }}>
+      <Skeleton variant="circular" animation="wave" width={240} height={240} />
+      <Stack direction="row" spacing={2}>
+        <Skeleton variant="rounded" animation="wave" width={60} height={16} />
+        <Skeleton variant="rounded" animation="wave" width={60} height={16} />
+      </Stack>
+    </Stack>
+  );
+}
+
+function BarListBodySkeleton() {
+  return (
+    <Stack spacing={2}>
+      {[80, 65, 72, 50].map((w, i) => (
+        <Box key={i}>
+          <Skeleton variant="text" animation="wave" width={`${w}%`} height={20} sx={{ mb: 0.5 }} />
+          <Skeleton variant="rounded" animation="wave" height={6} sx={{ borderRadius: 3 }} />
+        </Box>
+      ))}
+    </Stack>
+  );
+}
+
+// ── Chart card: static header, body cross-fades from skeleton to content ─────
+
+function ChartSection({
+  title,
+  subheader,
+  loading,
+  error,
+  onRetry,
+  skeleton,
+  children,
+}: {
+  title: string;
+  subheader: string;
+  loading: boolean;
+  error: string | null;
+  onRetry: () => void;
+  skeleton: ReactNode;
+  /** Render prop so content is only built once data exists. */
+  children: () => ReactNode;
+}) {
+  const reduceMotion = useReducedMotion();
+
+  if (error) return <SectionError error={error} onRetry={onRetry} />;
+
+  return (
+    <Card elevation={0} sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
+      <CardHeader
+        title={title}
+        subheader={subheader}
+        slotProps={{ title: { variant: "h6" }, subheader: { variant: "body2" } }}
+      />
+      <CardContent sx={{ pt: 0, flex: 1, display: "flex", flexDirection: "column" }} aria-busy={loading}>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={loading ? "skeleton" : "content"}
+            style={{ flex: 1 }}
+            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: loading ? 0.15 : 0.35, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {loading ? skeleton : children()}
+          </motion.div>
+        </AnimatePresence>
       </CardContent>
     </Card>
   );
 }
 
-function BarListSkeleton() {
+// ── Chart card footer: a short note on the left, one action on the right ─────
+
+/** Dark green on light surfaces, light green on dark ones, so it stays readable in both modes. */
+const accentGreen = (theme: Theme) =>
+  theme.palette.mode === "dark" ? theme.palette.success.light : theme.palette.success.dark;
+
+const FOOTER_ACTION_SX = {
+  p: 0,
+  minWidth: 0,
+  fontSize: "0.8125rem",
+  fontWeight: 700,
+  color: accentGreen,
+  "&:hover": { bgcolor: "transparent", textDecoration: "underline" },
+} as const;
+
+function ChartFooter({ note, dot = false, action }: { note: string; dot?: boolean; action: ReactNode }) {
   return (
-    <Card elevation={0} sx={{ height: "100%" }}>
-      <CardContent>
-        <Skeleton variant="text" width={140} height={28} sx={{ mb: 2 }} />
-        <Stack spacing={2}>
-          {[1, 2, 3, 4].map((i) => (
-            <Box key={i}>
-              <Skeleton variant="text" width="80%" height={20} sx={{ mb: 0.5 }} />
-              <Skeleton variant="rounded" height={6} sx={{ borderRadius: 3 }} />
-            </Box>
-          ))}
+    <Box sx={{ mt: 3 }}>
+      <Divider sx={{ mb: 2 }} />
+      <Stack direction="row" spacing={2} sx={{ alignItems: "center", justifyContent: "space-between" }}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center", minWidth: 0 }}>
+          {dot && (
+            <Box sx={{ width: 6, height: 6, borderRadius: "50%", bgcolor: accentGreen, flexShrink: 0 }} />
+          )}
+          <Typography variant="caption" noWrap sx={{ color: "text.secondary" }}>
+            {note}
+          </Typography>
         </Stack>
-      </CardContent>
-    </Card>
+        {action}
+      </Stack>
+    </Box>
   );
-}
-
-// ── Helper: format KPI value for display ─────────────────────────────────────
-
-function formatKpiValue(key: string, value: number): string {
-  if (key === "avg_quiz_score" || key === "ai_recognition_accuracy") {
-    return `${Math.round(value)}%`;
-  }
-  return value.toLocaleString();
 }
 
 // ── Helper: map API response to KpiData[] ────────────────────────────────────
 
-function mapKpis(
-  response: DashboardAnalyticsResponse,
-  t: ReturnType<typeof useTranslation>["t"],
-): KpiData[] {
-  const entries: { key: string; title: string }[] = [
-    { key: "total_users", title: t("ANALYTICS.TOTAL_USERS") },
-    { key: "active_users_today", title: t("ANALYTICS.ACTIVE_USERS_WEEK") },
-    { key: "completed_lessons", title: t("ANALYTICS.COMPLETED_LESSONS") },
-    { key: "quiz_attempts", title: t("ANALYTICS.QUIZ_ATTEMPTS") },
-    { key: "avg_quiz_score", title: t("ANALYTICS.AVG_QUIZ_SCORE") },
-    { key: "ai_recognition_accuracy", title: t("ANALYTICS.AI_RECOGNITION_ACCURACY") },
-  ];
+type Translate = ReturnType<typeof useTranslation>["t"];
 
-  return entries.map(({ key, title }) => {
-    const kpi = response[key as keyof DashboardAnalyticsResponse] as KpiValue;
+const PERCENT_KPIS: KpiKey[] = ["avg_quiz_score", "ai_recognition_accuracy"];
+
+/** Short context line under each figure. */
+function kpiSubtitle(key: KpiKey, response: DashboardAnalyticsResponse, t: Translate): string | undefined {
+  const kpi = response[key];
+  if (kpi.total !== null) {
+    return `${kpi.total.toLocaleString()} ${t("ANALYTICS.ALL_TIME")}`;
+  }
+  switch (key) {
+    case "total_users":
+      return t("ANALYTICS.REGISTERED_ACCOUNTS");
+    case "active_users_today": {
+      const total = response.total_users.value;
+      if (total <= 0) return undefined;
+      const share = Math.round((kpi.value / total) * 1000) / 10;
+      return `${share}% ${t("ANALYTICS.ENGAGEMENT")}`;
+    }
+    case "quiz_attempts":
+      return kpi.value === 0 ? t("ANALYTICS.PENDING_INITIAL_TESTS") : undefined;
+    case "avg_quiz_score":
+      return response.quiz_attempts.value === 0
+        ? t("ANALYTICS.AWAITING_SUBMISSIONS")
+        : t("ANALYTICS.ACROSS_QUIZ_ATTEMPTS");
+    case "ai_recognition_accuracy":
+      return t("ANALYTICS.SIGN_RECOGNITION");
+    default:
+      return undefined;
+  }
+}
+
+function mapKpis(response: DashboardAnalyticsResponse, t: Translate): KpiData[] {
+  return KPI_CARDS.map(({ key }) => {
+    const kpi: KpiValue = response[key];
     return {
-      title,
-      value: formatKpiValue(key, kpi.value),
+      key,
+      value: kpi.value,
+      format: PERCENT_KPIS.includes(key) ? "percent" : "number",
       change: kpi.change,
       changeUnit: kpi.change_unit,
       // Only worth a "New" chip when something actually happened this period.
       newLabel: kpi.delta > 0 ? t("ANALYTICS.NEW") : undefined,
-      subtitle:
-        kpi.total !== null
-          ? `${kpi.total.toLocaleString()} ${t("ANALYTICS.ALL_TIME")}`
-          : undefined,
+      subtitle: kpiSubtitle(key, response, t),
     };
   });
 }
@@ -165,7 +271,7 @@ function mapCharts(
 ): ChartsData {
   return {
     activeUsersSeries: [
-      { name: "Active Users", data: response.monthly_active_users.series },
+      { name: t("ANALYTICS.ACTIVE_USERS"), data: response.monthly_active_users.series },
     ],
     activeUsersCategories: response.monthly_active_users.categories,
     donutSeries: [
@@ -199,6 +305,7 @@ export default function AdminAnalyticsDashboard() {
   const locale = useLocale();
   const [kpis, setKpis] = useState<SectionState<KpiData[]>>(initialSection());
   const [charts, setCharts] = useState<SectionState<ChartsData>>(initialSection());
+  const [refreshing, setRefreshing] = useState(false);
 
   // `silent` skips the loading/error state changes so background auto-refresh
   // (see useAutoRefresh below) doesn't flash skeletons over rendered charts.
@@ -232,6 +339,16 @@ export default function AdminAnalyticsDashboard() {
 
   useAutoRefresh(() => fetchData({ silent: true }));
 
+  // Manual refresh from a card footer: silent, so the page doesn't drop back to skeletons.
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await fetchData({ silent: true });
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   const header = (
     <PageHeader
       title={t("ANALYTICS.TITLE")}
@@ -258,7 +375,7 @@ export default function AdminAnalyticsDashboard() {
       {/* Page Header */}
       {header}
 
-      {/* KPI Stat Cards-6 cards (3 cols desktop, 2 tablet, 1 mobile) */}
+      {/* KPI stat cards: fixed 3 × 2 grid */}
       <Box>
         {kpis.error ? (
           <SectionError error={kpis.error} onRetry={fetchData} />
@@ -267,134 +384,154 @@ export default function AdminAnalyticsDashboard() {
         )}
       </Box>
 
-      {/* Area Chart "Active Users" + DonutChart "Learning Progress" */}
+      {/* Charts: header renders immediately, body cross-fades in when data lands */}
       <Grid container spacing={3}>
         <Grid size={{ xs: 12, md: 6 }}>
-          {charts.error ? (
-            <SectionError error={charts.error} onRetry={fetchData} />
-          ) : charts.loading ? (
-            <BarListSkeleton />
-          ) : (
-            <Card elevation={0} sx={{ height: "100%" }}>
-              <CardHeader
-                title={t("ANALYTICS.ACTIVE_USERS")}
-                subheader={t("ANALYTICS.MONTHLY_ACTIVE_USERS")}
-                slotProps={{ title: { variant: "h6" }, subheader: { variant: "body2" } }}
+          <ChartSection
+            title={t("ANALYTICS.ACTIVE_USERS")}
+            subheader={t("ANALYTICS.MONTHLY_ACTIVE_USERS")}
+            loading={charts.loading}
+            error={charts.error}
+            onRetry={fetchData}
+            skeleton={<ChartBodySkeleton height={340} />}
+          >
+            {() => (
+              <AreaChart
+                series={charts.data!.activeUsersSeries}
+                categories={charts.data!.activeUsersCategories}
+                height={340}
               />
-              <CardContent sx={{ pt: 0 }}>
-                <AreaChart
-                  series={charts.data!.activeUsersSeries}
-                  categories={charts.data!.activeUsersCategories}
-                  height={300}
-                />
-              </CardContent>
-            </Card>
-          )}
+            )}
+          </ChartSection>
         </Grid>
-
         <Grid size={{ xs: 12, md: 6 }}>
-          {charts.error ? (
-            <SectionError error={charts.error} onRetry={fetchData} />
-          ) : charts.loading ? (
-            <DonutChartSkeleton />
-          ) : (
-            <Card elevation={0} sx={{ height: "100%" }}>
-              <CardHeader
-                title={t("ANALYTICS.LEARNING_PROGRESS")}
-                subheader={t("ANALYTICS.OVERALL_COMPLETION")}
-                slotProps={{ title: { variant: "h6" }, subheader: { variant: "body2" } }}
+          <ChartSection
+            title={t("ANALYTICS.LEARNING_PROGRESS")}
+            subheader={t("ANALYTICS.OVERALL_COMPLETION")}
+            loading={charts.loading}
+            error={charts.error}
+            onRetry={fetchData}
+            skeleton={<DonutBodySkeleton height={340} />}
+          >
+            {() => (
+              <ProgressDonut
+                completed={charts.data!.donutSeries[0]}
+                remaining={charts.data!.donutSeries[1]}
+                label={t("ANALYTICS.PROGRESS")}
+                completedLabel={charts.data!.donutLabels[0]}
+                remainingLabel={charts.data!.donutLabels[1]}
+                height={340}
               />
-              <CardContent sx={{ pt: 0 }}>
-                <DonutChart
-                  series={charts.data!.donutSeries}
-                  labels={charts.data!.donutLabels}
-                  height={300}
-                />
-              </CardContent>
-            </Card>
-          )}
+            )}
+          </ChartSection>
         </Grid>
       </Grid>
 
-      {/* BarList "Learning Progress" + BarList "Most Practiced" */}
       <Grid container spacing={3}>
         <Grid size={{ xs: 12, md: 6 }}>
-          {charts.error ? (
-            <SectionError error={charts.error} onRetry={fetchData} />
-          ) : charts.loading ? (
-            <BarListSkeleton />
-          ) : (
-            <Card elevation={0} sx={{ height: "100%" }}>
-              <CardHeader
-                title={t("ANALYTICS.LEARNING_PROGRESS")}
-                subheader={t("ANALYTICS.PROGRESS_BY_CATEGORY")}
-                slotProps={{ title: { variant: "h6" }, subheader: { variant: "body2" } }}
-              />
-              <CardContent sx={{ pt: 0 }}>
+          <ChartSection
+            title={t("ANALYTICS.LEARNING_PROGRESS")}
+            subheader={t("ANALYTICS.PROGRESS_BY_CATEGORY")}
+            loading={charts.loading}
+            error={charts.error}
+            onRetry={fetchData}
+            skeleton={<BarListBodySkeleton />}
+          >
+            {() => (
+              <>
                 <BarListChart items={charts.data!.trackProgress} />
-              </CardContent>
-            </Card>
-          )}
+                <ChartFooter
+                  dot
+                  note={`${charts.data!.trackProgress.length} ${t("ANALYTICS.CURRICULUM_MODULES")}`}
+                  action={
+                    <Button
+                      component={Link}
+                      href={`/${locale}/admin/learning/finger-spelling/units`}
+                      endIcon={<ArrowForwardRoundedIcon />}
+                      sx={FOOTER_ACTION_SX}
+                    >
+                      {t("ANALYTICS.MANAGE_SYLLABUS")}
+                    </Button>
+                  }
+                />
+              </>
+            )}
+          </ChartSection>
         </Grid>
-
         <Grid size={{ xs: 12, md: 6 }}>
-          {charts.error ? (
-            <SectionError error={charts.error} onRetry={fetchData} />
-          ) : charts.loading ? (
-            <BarListSkeleton />
-          ) : (
-            <Card elevation={0} sx={{ height: "100%" }}>
-              <CardHeader
-                title={t("ANALYTICS.MOST_PRACTICED")}
-                subheader={t("ANALYTICS.MOST_FREQUENTLY_PRACTICED")}
-                slotProps={{ title: { variant: "h6" }, subheader: { variant: "body2" } }}
-              />
-              <CardContent sx={{ pt: 0 }}>
-                <BarListChart items={charts.data!.mostPracticed} />
-              </CardContent>
-            </Card>
-          )}
+          <ChartSection
+            title={t("ANALYTICS.MOST_PRACTICED")}
+            subheader={t("ANALYTICS.MOST_FREQUENTLY_PRACTICED")}
+            loading={charts.loading}
+            error={charts.error}
+            onRetry={fetchData}
+            skeleton={<BarListBodySkeleton />}
+          >
+            {() => (
+              <BarListChart items={charts.data!.mostPracticed} variant="ranked" />
+            )}
+          </ChartSection>
         </Grid>
       </Grid>
 
-      {/* BarList "Most Difficult" + BarList "Feedback" */}
       <Grid container spacing={3}>
         <Grid size={{ xs: 12, md: 6 }}>
-          {charts.error ? (
-            <SectionError error={charts.error} onRetry={fetchData} />
-          ) : charts.loading ? (
-            <BarListSkeleton />
-          ) : (
-            <Card elevation={0} sx={{ height: "100%" }}>
-              <CardHeader
-                title={t("ANALYTICS.MOST_DIFFICULT")}
-                subheader={t("ANALYTICS.LOWEST_SCORING")}
-                slotProps={{ title: { variant: "h6" }, subheader: { variant: "body2" } }}
-              />
-              <CardContent sx={{ pt: 0 }}>
-                <BarListChart items={charts.data!.mostDifficult} danger />
-              </CardContent>
-            </Card>
-          )}
+          <ChartSection
+            title={t("ANALYTICS.MOST_DIFFICULT")}
+            subheader={t("ANALYTICS.LOWEST_SCORING")}
+            loading={charts.loading}
+            error={charts.error}
+            onRetry={fetchData}
+            skeleton={<BarListBodySkeleton />}
+          >
+            {() => (
+              <BarListChart items={charts.data!.mostDifficult} variant="ranked" danger />
+            )}
+          </ChartSection>
         </Grid>
-
         <Grid size={{ xs: 12, md: 6 }}>
-          {charts.error ? (
-            <SectionError error={charts.error} onRetry={fetchData} />
-          ) : charts.loading ? (
-            <BarListSkeleton />
-          ) : (
-            <Card elevation={0} sx={{ height: "100%" }}>
-              <CardHeader
-                title={t("ANALYTICS.FEEDBACK")}
-                subheader={t("ANALYTICS.FEEDBACK_BREAKDOWN")}
-                slotProps={{ title: { variant: "h6" }, subheader: { variant: "body2" } }}
-              />
-              <CardContent sx={{ pt: 0 }}>
-                <BarListChart items={charts.data!.feedbackDistribution} />
-              </CardContent>
-            </Card>
-          )}
+          <ChartSection
+            title={t("ANALYTICS.FEEDBACK")}
+            subheader={t("ANALYTICS.FEEDBACK_BREAKDOWN")}
+            loading={charts.loading}
+            error={charts.error}
+            onRetry={fetchData}
+            skeleton={<BarListBodySkeleton />}
+          >
+            {() => (
+              <>
+                <BarListChart
+                  items={charts.data!.feedbackDistribution}
+                  emptyTitle={t("ANALYTICS.NO_FEEDBACK_TITLE")}
+                  emptyDescription={t("ANALYTICS.NO_FEEDBACK_DESCRIPTION")}
+                />
+                <ChartFooter
+                  note={
+                    charts.data!.feedbackDistribution.length === 0
+                      ? `0 ${t("ANALYTICS.RESPONSES_RECEIVED")}`
+                      : `${charts.data!.feedbackDistribution.length} ${t("ANALYTICS.FEEDBACK_CATEGORIES")}`
+                  }
+                  action={
+                    <Button
+                      onClick={handleRefresh}
+                      disabled={refreshing}
+                      startIcon={
+                        <RefreshRoundedIcon
+                          sx={{
+                            animation: refreshing ? "analytics-spin 0.8s linear infinite" : "none",
+                            "@keyframes analytics-spin": { to: { transform: "rotate(360deg)" } },
+                          }}
+                        />
+                      }
+                      sx={FOOTER_ACTION_SX}
+                    >
+                      {t("ANALYTICS.CHECK_NEW_RESPONSES")}
+                    </Button>
+                  }
+                />
+              </>
+            )}
+          </ChartSection>
         </Grid>
       </Grid>
     </Stack>
