@@ -19,7 +19,11 @@ from sqlalchemy.orm import Session
 from src.api.deps import get_db
 from src.api.deps import get_current_user
 from src.core.config import settings
-from src.core.errors import DATABASE_UNAVAILABLE_DETAIL, DATABASE_UNAVAILABLE_ERRORS
+from src.core.errors import (
+    DATABASE_UNAVAILABLE_DETAIL,
+    DATABASE_UNAVAILABLE_ERRORS,
+    error_detail,
+)
 from src.core.rate_limit import auth_rate_limiter
 from src.core.redis import get_redis
 from src.schemas.oauth import OAuthLoginRequest, AuthTokenResponse, EmailLoginRequest
@@ -234,9 +238,11 @@ def telegram_widget_redirect(
         return _redirect_with_params(redirect_url, {"error": str(e)})
     except DATABASE_UNAVAILABLE_ERRORS:
         return _redirect_with_params(redirect_url, {"error": DATABASE_UNAVAILABLE_DETAIL})
-    except Exception:
+    except Exception as exc:
         logger.exception("Telegram redirect login failed")
-        return _redirect_with_params(redirect_url, {"error": "Telegram login failed"})
+        return _redirect_with_params(
+            redirect_url, {"error": error_detail(exc, "Telegram login failed")}
+        )
 
 
 @router.post("/telegram/exchange", response_model=AuthTokenResponse)
@@ -301,12 +307,12 @@ def google_login(
         raise
     except DATABASE_UNAVAILABLE_ERRORS:
         raise
-    except Exception:
+    except Exception as exc:
         logger.exception("Google login failed")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Google login failed",
-        )
+            detail=error_detail(exc, "Google login failed"),
+        ) from exc
 
 
 @router.post("/facebook", response_model=AuthTokenResponse)
@@ -349,12 +355,12 @@ def facebook_login(
         raise
     except DATABASE_UNAVAILABLE_ERRORS:
         raise
-    except Exception:
+    except Exception as exc:
         logger.exception("Facebook login failed")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Facebook login failed",
-        )
+            detail=error_detail(exc, "Facebook login failed"),
+        ) from exc
 
 
 @router.post("/telegram", response_model=AuthTokenResponse)
@@ -403,12 +409,12 @@ def telegram_login(
         raise
     except DATABASE_UNAVAILABLE_ERRORS:
         raise
-    except Exception:
+    except Exception as exc:
         logger.exception("Telegram login failed")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Telegram login failed",
-        )
+            detail=error_detail(exc, "Telegram login failed"),
+        ) from exc
 
 
 @router.post("/guest", response_model=AuthTokenResponse)

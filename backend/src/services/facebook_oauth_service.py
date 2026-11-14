@@ -3,10 +3,13 @@ Facebook OAuth Service
 Handles Facebook OAuth token verification and user extraction
 """
 
+import logging
 import os
 import requests
 from typing import Dict, Any
 from fastapi import HTTPException, status
+
+logger = logging.getLogger(__name__)
 
 # Facebook OAuth Configuration
 FACEBOOK_APP_ID = os.getenv("FACEBOOK_APP_ID")
@@ -65,9 +68,18 @@ class FacebookOAuthService:
             return response.json()
             
         except requests.RequestException as e:
+            # Never echo str(e): it embeds the request URL, whose query string
+            # carries the app secret and the user's access token.
+            response_status = getattr(getattr(e, "response", None), "status_code", None)
+            reason = (
+                f"Facebook responded with HTTP {response_status}"
+                if response_status is not None
+                else f"could not reach Facebook ({type(e).__name__})"
+            )
+            logger.warning("Facebook token verification failed: %s", reason)
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail=f"Facebook token verification failed: {str(e)}"
+                detail=f"Facebook token verification failed: {reason}"
             )
         except ValueError as e:
             raise HTTPException(

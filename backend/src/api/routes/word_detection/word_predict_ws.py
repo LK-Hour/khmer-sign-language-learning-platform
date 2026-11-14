@@ -11,7 +11,11 @@ from time import perf_counter
 from fastapi import WebSocket, WebSocketDisconnect, status
 from pydantic import BaseModel, ValidationError
 
-from src.core.errors import DATABASE_UNAVAILABLE_DETAIL, DATABASE_UNAVAILABLE_ERRORS
+from src.core.errors import (
+    DATABASE_UNAVAILABLE_DETAIL,
+    DATABASE_UNAVAILABLE_ERRORS,
+    error_detail,
+)
 from src.db.session import SessionLocal
 from src.ml.word_predictor import WORD_FEATURE_COUNT
 from src.models.user import User
@@ -189,9 +193,9 @@ async def handle_websocket(websocket: WebSocket) -> None:
                         result = await asyncio.to_thread(
                             service.predict_from_features, pred_msg.features
                         )
-                except Exception:
+                except Exception as exc:
                     logger.exception("Word prediction failed")
-                    await websocket.send_json(WsErrorResponse(message="Prediction failed", requestId=pred_msg.requestId, attemptId=pred_msg.attemptId).model_dump())
+                    await websocket.send_json(WsErrorResponse(message=error_detail(exc, "Prediction failed"), requestId=pred_msg.requestId, attemptId=pred_msg.attemptId).model_dump())
                     continue
 
                 await websocket.send_json(

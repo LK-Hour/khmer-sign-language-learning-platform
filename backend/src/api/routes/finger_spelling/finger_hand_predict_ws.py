@@ -8,7 +8,11 @@ import uuid
 from fastapi import WebSocket, WebSocketDisconnect, status
 from pydantic import BaseModel, ValidationError
 
-from src.core.errors import DATABASE_UNAVAILABLE_DETAIL, DATABASE_UNAVAILABLE_ERRORS
+from src.core.errors import (
+    DATABASE_UNAVAILABLE_DETAIL,
+    DATABASE_UNAVAILABLE_ERRORS,
+    error_detail,
+)
 from src.db.session import SessionLocal
 from src.models.user import User
 from src.services.finger_spelling.hand_prediction_service import (
@@ -187,7 +191,7 @@ async def handle_websocket(websocket: WebSocket) -> None:
                 except Exception as exc:
                     logger.exception("Prediction failed")
                     await websocket.send_json(
-                        WsErrorResponse(message="Prediction failed").model_dump()
+                        WsErrorResponse(message=error_detail(exc, "Prediction failed")).model_dump()
                     )
                     continue
 

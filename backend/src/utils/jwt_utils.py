@@ -4,10 +4,14 @@ Token creation and verification functions
 """
 
 from datetime import datetime, timedelta, timezone
+import logging
 from typing import Optional, Dict, Any
 import jwt
 from fastapi import HTTPException, status
 from src.core.config import settings
+from src.core.errors import error_detail
+
+logger = logging.getLogger(__name__)
 
 
 def create_access_token(
@@ -34,10 +38,11 @@ def create_access_token(
         )
         return encoded_jwt
     except Exception as e:
+        logger.exception("Token creation failed")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Token creation failed: {str(e)}"
-        )
+            detail=error_detail(e, "Token creation failed"),
+        ) from e
 
 
 def verify_token(token: str) -> Dict[str, Any]:

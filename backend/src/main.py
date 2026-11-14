@@ -10,9 +10,13 @@ from dotenv import load_dotenv
 # Load environment variables FIRST before importing routers
 load_dotenv()
 
+from .core.logging_config import configure_logging
+
+configure_logging()
+
 from .api.router import router as api_router
 from .core.config import settings
-from .core.errors import register_exception_handlers
+from .core.errors import install_unhandled_error_middleware, register_exception_handlers
 from .db.session import check_database
 
 logger = logging.getLogger("ksl.timing")
@@ -44,6 +48,10 @@ async def timing_middleware(request: Request, call_next):
         response.headers["X-Response-Time"] = f"{elapsed_ms:.0f}ms"
         return response
     return await call_next(request)
+
+# Turn unexpected exceptions into a JSON 500. Installed before CORS so the
+# response still carries CORS headers and the browser can read the message.
+install_unhandled_error_middleware(app)
 
 # Configure CORS-must be added before mounting static files so that
 # cross-origin requests to /data_set/... (video/image assets) also receive

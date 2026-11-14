@@ -8,6 +8,7 @@ import logging
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 
+from src.core.errors import error_detail
 from src.api.deps import get_optional_user
 from src.models.user import User
 from src.schemas.sentence_spelling import (
@@ -94,7 +95,7 @@ def sentence_predict_from_features(
         logger.exception("Prediction failed")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Prediction failed",
+            detail=error_detail(exc, "Prediction failed"),
         ) from exc
 
     return HandPredictResponse(
