@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuthStore } from "@/store/auth.store";
 import { refreshAuthSession } from "@/utils/api/client";
 import { getOrCreateLocalGuestId } from "@/utils/localGuest";
+import { tNow } from "@/i18n/translateNow";
 
 export type LivePrediction = {
   label: string | null;
@@ -123,7 +124,7 @@ export function useSentenceRealtimePredictor() {
 
         if (!freshToken || ws.readyState !== WebSocket.OPEN) {
           setConnectionState("error");
-          setError("No authentication found");
+          setError(tNow("RUNTIME.NO_AUTH"));
           ws.close();
           return;
         }
@@ -172,7 +173,7 @@ export function useSentenceRealtimePredictor() {
 
     ws.onerror = () => {
       setConnectionState("error");
-      setError("WebSocket connection error");
+      setError(tNow("RUNTIME.CONNECTION_ERROR"));
     };
 
     ws.onclose = () => {
@@ -185,7 +186,7 @@ export function useSentenceRealtimePredictor() {
         reconnectAttemptRef.current += 1;
         if (reconnectAttemptRef.current >= WS_MAX_RECONNECT_ATTEMPTS) {
           setConnectionState("error");
-          setError("WebSocket max reconnection attempts reached");
+          setError(tNow("RUNTIME.RECONNECT_FAILED"));
           return;
         }
         reconnectTimerRef.current = setTimeout(() => {

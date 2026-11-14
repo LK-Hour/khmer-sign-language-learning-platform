@@ -1,8 +1,11 @@
+"use client";
+
 import { Box, Skeleton, Stack } from "@mui/material";
 
 import { PageContainer } from "@/components/layout";
 import MainHeaderSkeleton from "@/components/layout/header-nav/MainHeaderSkeleton";
 import { KslColors, KslRadii } from "@/theme/theme";
+import { useTranslation } from "@/i18n/useTranslation";
 
 function TileGridSkeleton({ count }: { count: number }) {
   return (
@@ -28,10 +31,11 @@ function TileGridSkeleton({ count }: { count: number }) {
 }
 
 export default function DictionaryListLoading() {
+  const { t } = useTranslation();
   return (
     <Box
       aria-busy
-      aria-label="Loading dictionary"
+      aria-label={t("A11Y.LOADING_DICTIONARY")}
       sx={{
         position: "fixed",
         inset: 0,

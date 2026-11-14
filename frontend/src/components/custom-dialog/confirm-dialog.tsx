@@ -1,3 +1,5 @@
+"use client";
+
 // @mui
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
@@ -6,6 +8,7 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 //
 import { ConfirmDialogProps } from './types';
+import { useTranslation } from "@/i18n/useTranslation";
 
 // ----------------------------------------------------------------------
 
@@ -17,6 +20,7 @@ export default function ConfirmDialog({
   onClose,
   ...other
 }: ConfirmDialogProps) {
+  const { t } = useTranslation();
   return (
     <Dialog fullWidth maxWidth="xs" open={open} onClose={onClose} {...other}>
       <DialogTitle sx={{ pb: 2 }}>{title}</DialogTitle>
@@ -27,7 +31,7 @@ export default function ConfirmDialog({
         {action}
 
         <Button variant="outlined" color="inherit" onClick={onClose}>
-          Cancel
+          {t("BUTTON.CANCEL")}
         </Button>
       </DialogActions>
     </Dialog>

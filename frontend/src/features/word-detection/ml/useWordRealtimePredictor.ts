@@ -5,6 +5,7 @@ import { recordWordTiming } from "./wordTiming";
 import { useAuthStore } from "@/store/auth.store";
 import { refreshAuthSession } from "@/utils/api/client";
 import { getOrCreateLocalGuestId } from "@/utils/localGuest";
+import { tNow } from "@/i18n/translateNow";
 
 export type WordLivePrediction = {
   label: string | null;
@@ -129,7 +130,7 @@ export function useWordRealtimePredictor() {
       if (!freshToken || ws.readyState !== WebSocket.OPEN) {
         shouldReconnectRef.current = false;
         setConnectionState("error");
-        setError("No authentication found");
+        setError(tNow("RUNTIME.NO_AUTH"));
         ws.close();
         return;
       }
@@ -201,7 +202,7 @@ export function useWordRealtimePredictor() {
     ws.onerror = () => {
       if (wsRef.current !== ws) return;
       setConnectionState("error");
-      setError("WebSocket connection error");
+      setError(tNow("RUNTIME.CONNECTION_ERROR"));
     };
 
     ws.onclose = (event) => {
@@ -223,7 +224,7 @@ export function useWordRealtimePredictor() {
         reconnectAttemptRef.current += 1;
         if (reconnectAttemptRef.current >= WS_MAX_RECONNECT_ATTEMPTS) {
           setConnectionState("error");
-          setError("WebSocket max reconnection attempts reached");
+          setError(tNow("RUNTIME.RECONNECT_FAILED"));
           return;
         }
         reconnectTimerRef.current = setTimeout(() => {
@@ -278,7 +279,7 @@ export function useWordRealtimePredictor() {
       if (wsRef.current !== ws) return;
       clearPending();
       authenticatedRef.current = false;
-      setError("Prediction timed out. Reconnecting…");
+      setError(tNow("RUNTIME.PREDICTION_TIMEOUT"));
       setConnectionState("connecting");
       wsRef.current = null;
       ws.close();

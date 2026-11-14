@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { recordWordTiming } from "../ml/wordTiming";
 import type { WdLessonDetail } from "../types";
 import { useWordDetectionPracticeActions } from "./useWordDetectionPracticeActions";
+import { tNow } from "@/i18n/translateNow";
 
 type SaveSession = { lessonId: number; saved: boolean; pending: Promise<void> | null; active: boolean };
 const newSession = (lessonId: number): SaveSession => ({ lessonId, saved: false, pending: null, active: true });
@@ -28,7 +29,7 @@ export function useWordLessonSave(lesson: WdLessonDetail) {
     const started = performance.now();
     setStatus({ lessonId: lesson.id, value: "saving" });
     session.pending = completePractice(lesson, accuracy, matched).then((ok) => {
-      if (!ok) throw new Error("Progress was not saved");
+      if (!ok) throw new Error(tNow("RUNTIME.PROGRESS_NOT_SAVED"));
       session.saved = true;
       if (session.active) setStatus({ lessonId: lesson.id, value: "saved" });
     }).catch((error: unknown) => {

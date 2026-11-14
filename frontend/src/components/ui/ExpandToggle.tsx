@@ -1,7 +1,10 @@
+"use client";
+
 import AddIcon from "@mui/icons-material/Add";
 import RemoveIcon from "@mui/icons-material/Remove";
 import IconButton from "@mui/material/IconButton";
 import { KslColors } from "@/theme/theme";
+import { useTranslation } from "@/i18n/useTranslation";
 
 type ExpandToggleProps = {
   expanded: boolean;
@@ -16,6 +19,7 @@ export default function ExpandToggle({
   disabled = false,
   "aria-label": ariaLabel,
 }: ExpandToggleProps) {
+  const { t } = useTranslation();
   return (
     <IconButton
       onClick={(e) => {
@@ -23,7 +27,7 @@ export default function ExpandToggle({
         onClick();
       }}
       disabled={disabled}
-      aria-label={ariaLabel ?? (expanded ? "Collapse" : "Expand")}
+      aria-label={ariaLabel ?? (expanded ? t("A11Y.COLLAPSE") : t("A11Y.EXPAND"))}
       aria-expanded={expanded}
       sx={{
         width: 44,

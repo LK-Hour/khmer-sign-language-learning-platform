@@ -347,7 +347,7 @@ export default function ExerciseAttemptView({
                   component="button"
                   type="button"
                   onClick={() => scrollToQuestion(q.exercise_id)}
-                  aria-label={`Question ${index + 1}${done ? " completed" : ""}`}
+                  aria-label={t(done ? "A11Y.QUESTION_N_DONE" : "A11Y.QUESTION_N").replace("{n}", String(index + 1))}
                   sx={{
                     flex: "0 0 auto",
                     width: 32,

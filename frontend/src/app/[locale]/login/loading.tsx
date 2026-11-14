@@ -1,14 +1,18 @@
+"use client";
+
 import { Box, Paper, Skeleton, Stack } from "@mui/material";
 import { KslColors, KslRadii, KslShadows } from "@/theme/theme";
+import { useTranslation } from "@/i18n/useTranslation";
 
 const darkOverlay = "rgba(15, 23, 42, 0.62)";
 
 export default function LoginLoading() {
+  const { t } = useTranslation();
   return (
     <Stack
       component="main"
       role="status"
-      aria-label="Loading login"
+      aria-label={t("A11Y.LOADING_LOGIN")}
       sx={{
         minHeight: "100dvh",
         position: "relative",

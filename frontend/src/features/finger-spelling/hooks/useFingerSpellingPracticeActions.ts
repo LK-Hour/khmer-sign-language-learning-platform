@@ -6,6 +6,7 @@ import {
 } from "../store";
 import { useAuthStore } from "@/store/auth.store";
 import { useGuestProgressStore } from "../store/guestProgress.store";
+import { tNow } from "@/i18n/translateNow";
 
 export function useFingerSpellingPracticeActions() {
   const startPracticeSubmission = useFingerSpellingStore(
@@ -51,7 +52,7 @@ export function useFingerSpellingPracticeActions() {
         });
       } catch {
         failPracticeSubmission();
-        throw new Error("Hand prediction failed");
+        throw new Error(tNow("FINGER_SPELLING.LESSON.HAND_PREDICTION_FAILED"));
       }
     },
     [failPracticeSubmission, finishPracticeSubmission, startPracticeSubmission]

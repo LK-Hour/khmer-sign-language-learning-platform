@@ -163,8 +163,10 @@ function ProfileLogoutBlock({
       <Stack  onClick={onLogoutClick} sx={{ border: `1.5px solid ${KslColors.border}`, borderRadius: "10px", px: 2, py: 0.5, my: 2, cursor: "pointer" }}>
         <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", minWidth: 0 }}>
           <Avatar
-                src={picture ?? ""}
+                src={picture ?? undefined}
                 alt={displayName}
+                // Google answers hotlinked avatars with 429 when a referrer is sent.
+                slotProps={{ img: { referrerPolicy: "no-referrer" } }}
                 sx={{
                   width: avatarSize,
                   height: avatarSize,
@@ -246,7 +248,7 @@ function BrandLogo({ locale }: { locale: Locale }) {
             lineHeight: 1.2,
           }}
         >
-          Smart Khmer
+          {t("BRAND.SMART_KHMER")}
         </Typography>
         <Typography
           sx={{
@@ -257,7 +259,7 @@ function BrandLogo({ locale }: { locale: Locale }) {
             whiteSpace: "nowrap",
           }}
         >
-          Sign Language Learning
+          {t("BRAND.SIGN_LANGUAGE_LEARNING")}
         </Typography>
       </Stack>
     </Stack>
@@ -626,7 +628,7 @@ export default function MainHeader() {
               sx={{ display: { xs: "flex", md: "none" }, justifyContent: "flex-end", alignItems: "center" }}
             >
               <IconButton
-                aria-label="Open menu"
+                aria-label={t("A11Y.OPEN_MENU")}
                 onClick={() => setDrawerOpen(true)}
                 sx={{ color: KslColors.textPrimary }}
               >
@@ -661,7 +663,7 @@ export default function MainHeader() {
                 lineHeight: 1,
               }}
             >
-              Smart Khmer
+              {t("BRAND.SMART_KHMER")}
             </Typography>
             <Typography
               sx={{
@@ -671,13 +673,13 @@ export default function MainHeader() {
                 lineHeight: 1.2,
               }}
             >
-              Sign Language Learning
+              {t("BRAND.SIGN_LANGUAGE_LEARNING")}
             </Typography>
           </Stack>
           <IconButton
             size="small"
             onClick={() => setDrawerOpen(false)}
-            aria-label="Close menu"
+            aria-label={t("A11Y.CLOSE_MENU")}
             sx={{ color: KslColors.textPrimary, borderRadius: "8px" }}
           >
             <Iconify icon="eva:close-fill" sx={{ width: 20, height: 20 }} />

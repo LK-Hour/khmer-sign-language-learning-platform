@@ -81,8 +81,8 @@ export default function LostDatabaseConnectionView({ onRetry }: LostDatabaseConn
             onClick={onRetry}
             sx={{
               mt: { xs: 0.5, sm: 1 },
-              minWidth: { xs: "100%", sm: 160 },
-              maxWidth: { xs: "100%", sm: 280 },
+              minWidth: { xs: "100%", sm: 150 },
+              maxWidth: { xs: "100%", sm: 180 },
               py: { xs: 1.25, sm: 1 },
               fontSize: { xs: "0.9375rem", sm: "1rem" },
             }}
@@ -95,8 +95,8 @@ export default function LostDatabaseConnectionView({ onRetry }: LostDatabaseConn
           href={`/${locale}`}
           sx={{
             mt: onRetry ? 0 : { xs: 0.5, sm: 1 },
-            minWidth: { xs: "100%", sm: 160 },
-            maxWidth: { xs: "100%", sm: 280 },
+            minWidth: { xs: "100%", sm: 150 },
+            maxWidth: { xs: "100%", sm: 180 },
             py: { xs: 1.25, sm: 1 },
             fontSize: { xs: "0.9375rem", sm: "1rem" },
           }}

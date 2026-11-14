@@ -14,7 +14,6 @@ import {
 
 import PermissionRequestDialog from "@/components/custom-dialog/permission-request-dialog";
 import { PageContainer } from "@/components/layout";
-import { PERMISSION_DIALOG_CONTENT } from "@/constants/permission-dialog";
 import { ROUTES } from "@/constants/routes";
 import { useTranslation } from "@/i18n/useTranslation";
 import { usePermissionStore } from "@/store/permission.store";
@@ -226,11 +225,6 @@ export default function LandingPage() {
 
       <PermissionRequestDialog
         open={isPermissionOpen}
-        title={PERMISSION_DIALOG_CONTENT.title}
-        description={PERMISSION_DIALOG_CONTENT.description}
-        checkboxLabel={PERMISSION_DIALOG_CONTENT.checkboxLabel}
-        skipLabel={PERMISSION_DIALOG_CONTENT.skipLabel}
-        agreeLabel={PERMISSION_DIALOG_CONTENT.agreeLabel}
         onClose={handlePermissionDismiss}
         onSkip={handlePermissionDismiss}
         onAgree={handlePermissionAgree}

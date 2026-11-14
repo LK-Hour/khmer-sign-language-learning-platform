@@ -19,7 +19,6 @@ import FingerSpellingLessonFeedbackWidget from "./FingerSpellingLessonFeedbackWi
 import FingerSpellingLessonPracticeStep from "./FingerSpellingLessonPracticeStep";
 import PermissionRequestDialog from "@/components/custom-dialog/permission-request-dialog";
 import { usePermissionStore } from "@/store/permission.store";
-import { PERMISSION_DIALOG_CONTENT } from "@/constants/permission-dialog";
 
 const categoryFromUnitTitle = (title?: string | null) => {
   return title?.trim() || undefined;
@@ -514,11 +513,6 @@ export default function FingerSpellingLessonLearningView({
 
       <PermissionRequestDialog
         open={isPermissionOpen}
-        title={PERMISSION_DIALOG_CONTENT.title}
-        description={PERMISSION_DIALOG_CONTENT.description}
-        checkboxLabel={PERMISSION_DIALOG_CONTENT.checkboxLabel}
-        skipLabel={PERMISSION_DIALOG_CONTENT.skipLabel}
-        agreeLabel={PERMISSION_DIALOG_CONTENT.agreeLabel}
         onClose={handlePermissionClose}
         onSkip={handlePermissionSkip}
         onAgree={handlePermissionAgree}

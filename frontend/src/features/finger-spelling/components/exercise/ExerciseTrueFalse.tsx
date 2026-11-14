@@ -8,6 +8,7 @@ import ExerciseOptionCard, {
   type ExerciseOptionVisualState,
 } from "./ExerciseOptionCard";
 import ExerciseSignMedia from "./ExerciseSignMedia";
+import { useTranslation } from "@/i18n/useTranslation";
 
 type Props = {
   question: ExerciseQuestionData;
@@ -22,6 +23,7 @@ function ExerciseTrueFalse({
   onSelect,
   reviewResult,
 }: Props) {
+  const { t } = useTranslation();
   const isReview = reviewResult != null;
 
   function optionState(optId: number): ExerciseOptionVisualState {
@@ -36,7 +38,7 @@ function ExerciseTrueFalse({
   return (
     <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 3 }}>
       {question.media_url && (
-        <ExerciseSignMedia url={question.media_url} alt="Sign" size={240} />
+        <ExerciseSignMedia url={question.media_url} alt={t("A11Y.SIGN")} size={240} />
       )}
       <Stack direction="row" spacing={2} sx={{ width: "100%", justifyContent: "center" }}>
         {question.options.map((opt) => {
@@ -48,7 +50,7 @@ function ExerciseTrueFalse({
               state={state}
               interactive={!isReview}
               onClick={() => onSelect(opt.id)}
-              ariaLabel={isTrue ? "True" : "False"}
+              ariaLabel={isTrue ? t("A11Y.TRUE") : t("A11Y.FALSE")}
               sx={{
                 flex: 1,
                 maxWidth: 180,

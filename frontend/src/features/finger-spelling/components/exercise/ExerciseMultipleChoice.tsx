@@ -9,6 +9,7 @@ import ExerciseOptionCard, {
   type ExerciseOptionVisualState,
 } from "./ExerciseOptionCard";
 import ExerciseSignMedia from "./ExerciseSignMedia";
+import { useTranslation } from "@/i18n/useTranslation";
 
 type Props = {
   question: ExerciseQuestionData;
@@ -23,6 +24,7 @@ function ExerciseMultipleChoice({
   onSelect,
   reviewResult,
 }: Props) {
+  const { t } = useTranslation();
   const isReview = reviewResult != null;
 
   function optionState(optId: number): ExerciseOptionVisualState {
@@ -37,7 +39,7 @@ function ExerciseMultipleChoice({
   return (
     <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 3 }}>
       {question.media_url && (
-        <ExerciseSignMedia url={question.media_url} alt="Sign prompt" size={280} />
+        <ExerciseSignMedia url={question.media_url} alt={t("A11Y.SIGN_PROMPT")} size={280} />
       )}
       <Grid container spacing={1.5} sx={{ width: "100%", maxWidth: 600 }}>
         {question.options.map((opt) => {

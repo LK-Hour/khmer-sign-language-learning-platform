@@ -22,6 +22,7 @@ import FormControlLabel from "@mui/material/FormControlLabel";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { KslColors, KslFontSizes } from "@/theme/theme";
+import { useTranslation } from "@/i18n/useTranslation";
 
 // ----------------------------------------------------------------------
 
@@ -54,15 +55,15 @@ export type PermissionRequestDialogProps = Omit<
 };
 
 export default function PermissionRequestDialog({
-  title = "Help improve the model",
-  description = "Allow us to use your learning activity, feedback, and prediction results to improve Khmer Sign Language recognition.",
+  title: titleProp,
+  description: descriptionProp,
   videoUrl,
   targetLabel,
   targetConfidence,
-  checkboxLabel = "Do not show again",
-  skipLabel = "Skip",
-  agreeLabel = "Agree",
-  donateLabel = "Donate My Data",
+  checkboxLabel: checkboxLabelProp,
+  skipLabel: skipLabelProp,
+  agreeLabel: agreeLabelProp,
+  donateLabel: donateLabelProp,
   defaultDoNotShowAgain = false,
   open,
   onClose,
@@ -71,6 +72,13 @@ export default function PermissionRequestDialog({
   onDonate,
   ...other
 }: PermissionRequestDialogProps) {
+  const { t } = useTranslation();
+  const title = titleProp ?? t("DONATION.TITLE");
+  const description = descriptionProp ?? t("DONATION.DESCRIPTION");
+  const checkboxLabel = checkboxLabelProp ?? t("DONATION.REMEMBER");
+  const skipLabel = skipLabelProp ?? t("DONATION.SKIP");
+  const agreeLabel = agreeLabelProp ?? t("DONATION.AGREE");
+  const donateLabel = donateLabelProp ?? t("DONATION.DONATE_MY_DATA");
   const titleId = useId();
   const descriptionId = useId();
 
@@ -205,7 +213,7 @@ export default function PermissionRequestDialog({
                 fontSize: { xs: KslFontSizes.sm, sm: KslFontSizes.md },
               }}
             >
-              Target Word
+              {t("DONATION.TARGET_WORD")}
             </Typography>
             <Typography
               variant="h6"

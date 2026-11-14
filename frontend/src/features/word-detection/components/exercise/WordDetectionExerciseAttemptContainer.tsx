@@ -306,7 +306,7 @@ export default function WordDetectionExerciseAttemptContainer({ unitId }: Props)
                   component="button"
                   type="button"
                   onClick={() => scrollToQuestion(q.id)}
-                  aria-label={`Question ${index + 1}${done ? " answered" : ""}`}
+                  aria-label={t(done ? "A11Y.QUESTION_N_ANSWERED" : "A11Y.QUESTION_N").replace("{n}", String(index + 1))}
                   sx={{
                     flex: "0 0 auto",
                     width: 32,

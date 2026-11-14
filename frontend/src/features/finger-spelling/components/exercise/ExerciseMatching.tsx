@@ -409,7 +409,7 @@ function ExerciseMatching({
             >
               <ExerciseSignMedia
                 url={opt.media_url}
-                alt={opt.option_text_kh ?? "Sign"}
+                alt={opt.option_text_kh ?? t("A11Y.SIGN")}
                 size={120}
                 reviewState={
                   state === "correct"

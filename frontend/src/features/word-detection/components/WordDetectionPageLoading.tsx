@@ -1,7 +1,7 @@
 import { createTrackLoaders } from "@/features/shared/TrackPageSkeleton";
 
 const { TrackLoadingSkeleton, TrackLoadingPage } = createTrackLoaders({
-  ariaLabel: "Loading word detection",
+  ariaLabel: "A11Y.LOADING_WORD_DETECTION",
   unitCount: 4,
   lessonRowSecondWidth: 140,
 });

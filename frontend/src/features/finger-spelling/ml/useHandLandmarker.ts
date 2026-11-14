@@ -7,6 +7,7 @@
   } from "@mediapipe/tasks-vision";
   import { useCallback, useEffect, useRef, useState } from "react";
   import { buildModelFeatures, type HandKeypointExtraction } from "./handKeypoints";
+import { tNow } from "@/i18n/translateNow";
 
   const WASM_BASE =
     "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm";
@@ -142,7 +143,7 @@
           setError(
             loadError instanceof Error
               ? loadError.message
-              : "Failed to load hand landmarker",
+              : tNow("RUNTIME.LANDMARKER_LOAD_FAILED"),
           );
         });
 
@@ -164,7 +165,7 @@
       const ctx = extractionCtxRef.current;
 
       if (runtimeFailedRef.current || !landmarker || !canvas || !ctx) {
-        throw new Error("Hand landmarker is not ready");
+        throw new Error(tNow("RUNTIME.LANDMARKER_NOT_READY"));
       }
 
       if (video.videoWidth <= 0 || video.videoHeight <= 0) {
@@ -196,7 +197,7 @@
         setError(
           detectError instanceof Error
             ? detectError.message
-            : "Hand landmarker failed while detecting landmarks",
+            : tNow("RUNTIME.LANDMARKER_DETECT_FAILED"),
         );
         throw detectError;
       }

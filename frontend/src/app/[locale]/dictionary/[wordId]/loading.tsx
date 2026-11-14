@@ -1,14 +1,18 @@
+"use client";
+
 import { Box, Skeleton, Stack } from "@mui/material";
 
 import { PageContainer } from "@/components/layout";
 import MainHeaderSkeleton from "@/components/layout/header-nav/MainHeaderSkeleton";
 import { KslPalette, KslRadii } from "@/theme/theme";
+import { useTranslation } from "@/i18n/useTranslation";
 
 export default function DictionaryWordLoading() {
+  const { t } = useTranslation();
   return (
     <Box
       aria-busy
-      aria-label="Loading dictionary word"
+      aria-label={t("A11Y.LOADING_DICTIONARY_WORD")}
       sx={{
         position: "fixed",
         inset: 0,

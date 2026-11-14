@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
+import { tNow } from "@/i18n/translateNow";
 
 export type WordRecordingResult = {
   blob: Blob;
@@ -29,13 +30,13 @@ export function useWordRecording() {
       setError(null);
 
       if (typeof MediaRecorder === "undefined") {
-        const message = "Video recording is not supported in this browser.";
+        const message = tNow("RUNTIME.REC_UNSUPPORTED");
         setError(message);
         return Promise.reject(new Error(message));
       }
 
       if (!stream.active || stream.getVideoTracks().length === 0) {
-        const message = "Camera stream is not ready for recording.";
+        const message = tNow("RUNTIME.REC_NO_STREAM");
         setError(message);
         return Promise.reject(new Error(message));
       }
@@ -73,7 +74,7 @@ export function useWordRecording() {
           releaseTracks();
           if (recorderRef.current === recorder) recorderRef.current = null;
           setIsRecording(false);
-          const message = "Recording failed. Please try again.";
+          const message = tNow("RUNTIME.REC_FAILED");
           setError(message);
           reject(new Error(message));
         };
@@ -85,7 +86,7 @@ export function useWordRecording() {
           setIsRecording(false);
 
           if (chunks.length === 0) {
-            const message = "Recording finished without video data.";
+            const message = tNow("RUNTIME.REC_NO_DATA");
             setError(message);
             reject(new Error(message));
             return;

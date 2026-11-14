@@ -25,7 +25,7 @@ type Props = {
 
 export default function FingerSpellingExerciseAttemptContainer({ unitId }: Props) {
   const router = useRouter();
-  const { locale } = useTranslation();
+  const { locale, t } = useTranslation();
   const isGuest = useAuthStore((state) => state.user?.is_guest === true);
   const [session, setSession] = useState<ExerciseSessionData | null>(null);
   const [unitTitle, setUnitTitle] = useState("");
@@ -43,7 +43,7 @@ export default function FingerSpellingExerciseAttemptContainer({ unitId }: Props
           if (!unit?.isExerciseUnlocked) {
             if (!cancelled) {
               setError(
-                "This exercise is locked. Complete all lessons in the unit first."
+                t("RUNTIME.EXERCISE_LOCKED")
               );
             }
             return;
@@ -70,17 +70,17 @@ export default function FingerSpellingExerciseAttemptContainer({ unitId }: Props
             ? locale === "kh"
               ? unit.titleKh || unit.title
               : unit.title
-            : "Unit Exercise"
+            : t("RUNTIME.UNIT_EXERCISE")
         );
       } catch (e: unknown) {
         if (cancelled) return;
         const status = (e as { status?: number })?.status;
         if (status === 403) {
           setError(
-            "This exercise is locked. Complete all lessons in the unit first."
+            t("RUNTIME.EXERCISE_LOCKED")
           );
         } else {
-          setError("Failed to load exercise. Please try again.");
+          setError(t("RUNTIME.EXERCISE_LOAD_FAILED"));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -91,7 +91,7 @@ export default function FingerSpellingExerciseAttemptContainer({ unitId }: Props
     return () => {
       cancelled = true;
     };
-  }, [unitId, locale, isGuest]);
+  }, [unitId, locale, isGuest, t]);
 
   if (loading) {
     return (
@@ -105,7 +105,7 @@ export default function FingerSpellingExerciseAttemptContainer({ unitId }: Props
     return (
       <Box sx={{ textAlign: "center", py: 8 }}>
         <Typography sx={{ fontSize: KslFontSizes.md, color: KslColors.textSecondary, mb: 3 }}>
-          {error ?? "Exercise not available."}
+          {error ?? t("RUNTIME.EXERCISE_UNAVAILABLE")}
         </Typography>
         <Button
           variant="outlined"
@@ -113,7 +113,7 @@ export default function FingerSpellingExerciseAttemptContainer({ unitId }: Props
           onClick={() => router.push(ROUTES.fingerSpelling.exercises)}
           sx={{ borderColor: KslColors.border, color: KslColors.textPrimary }}
         >
-          Back to Exercise List
+          {t("FINGER_SPELLING.EXERCISE.BACK_TO_EXERCISE_LIST")}
         </Button>
       </Box>
     );

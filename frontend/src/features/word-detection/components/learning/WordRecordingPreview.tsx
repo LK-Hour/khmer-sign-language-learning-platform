@@ -13,6 +13,7 @@ import {
 } from "@mui/material";
 import { useEffect, useMemo, useState } from "react";
 import { KslColors, KslFontSizes } from "@/theme/theme";
+import { useTranslation } from "@/i18n/useTranslation";
 
 type WordRecordingPreviewProps = {
   open: boolean;
@@ -35,6 +36,7 @@ export default function WordRecordingPreview({
   onDiscard,
   onUpload,
 }: WordRecordingPreviewProps) {
+  const { t } = useTranslation();
   const videoUrl = useMemo(() => {
     if (!videoBlob) return null;
     return URL.createObjectURL(videoBlob);
@@ -66,7 +68,7 @@ export default function WordRecordingPreview({
     scroll="paper"
     onClose={isUploading ? undefined : handleDiscard} 
     sx={{ "& .MuiDialog-paper": { borderRadius: "12px" }, pb: 0, mb:0 }}>
-      <DialogTitle>Review practice recording (donation)</DialogTitle>
+      <DialogTitle>{t("DONATION.REVIEW_TITLE")}</DialogTitle>
       <DialogContent
       sx={{
         display: "flex",
@@ -93,7 +95,7 @@ export default function WordRecordingPreview({
 
           <Stack spacing={0.5}>
             <Typography sx={{ fontSize: KslFontSizes.sm, color: KslColors.textSecondary }}>
-              Target word
+              {t("DONATION.TARGET_WORD")}
             </Typography>
             <Typography sx={{ fontSize: KslFontSizes.xl, fontWeight: 700 }}>
               {word}  
@@ -102,7 +104,7 @@ export default function WordRecordingPreview({
           </Stack>
 
           <Typography sx={{ fontSize: KslFontSizes.sm, color: KslColors.textSecondary, lineHeight: 1.6 }}>
-            If you are willing to share or contribute sign language data, it would greatly help us improve the system and make it more inclusive for everyone. Together, we can make communication more accessible and impactful.
+            {t("DONATION.REVIEW_BLURB")}
           </Typography>
 
           <FormControlLabel
@@ -115,7 +117,7 @@ export default function WordRecordingPreview({
             }
             label={
               <Typography sx={{ fontSize: KslFontSizes.sm }}>
-                Remember my choice
+                {t("DONATION.REMEMBER")}
               </Typography>
             }
             sx={{ m: 0}}
@@ -135,7 +137,7 @@ export default function WordRecordingPreview({
           disabled={isUploading} 
           sx={{ bgcolor: "grey.300", "&:hover": { bgcolor: "grey.500" }, borderRadius: "8px" }}
         >
-          Discard
+          {t("DONATION.DISCARD")}
         </Button>
         <Button
           variant="contained"
@@ -144,7 +146,7 @@ export default function WordRecordingPreview({
           disabled={!videoBlob}
           sx={{ borderRadius: "8px" }}
         >
-          Donate
+          {t("DONATION.DONATE")}
         </Button>
       </DialogActions>
     </Dialog>

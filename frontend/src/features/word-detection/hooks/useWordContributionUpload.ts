@@ -5,6 +5,7 @@ import {
   submitWdRecording,
   type WdContributionUploadResponse,
 } from "@/features/word-detection/api/practiceRecordings";
+import { tNow } from "@/i18n/translateNow";
 
 type UploadContributionInput = {
   video: Blob;
@@ -25,7 +26,7 @@ export function useWordContributionUpload() {
       try {
         return await submitWdRecording(input);
       } catch (err) {
-        const message = err instanceof Error ? err.message : "Upload failed.";
+        const message = err instanceof Error ? err.message : tNow("RUNTIME.UPLOAD_FAILED");
         setError(message);
         throw err;
       } finally {

@@ -1,11 +1,21 @@
 import type { Metadata } from "next";
 import { AuthGuard } from "@/features/auth/components";
+import { isValidLocale } from "@/i18n/config";
+import { t } from "@/i18n/translations";
 
-export const metadata: Metadata = {
-  title: "Finger Spelling | KSL",
-  description: "Learn Khmer finger spelling letter by letter with hand sign recognition",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale: rawLocale } = await params;
+  const locale = isValidLocale(rawLocale) ? rawLocale : "kh";
+  return {
+    title: `${t(locale, "NAV.FINGER_SPELLING")} | KSL`,
+    description: t(locale, "META.FINGER_SPELLING_DESC"),
+    robots: { index: false, follow: false },
+  };
+}
 
 export default function FingerSpellingLayout({
   children,

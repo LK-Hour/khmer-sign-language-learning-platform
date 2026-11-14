@@ -1,7 +1,7 @@
 import { createTrackLoaders } from "@/features/shared/TrackPageSkeleton";
 
 const { TrackLoadingSkeleton, TrackLoadingPage } = createTrackLoaders({
-  ariaLabel: "Loading finger spelling",
+  ariaLabel: "A11Y.LOADING_FINGER_SPELLING",
   unitCount: 3,
   lessonRowSecondWidth: 68,
 });

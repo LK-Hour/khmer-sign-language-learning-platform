@@ -1,8 +1,12 @@
+"use client";
+
 import { Box, Grid, Paper, Skeleton, Stack } from "@mui/material";
 
 import { PageContainer } from "@/components/layout";
 import MainHeaderSkeleton from "@/components/layout/header-nav/MainHeaderSkeleton";
 import { KslColors, KslRadii } from "@/theme/theme";
+import { useTranslation } from "@/i18n/useTranslation";
+import type { TranslationKey } from "@/i18n/translations";
 
 function NumberBadgeSkeleton() {
   return (
@@ -218,8 +222,8 @@ function TrackSkeleton({
 }
 
 type TrackPageLoadingProps = {
-  /** Accessible label for the loading overlay. */
-  ariaLabel: string;
+  /** Translation key for the loading overlay's accessible label. */
+  ariaLabel: TranslationKey;
 } & Pick<TrackSkeletonProps, "unitCount" | "lessonRowSecondWidth">;
 
 /** Full-page overlay used by route loaders and client fetch gates. */
@@ -228,10 +232,11 @@ function TrackPageLoading({
   unitCount,
   lessonRowSecondWidth,
 }: TrackPageLoadingProps) {
+  const { t } = useTranslation();
   return (
     <Box
       aria-busy
-      aria-label={ariaLabel}
+      aria-label={t(ariaLabel)}
       sx={{
         position: "fixed",
         inset: 0,

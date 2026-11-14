@@ -7,6 +7,7 @@ import Image from "next/image";
 import { resolveApiAssetUrl } from "@/features/finger-spelling/api/config";
 import { KslColors, KslRadii, KslShadows } from "@/theme/theme";
 import type { WdExerciseMediaData } from "../../types/exercise";
+import { useTranslation } from "@/i18n/useTranslation";
 
 type WdExerciseMediaProps = {
   media: WdExerciseMediaData | null;
@@ -21,6 +22,7 @@ export default function WdExerciseMedia({
   size = 200,
   reviewState = "neutral",
 }: WdExerciseMediaProps) {
+  const { t } = useTranslation();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
 
@@ -75,7 +77,7 @@ export default function WdExerciseMedia({
             <Box
               role="button"
               tabIndex={0}
-              aria-label="Play video"
+              aria-label={t("A11Y.PLAY_VIDEO")}
               onClick={playOnce}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === " ") playOnce(event);

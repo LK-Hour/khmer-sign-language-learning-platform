@@ -16,6 +16,7 @@ import {
   resampleSequence,
   type TimedFrame,
 } from "./wordSequence";
+import { tNow } from "@/i18n/translateNow";
 
 /** 30 consecutive frames at 30 fps, as in training. */
 export const WORD_DETECTION_SEQUENCE_LENGTH = WORD_SEQUENCE_LENGTH;
@@ -178,7 +179,7 @@ export function useWordDetectionLandmarker() {
         setError(
           loadError instanceof Error
             ? loadError.message
-            : "Failed to load word-detection landmark models",
+            : tNow("RUNTIME.WORD_MODELS_LOAD_FAILED"),
         );
       });
 
