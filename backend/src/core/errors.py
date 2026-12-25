@@ -48,12 +48,14 @@ _INTEGRITY_ERRORS = {
 }
 
 
-def _is_production() -> bool:
+def _expose_raw_errors() -> bool:
+    """Only with an explicit DEBUG_ERRORS=true, and never in production."""
     # Imported lazily: settings validation must not run just because this
     # module was imported (e.g. by a test building its own app).
     from src.core.config import settings
 
-    return settings.environment.lower() in {"production", "prod"}
+    is_production = settings.environment.lower() in {"production", "prod"}
+    return settings.debug_errors and not is_production
 
 
 def describe_exception(exc: BaseException) -> str:
@@ -65,13 +67,13 @@ def describe_exception(exc: BaseException) -> str:
 def error_detail(exc: BaseException, fallback: str) -> str:
     """Client-facing message for an *unexpected* failure.
 
-    Outside production the real error is appended so it can be read straight
-    from the response. In production only ``fallback`` is returned: raw
-    exception text can contain SQL, file paths or secrets.
+    By default only ``fallback`` is returned: raw exception text can contain
+    SQL, file paths or secrets. With ``DEBUG_ERRORS=true`` outside production
+    the real error is appended so it can be read straight from the response.
     """
-    if _is_production():
-        return fallback
-    return f"{fallback}: {describe_exception(exc)}"
+    if _expose_raw_errors():
+        return f"{fallback}: {describe_exception(exc)}"
+    return fallback
 
 
 def _database_message(exc: Exception) -> tuple[str | None, str | None]:

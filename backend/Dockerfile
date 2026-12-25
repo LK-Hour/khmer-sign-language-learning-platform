@@ -50,6 +50,7 @@ COPY backend/alembic ./alembic
 COPY backend/alembic.ini ./alembic.ini
 COPY backend/src ./src
 COPY backend/seed_data ./seed_data
+COPY backend/scripts/create_admin.py ./scripts/create_admin.py
 
 # Copy only the checkpoints the settings actually point at. The legacy
 # finger-spelling MLP (v3 + its label encoder) and the older duplicate weights

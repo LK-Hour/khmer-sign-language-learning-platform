@@ -76,57 +76,39 @@ Notes:
 
 Older databases stamped at Alembic `002` sometimes still had a legacy `letter_code` / `letter_display` layout on `finger_letters`. Migration `003_align_finger_letters_schema` normalizes that table so it matches the ORM and this seed script.
 
-## Users and OAuth (demo accounts)
+## User accounts
 
-Demo users live in `seed_data.json` (6 users: 2 email/password students, 1 admin, 3 OAuth-linked accounts).
+`seed_data.json` holds no accounts. This repository is public, so never commit real emails, passwords or password hashes here.
 
-### Demo login credentials (local dev only)
-
-| Role | Email | Password |
-|------|-------|----------|
-| **Admin** | `admin@cadt.com` | `AdminPass123!` |
-| Student | `test@cadt.com` | *(see team-hash in fixture)* |
-| Student | `test2@cadt.com` | *(see team-hash in fixture)* |
-
-Load or refresh demo users **without wiping curriculum**:
+Create an admin (asks for the email and password):
 
 ```bash
 cd backend
-python seed_data/seed_users.py
+alembic upgrade head
+python scripts/create_admin.py
 ```
 
-To replace all managed tables from the full fixture (destructive-clears curriculum too):
+Then sign in at `http://localhost:3000/en/login` → **Admin** tab.
+
+To load your own demo users, keep them in a git-ignored file:
 
 ```bash
-python seed_data/seed_database.py --output seed_data/seed_data.json --wipe
+python seed_data/seed_users.py --input ../docs.local/demo_users.json
 ```
 
-Upsert users only (safe, re-runnable):
-
-```bash
-python seed_data/seed_database.py --output seed_data/seed_data.json
-```
-
-Then sign in at `http://localhost:3000/en/login` → **Admin** tab with `admin@cadt.com` / `AdminPass123!`.
-
-```bash
-cd backend
-alembic upgrade head   # through 004 (user/auth tables match ORM)
-python seed_data/seed_users.py
-```
-
-Migration `004_recreate_user_auth_tables` replaces legacy `users` columns (`first_name`, `hashed_password`, etc.) when those tables are still on the old layout. It is safe when user tables are empty.
+Existing passwords and roles are never overwritten, and loading accounts is refused when `APP_ENV=production`.
 
 ## Current workflow
 ```bash
 # export the current database into a JSON fixture
-python seed_data/seed_database.py --export --output seed_data/seed_data.json
+# (it holds real user data, so use a git-ignored path)
+python seed_data/seed_database.py --export --output ../docs.local/export.json
 
 # seed from a fixture without clearing existing rows first
-python seed_data/seed_database.py --output seed_data/seed_data.json
+python seed_data/seed_database.py --output ../docs.local/export.json
 
 # wipe the managed tables first, then import the fixture again
-python seed_data/seed_database.py --output seed_data/seed_data.json --wipe
+python seed_data/seed_database.py --output ../docs.local/export.json --wipe
 ```
 
 ## Why this is useful

@@ -46,7 +46,9 @@ backend/.venv
 backend/env
 backend/htmlcov
 backend/tests
-backend/scripts
+# Only the admin bootstrap ships; the rest is development tooling.
+backend/scripts/*
+!backend/scripts/create_admin.py
 backend/.pytest_cache
 backend/.coverage
 backend/pytest.ini

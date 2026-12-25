@@ -42,7 +42,7 @@ def _pg_error(pgcode: str, primary: str, detail: str | None = None) -> Exception
 
 
 def test_unhandled_error_is_json_with_real_message_and_cors(monkeypatch):
-    monkeypatch.setattr(errors, "_is_production", lambda: False)
+    monkeypatch.setattr(errors, "_expose_raw_errors", lambda: True)
 
     response = _client_raising(RuntimeError("model exploded")).get(
         "/boom", headers={"Origin": ORIGIN}
@@ -57,8 +57,8 @@ def test_unhandled_error_is_json_with_real_message_and_cors(monkeypatch):
     assert response.headers["access-control-allow-origin"] == ORIGIN
 
 
-def test_unhandled_error_hides_internals_in_production(monkeypatch):
-    monkeypatch.setattr(errors, "_is_production", lambda: True)
+def test_unhandled_error_hides_internals_by_default(monkeypatch):
+    monkeypatch.setattr(errors, "_expose_raw_errors", lambda: False)
 
     response = _client_raising(RuntimeError("secret path /etc/x")).get("/boom")
 
@@ -69,7 +69,7 @@ def test_unhandled_error_hides_internals_in_production(monkeypatch):
 
 
 def test_unhandled_error_is_logged_with_traceback(monkeypatch, caplog):
-    monkeypatch.setattr(errors, "_is_production", lambda: False)
+    monkeypatch.setattr(errors, "_expose_raw_errors", lambda: True)
 
     with caplog.at_level("ERROR", logger="ksl.errors"):
         response = _client_raising(RuntimeError("model exploded")).get("/boom")
@@ -115,11 +115,11 @@ def test_data_error_is_a_400():
     assert "value too long" in response.json()["detail"]
 
 
-def test_error_detail_appends_real_error_outside_production(monkeypatch):
-    monkeypatch.setattr(errors, "_is_production", lambda: False)
+def test_error_detail_appends_real_error_only_when_debugging(monkeypatch):
+    monkeypatch.setattr(errors, "_expose_raw_errors", lambda: True)
     assert error_detail(ValueError("bad shape"), "Prediction failed") == (
         "Prediction failed: ValueError: bad shape"
     )
 
-    monkeypatch.setattr(errors, "_is_production", lambda: True)
+    monkeypatch.setattr(errors, "_expose_raw_errors", lambda: False)
     assert error_detail(ValueError("bad shape"), "Prediction failed") == "Prediction failed"

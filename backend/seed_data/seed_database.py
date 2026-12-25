@@ -32,6 +32,7 @@ sys.path.insert(0, str(BASE_DIR))
 load_dotenv(BASE_DIR / ".env")
 
 import src.models as models_package  # noqa: E402
+from src.core.config import settings  # noqa: E402
 from src.db.session import Base, SessionLocal  # noqa: E402
 
 
@@ -44,6 +45,9 @@ import_model_modules()
 
 DEFAULT_EXPORT_PATH = Path(__file__).with_name("seed_data.json")
 BATCH_SIZE = 1000
+ACCOUNT_TABLES = ("users", "user_oauth_providers", "user_sessions", "refresh_tokens")
+# Re-seeding must never reset a password or change a role on an existing account.
+PROTECTED_COLUMNS = {"users": {"password_hash", "account_type"}}
 MANAGED_TABLES = list(Base.metadata.sorted_tables)
 
 
@@ -122,6 +126,16 @@ def load_fixture(path: Path) -> dict[str, list[dict[str, Any]]]:
     return normalized
 
 
+def refuse_accounts_in_production(payload: dict[str, list[dict[str, Any]]]) -> None:
+    """Fixture accounts have known credentials, so they must not reach a live site."""
+    is_production = settings.environment.lower() in {"production", "prod"}
+    if is_production and any(payload.get(name) for name in ACCOUNT_TABLES):
+        raise SystemExit(
+            "Refusing to seed user accounts in production. "
+            "Create an admin with scripts/create_admin.py instead."
+        )
+
+
 def wipe_tables(db) -> None:
     if not MANAGED_TABLES:
         return
@@ -139,7 +153,7 @@ def upsert_rows(db, table, rows: list[dict[str, Any]]) -> int:
     if not conflict_columns:
         raise ValueError(f"Table {table.name} must have a primary key to be seeded safely")
 
-    excluded_columns = set(conflict_columns)
+    excluded_columns = set(conflict_columns) | PROTECTED_COLUMNS.get(table.name, set())
     update_columns = {
         column.name: getattr(statement.excluded, column.name)
         for column in table.columns
@@ -157,6 +171,7 @@ def upsert_rows(db, table, rows: list[dict[str, Any]]) -> int:
 
 def import_fixture(path: Path, batch_size: int, wipe: bool) -> None:
     payload = load_fixture(path)
+    refuse_accounts_in_production(payload)
 
     with SessionLocal.begin() as db:
         if wipe:
@@ -205,6 +220,12 @@ def main() -> None:
         raise SystemExit("--batch-size must be greater than 0")
 
     if args.export:
+        if args.output.resolve() == DEFAULT_EXPORT_PATH.resolve():
+            raise SystemExit(
+                "Refusing to export into the tracked seed_data.json: an export holds real "
+                "emails and password hashes, and this repository is public. "
+                "Pass --output with a git-ignored path, e.g. ../docs.local/export.json"
+            )
         export_database(args.output, args.batch_size)
         print(f"Exported database snapshot to {args.output}")
         return

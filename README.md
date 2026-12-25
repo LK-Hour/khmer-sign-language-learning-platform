@@ -41,10 +41,10 @@ Example backend environment variables:
 
 ```env
 DATABASE_URL=postgresql://admin:admin@localhost:5432/khmer_sign_db
-SECRET_KEY=change-me
+JWT_SECRET_KEY=<generate your own, see backend/.env.example>
 ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=30
-ENVIRONMENT=development
+APP_ENV=development
 ```
 
 ### 4. Set up the frontend
@@ -67,7 +67,7 @@ Backend:
 ```bash
 cd backend
 source .venv/bin/activate
-uvicorn src.main:app --reload --host 0.0.0.0 --port 8000
+uvicorn src.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 Frontend:
@@ -159,7 +159,7 @@ docker compose up -d
 docker compose down
 
 # Start the backend manually
-cd backend && source .venv/bin/activate && uvicorn src.main:app --reload --host 0.0.0.0 --port 8000
+cd backend && source .venv/bin/activate && uvicorn src.main:app --reload --host 127.0.0.1 --port 8000
 
 # Start the frontend manually
 cd frontend && npm run dev
@@ -181,7 +181,7 @@ Run locally:
 
 ```bash
 # Backend
-docker run --rm -p 8000:8000 --env-file backend/.env khmer-sign-backend:latest
+docker run --rm -p 8000:8000 --env-file backend/.env -e APP_ENV=production khmer-sign-backend:latest
 
 # Frontend
 docker run --rm -p 3000:3000 -e NEXT_PUBLIC_API_URL=http://localhost:8000 khmer-sign-frontend:latest
@@ -203,10 +203,10 @@ The repository includes a generated graph index under [graphify-out](graphify-ou
 ### Backend `.env`
 ```
 DATABASE_URL=postgresql://admin:admin@localhost:5432/khmer_sign_db
-SECRET_KEY=your_super_secret_random_string_change_this_in_production
+JWT_SECRET_KEY=<generate your own, see backend/.env.example>
 ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=30
-ENVIRONMENT=development
+APP_ENV=development
 ```
 
 ### Local Database Workflow
@@ -219,10 +219,10 @@ source venv/bin/activate
 alembic upgrade head
 
 # export the current database snapshot
-python seed_data/seed_database.py --export --output seed_data/seed_data.json
+python seed_data/seed_database.py --export --output ../docs.local/export.json
 
 # import the same snapshot on another machine
-python seed_data/seed_database.py --output seed_data/seed_data.json
+python seed_data/seed_database.py --output ../docs.local/export.json
 ```
 
 ### Frontend `.env.local`
@@ -360,7 +360,9 @@ npm run lint                        # Run ESLint
 ## Security Notes
 
 - Never commit `.env` files with real secrets
-- Change `SECRET_KEY` in production
+- Generate a new `JWT_SECRET_KEY` for every deployment; the app refuses to start with the old example value
+- Set `APP_ENV=production` on any deployed server
+- Create the first admin with `python scripts/create_admin.py` (run in `backend/`)
 - Use environment variables for all sensitive data
 - JWT tokens expire after 30 minutes (configurable)
 

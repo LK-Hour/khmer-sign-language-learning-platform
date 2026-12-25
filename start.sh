@@ -66,7 +66,7 @@ echo "🚀 Starting backend and frontend simultaneously..."
 trap "kill 0" EXIT
 
 echo "▶️  Starting Backend (Port 8000)..."
-(cd backend && source venv/bin/activate && uvicorn src.main:app --reload --host 0.0.0.0 --port 8000) &
+(cd backend && source venv/bin/activate && uvicorn src.main:app --reload --host 127.0.0.1 --port 8000) &
 
 echo "▶️  Starting Frontend (Port 3000)..."
 (cd frontend && npm run dev) &

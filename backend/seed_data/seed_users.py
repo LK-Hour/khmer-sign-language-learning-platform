@@ -1,6 +1,7 @@
-"""Upsert demo users from seed_data.json without touching curriculum tables.
+"""Upsert demo users from a fixture without touching curriculum tables.
 
-Safe to re-run: uses PostgreSQL ON CONFLICT DO UPDATE on user-related rows only.
+The tracked seed_data.json holds no accounts; pass your own file with --input.
+Safe to re-run: existing passwords and roles are never overwritten.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from seed_data.seed_database import (  # noqa: E402
     DEFAULT_EXPORT_PATH,
     import_model_modules,
     load_fixture,
+    refuse_accounts_in_production,
     upsert_rows,
 )
 from src.db.session import Base, SessionLocal  # noqa: E402
@@ -27,6 +29,7 @@ def seed_users(fixture_path: Path) -> None:
     import_model_modules()
     table_by_name = {table.name: table for table in Base.metadata.sorted_tables}
     payload = load_fixture(fixture_path)
+    refuse_accounts_in_production(payload)
 
     with SessionLocal.begin() as db:
         for name in USER_TABLES:

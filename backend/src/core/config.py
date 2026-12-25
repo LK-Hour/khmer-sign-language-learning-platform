@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import secrets
 from functools import lru_cache
@@ -11,6 +12,12 @@ from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger(__name__)
+
+# SHA-256 of signing keys that were published in this public repository. They
+# stay in the git history, so anyone can forge tokens signed with them.
+_PUBLISHED_JWT_KEY_DIGESTS = frozenset(
+    {"5bcbca9459d5e334c7e8b348a9b6369b8a07e65d3b7794795871dc8ad41586f0"}
+)
 
 _BACKEND_ROOT = Path(__file__).resolve().parents[2]
 _REPO_ROOT = _BACKEND_ROOT.parent
@@ -37,6 +44,8 @@ _DEFAULT_SENTENCE_CLASS_MAPPING = (
 class Settings(BaseSettings):
     app_title: str = "Khmer Sign Language Platform"
     environment: str = Field(default="development", validation_alias="APP_ENV")
+    # Put raw exception text in error responses (never in production).
+    debug_errors: bool = Field(default=False, validation_alias="DEBUG_ERRORS")
     frontend_url: str = "http://localhost:3000"
     allowed_origins: str | list[str] = Field(default="")
     database_url: str = "postgresql://admin:admin@localhost:5432/khmer_sign_db"
@@ -134,6 +143,13 @@ class Settings(BaseSettings):
     def validate_runtime_security(self) -> None:
         """Validate security-critical settings at startup."""
         is_prod = self.environment.lower() in {"production", "prod"}
+
+        key_digest = hashlib.sha256(self.jwt_secret_key.strip().encode()).hexdigest()
+        if key_digest in _PUBLISHED_JWT_KEY_DIGESTS:
+            raise RuntimeError(
+                "JWT_SECRET_KEY is a published example value. Generate a new one with: "
+                'python -c "import secrets; print(secrets.token_urlsafe(48))"'
+            )
 
         if is_prod:
             if len(self.jwt_secret_key) < 32:

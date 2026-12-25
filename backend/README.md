@@ -64,7 +64,7 @@ bash run_server.sh
 
 **Option B: Using Uvicorn directly**
 ```bash
-uvicorn src.main:app --reload --host 0.0.0.0 --port 8000
+uvicorn src.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 Once running, the server will be available at: **http://localhost:8000**
@@ -96,9 +96,9 @@ alembic upgrade head
 
 Use the seed utility when you need repeatable data import/export:
 ```bash
-python seed_data/seed_database.py --export --output seed_data/seed_data.json
-python seed_data/seed_database.py --output seed_data/seed_data.json
-python seed_data/seed_database.py --output seed_data/seed_data.json --wipe
+python seed_data/seed_database.py --export --output ../docs.local/export.json
+python seed_data/seed_database.py --output ../docs.local/export.json
+python seed_data/seed_database.py --output ../docs.local/export.json --wipe
 ```
 
 If you pull updates on another machine, the order should be:
