@@ -29,6 +29,7 @@ from src.models.refresh_token import RefreshToken
 from src.models.user import User
 from src.utils.refresh_tokens import (
     REUSE_GRACE_PERIOD_SECONDS,
+    REVOKED_ROTATED,
     token_hash,
     validate_refresh_token,
 )
@@ -115,11 +116,11 @@ class TestGracePeriodMissBugExploration:
         # --- Simulate FIRST request completing rotation ---
         # The first request: validates, revokes old token, creates successor
         original_record.revoked = True
-        # NOTE: In the BUGGY code, last_used_at is set in the ROUTER after
-        # validate_refresh_token returns. This means during the second concurrent
-        # request, last_used_at is still None.
-        # We intentionally do NOT set last_used_at here to simulate the race condition.
-        # original_record.last_used_at = datetime.now(timezone.utc)  # <-- NOT SET (bug!)
+        original_record.revoked_reason = REVOKED_ROTATED
+        original_record.revoked_at = datetime.now(timezone.utc) - timedelta(
+            seconds=seconds_between_requests
+        )
+        # last_used_at stays unset: the grace period must not depend on it.
         db.flush()
 
         # Create successor token (as the first request's rotation would)
@@ -127,6 +128,7 @@ class TestGracePeriodMissBugExploration:
         successor_record = RefreshToken(
             user_id=user.id,
             token_hash=token_hash(successor_plain),
+            session_id=original_record.session_id,
             lifetime_days=7,
             expires_at=datetime.now(timezone.utc) + timedelta(days=7),
             revoked=False,

@@ -4,8 +4,10 @@ Hash and verification functions for user passwords
 """
 
 import logging
+import secrets
 
 from passlib.context import CryptContext
+from passlib.exc import UnknownHashError
 from fastapi import HTTPException, status
 
 from src.core.errors import error_detail
@@ -32,13 +34,25 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """Verify plain password against hashed password"""
+    """Verify plain password against hashed password.
+
+    Input that cannot be hashed (e.g. a NUL character) is simply wrong. Any other
+    answer would tell a stranger that the account exists and has a password.
+    """
     try:
         return pwd_context.verify(plain_password, hashed_password)
-    except Exception as e:
-        # A malformed stored hash, not a wrong password (that returns False).
-        logger.exception("Password verification failed")
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=error_detail(e, "Password verification failed"),
-        ) from e
+    except UnknownHashError:
+        logger.error("A stored password hash is malformed")
+        return False
+    except (ValueError, TypeError):
+        return False
+
+
+# Checked when there is no account to check, so both cases take the same time.
+_DUMMY_HASH = pwd_context.hash(secrets.token_urlsafe(16))
+
+
+def verify_password_or_dummy(plain_password: str, hashed_password: str | None) -> bool:
+    """Like :func:`verify_password`, and equally slow without a stored hash."""
+    matches = verify_password(plain_password, hashed_password or _DUMMY_HASH)
+    return matches and hashed_password is not None

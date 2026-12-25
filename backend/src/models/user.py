@@ -1,4 +1,6 @@
 import uuid
+from datetime import datetime
+
 from uuid_extensions import uuid7
 from sqlalchemy import Index, String, Boolean, Text, false, func
 from sqlalchemy.dialects.postgresql import UUID, TIMESTAMP
@@ -25,6 +27,8 @@ class User(Base):
     auth_provider: Mapped[str] = mapped_column(String, nullable=False, default="email")  # email | google | facebook | telegram
     is_guest: Mapped[bool] = mapped_column(Boolean, default=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Access tokens issued before this moment are refused (password or role changed, ...).
+    tokens_valid_after: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True), nullable=True)
     last_login_at: Mapped[None] = mapped_column(TIMESTAMP(timezone=True), nullable=True)
     created_at: Mapped[None] = mapped_column(TIMESTAMP(timezone=True), server_default=func.now(), nullable=False)
     updated_at: Mapped[None] = mapped_column(TIMESTAMP(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)

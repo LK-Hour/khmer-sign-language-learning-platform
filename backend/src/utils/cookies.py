@@ -2,45 +2,41 @@
 
 from __future__ import annotations
 
+import math
+from datetime import datetime, timezone
+
 from fastapi import Response
 
-from src.core.config import Settings
+from src.core.config import settings
+from src.models.refresh_token import RefreshToken
 
 REFRESH_COOKIE_NAME = "refresh_token"
 REFRESH_COOKIE_PATH = "/api/auth"
 
 
-def set_refresh_cookie(
-    response: Response,
-    refresh_token: str,
-    settings: Settings,
-    *,
-    max_age_days: int | None = None,
-) -> None:
-    lifetime_days = max_age_days or settings.refresh_token_expire_days
-    # SameSite=None requires Secure=true in production (HTTPS).
+def set_session_cookie(response: Response, record: RefreshToken, refresh_token: str) -> None:
+    """Send a refresh token to the browser, for as long as its record is valid."""
+    max_age = None  # the cookie ends with the browser session
+    if record.persistent:
+        remaining = (record.expires_at - datetime.now(timezone.utc)).total_seconds()
+        max_age = max(0, math.ceil(remaining))
+    # SameSite=None requires Secure=true in production (HTTPS); config.py checks it.
     # For local dev (cookie_secure=False), Chrome still allows SameSite=None
     # on localhost without Secure. Firefox may not-developers using Firefox
     # locally should set COOKIE_SECURE=true and use HTTPS or a tunnel.
-    samesite = settings.cookie_samesite
-    secure = settings.cookie_secure
-    # If SameSite is None, force Secure in non-localhost environments
-    if samesite.lower() == "none" and not secure:
-        # This is a dev-only fallback; production must always set COOKIE_SECURE=true
-        pass
     response.set_cookie(
         key=REFRESH_COOKIE_NAME,
         value=refresh_token,
-        max_age=lifetime_days * 24 * 60 * 60,
+        max_age=max_age,
         httponly=True,
-        secure=secure,
-        samesite=samesite,
+        secure=settings.cookie_secure,
+        samesite=settings.cookie_samesite,
         domain=settings.cookie_domain,
         path=REFRESH_COOKIE_PATH,
     )
 
 
-def clear_refresh_cookie(response: Response, settings: Settings) -> None:
+def clear_refresh_cookie(response: Response) -> None:
     response.delete_cookie(
         key=REFRESH_COOKIE_NAME,
         domain=settings.cookie_domain,

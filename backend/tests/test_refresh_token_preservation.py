@@ -25,6 +25,7 @@ from src.models.refresh_token import RefreshToken
 from src.models.user import User
 from src.utils.refresh_tokens import (
     REUSE_GRACE_PERIOD_SECONDS,
+    REVOKED_ROTATED,
     create_refresh_token,
     token_hash,
     validate_refresh_token,
@@ -164,8 +165,9 @@ class TestActualReuseDetectionPreservation:
             lifetime_days=7,
             expires_at=datetime.now(timezone.utc) + timedelta(days=6),
             revoked=True,  # Already rotated
+            revoked_reason=REVOKED_ROTATED,
+            revoked_at=datetime.now(timezone.utc) - timedelta(seconds=seconds_after_grace),
             created_at=datetime.now(timezone.utc) - timedelta(seconds=seconds_after_grace + 60),
-            # last_used_at is set well in the past (beyond grace period)
             last_used_at=datetime.now(timezone.utc) - timedelta(seconds=seconds_after_grace),
         )
         db.add(original_record)
@@ -176,6 +178,7 @@ class TestActualReuseDetectionPreservation:
         successor_record = RefreshToken(
             user_id=user.id,
             token_hash=token_hash(successor_plain),
+            session_id=original_record.session_id,
             lifetime_days=7,
             expires_at=datetime.now(timezone.utc) + timedelta(days=6),
             revoked=False,
@@ -326,7 +329,7 @@ class TestSuccessfulRefreshRotationPreservation:
         result.last_used_at = datetime.now(timezone.utc)
         db.flush()
 
-        new_plain = create_refresh_token(
+        _, new_plain = create_refresh_token(
             db,
             user_id=user.id,
             expires_in_days=lifetime_days,

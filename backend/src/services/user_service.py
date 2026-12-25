@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from src.models.user import User
 from src.utils.password import hash_password
+from src.utils.refresh_tokens import REVOKED_ACCOUNT_CHANGED, end_all_sessions
 
 # Prefixes the app itself uses for generated usernames.
 RESERVED_USERNAME_PREFIXES = ("google_", "facebook_", "telegram_", "guest_")
@@ -118,8 +119,13 @@ class UserService:
         password: Optional[str] = None,
         account_type: Optional[str] = None,
     ) -> User:
-        """Update user fields. Handles password hashing separately."""
+        """Update user fields. Handles password hashing separately.
+
+        A new password or role, or a deactivation, signs the user out everywhere:
+        an intruder must not keep a session that predates the change.
+        """
         previous_email = user.email
+        before = (user.account_type, user.is_active)
         for field, value in update_data.items():
             setattr(user, field, value)
         if user.email != previous_email:
@@ -128,6 +134,8 @@ class UserService:
             user.account_type = account_type
         if password:
             user.password_hash = hash_password(password)
+        if password or (user.account_type, user.is_active) != before:
+            end_all_sessions(self.db, user, reason=REVOKED_ACCOUNT_CHANGED)
         self.db.commit()
         self.db.refresh(user)
         return user
@@ -135,6 +143,7 @@ class UserService:
     def deactivate(self, user: User) -> User:
         """Soft-delete: set is_active to False."""
         user.is_active = False
+        end_all_sessions(self.db, user, reason=REVOKED_ACCOUNT_CHANGED)
         self.db.commit()
         self.db.refresh(user)
         return user

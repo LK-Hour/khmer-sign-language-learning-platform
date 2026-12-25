@@ -2,7 +2,7 @@
 OAuth Request/Response Schemas
 """
 
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from typing import Optional
 from datetime import datetime
 
@@ -16,7 +16,7 @@ class OAuthLoginRequest(BaseModel):
 
 class EmailLoginRequest(BaseModel):
     email: EmailStr
-    password: str
+    password: str = Field(max_length=256)
     remember_me: bool = False
 
 

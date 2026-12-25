@@ -33,21 +33,17 @@ from src.services.facebook_oauth_service import facebook_oauth_service
 from src.services.telegram_oauth_service import telegram_oauth_service
 from src.services.oauth_user_service import find_or_create_oauth_user, migrate_guest_progress_to_user
 from src.services.user_service import UserService
+from src.models.refresh_token import RefreshToken
 from src.models.user import User
-from src.utils.cookies import set_refresh_cookie
+from src.utils.cookies import set_session_cookie
 from src.utils.jwt_utils import create_access_token, verify_token
-from src.utils.password import verify_password
-from src.utils.refresh_tokens import create_refresh_token
+from src.utils.password import verify_password_or_dummy
+from src.utils.refresh_tokens import start_session
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/auth/login", tags=["auth"])
 
-# "Remember me" refresh-token lifetime. Admin sessions get a much shorter window than
-# student sessions: an admin account can change curriculum content and other users'
-# accounts, so a stolen/forgotten session on a shared device is higher-stakes.
-REMEMBER_ME_REFRESH_DAYS = 30
-REMEMBER_ME_REFRESH_DAYS_ADMIN = 3
 FRONTEND_URL = settings.frontend_url
 TELEGRAM_REDIRECT_PARAM = "redirect_to"
 
@@ -156,6 +152,30 @@ def _client_ip(request: Request) -> str | None:
     return request.client.host
 
 
+def _start_login_session(
+    db: Session,
+    user: User,
+    *,
+    provider: str,
+    request: Request,
+    remember_me: bool | None = None,
+) -> tuple[str, RefreshToken, str]:
+    """Every login goes through here, so every login gets the same session limits.
+
+    Returns the access token, the refresh-token record and its cookie value.
+    """
+    user.last_login_at = datetime.now(timezone.utc)
+    access_token = create_access_token(data={"sub": str(user.id), "provider": provider})
+    record, refresh_token = start_session(
+        db,
+        user,
+        remember_me=remember_me,
+        user_agent=request.headers.get("user-agent"),
+        last_ip=_client_ip(request),
+    )
+    return access_token, record, refresh_token
+
+
 def _auth_response_for_user(
     *,
     db: Session,
@@ -163,18 +183,12 @@ def _auth_response_for_user(
     provider: str,
     response: Response,
     request: Request,
-    refresh_days: int | None = None,
+    remember_me: bool | None = None,
 ) -> AuthTokenResponse:
-    user.last_login_at = datetime.now(timezone.utc)
-    access_token = create_access_token(data={"sub": str(user.id), "provider": provider})
-    refresh_token = create_refresh_token(
-        db,
-        user_id=user.id,
-        expires_in_days=refresh_days,
-        user_agent=request.headers.get("user-agent"),
-        last_ip=_client_ip(request),
+    access_token, record, refresh_token = _start_login_session(
+        db, user, provider=provider, request=request, remember_me=remember_me
     )
-    set_refresh_cookie(response, refresh_token, settings, max_age_days=refresh_days)
+    set_session_cookie(response, record, refresh_token)
     db.commit()
     return AuthTokenResponse(access_token=access_token, token_type="bearer", user=_user_response(user))
 
@@ -214,13 +228,8 @@ def telegram_widget_redirect(
             picture=user_info["picture"],
         )
 
-        user.last_login_at = datetime.now(timezone.utc)
-        access_token = create_access_token(data={"sub": str(user.id), "provider": "telegram"})
-        refresh_token = create_refresh_token(
-            db,
-            user_id=user.id,
-            user_agent=request.headers.get("user-agent"),
-            last_ip=_client_ip(request),
+        access_token, record, refresh_token = _start_login_session(
+            db, user, provider="telegram", request=request
         )
         db.commit()
 
@@ -233,7 +242,7 @@ def telegram_widget_redirect(
             "provider": "telegram",
         }
         response = _redirect_with_params(redirect_url, redirect_params)
-        set_refresh_cookie(response, refresh_token, settings)
+        set_session_cookie(response, record, refresh_token)
         return response
     except ValueError as e:
         return _redirect_with_params(redirect_url, {"error": str(e)})
@@ -443,26 +452,19 @@ def email_login(
     """Email/password login. Body: {"email": "...", "password": "..."}"""
     svc = UserService(db)
     user = svc.get_by_email(body.email, active_only=True)
-    if not user or not user.password_hash:
+    password_hash = user.password_hash if user else None
+    # One check and one answer for every failure: a wrong password, an unknown
+    # email and an account without a password must look and time the same.
+    if not verify_password_or_dummy(body.password, password_hash) or user is None:
         raise HTTPException(status_code=401, detail="Invalid credentials")
 
-    if not verify_password(body.password, user.password_hash):
-        raise HTTPException(status_code=401, detail="Invalid credentials")
-
-    refresh_days = None
-    if body.remember_me:
-        refresh_days = (
-            REMEMBER_ME_REFRESH_DAYS_ADMIN
-            if user.account_type == "admin"
-            else REMEMBER_ME_REFRESH_DAYS
-        )
     return _auth_response_for_user(
         db=db,
         user=user,
         provider="email",
         response=response,
         request=request,
-        refresh_days=refresh_days,
+        remember_me=body.remember_me,
     )
 
 

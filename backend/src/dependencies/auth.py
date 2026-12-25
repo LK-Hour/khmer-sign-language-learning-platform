@@ -23,7 +23,12 @@ def user_from_access_token(db: Session, token: str) -> User | None:
         uid = uuid.UUID(str(payload.get("sub")))
     except (HTTPException, ValueError):
         return None
-    return db.query(User).filter(User.id == uid, User.is_active.is_(True)).first()
+    user = db.query(User).filter(User.id == uid, User.is_active.is_(True)).first()
+    if user is None or user.tokens_valid_after is None:
+        return user
+    # Tokens from before this check existed have no issue time: refuse them too.
+    issued_at = payload.get("iat") or 0
+    return user if issued_at >= user.tokens_valid_after.timestamp() else None
 
 
 def get_optional_user(

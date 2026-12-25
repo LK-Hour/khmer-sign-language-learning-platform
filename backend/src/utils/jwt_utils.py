@@ -28,7 +28,9 @@ def create_access_token(
             minutes=settings.access_token_expire_minutes
         )
     
-    to_encode.update({"exp": expire})
+    # Fractions of a second matter: a login right after a password change must
+    # count as newer than the change (see User.tokens_valid_after).
+    to_encode.update({"exp": expire, "iat": datetime.now(timezone.utc).timestamp()})
     
     try:
         encoded_jwt = jwt.encode(
