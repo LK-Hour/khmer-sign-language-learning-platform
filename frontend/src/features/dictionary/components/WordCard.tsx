@@ -103,7 +103,7 @@ const WordCard = forwardRef<HTMLDivElement, WordCardProps>(function WordCard(
             aria-hidden
             sx={{
               px: 2,
-              fontSize: { xs: 30, md: 36 },
+              fontSize: { xs: KslFontSizes["2xl"], md: KslFontSizes["3xl"] },
               fontWeight: 600,
               lineHeight: 1.3,
               textAlign: "center",
@@ -133,7 +133,7 @@ const WordCard = forwardRef<HTMLDivElement, WordCardProps>(function WordCard(
                 width: "100%",
                 height: "100%",
                 objectFit: "cover",
-                background: "#000",
+                background: KslColors.black,
               }}
             />
           ) : null}
@@ -161,7 +161,7 @@ const WordCard = forwardRef<HTMLDivElement, WordCardProps>(function WordCard(
                     boxShadow: "0 2px 8px rgba(20, 40, 76, 0.16)",
                   }}
                 >
-                  <PlayArrowRoundedIcon sx={{ fontSize: 22 }} />
+                  <PlayArrowRoundedIcon sx={{ fontSize: KslFontSizes.lgPlus }} />
                 </Stack>
               </motion.span>
             ) : null}

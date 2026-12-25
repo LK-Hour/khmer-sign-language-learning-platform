@@ -34,6 +34,7 @@ import RowActionsMenu from "../components/shared/RowActionsMenu";
 import { useTranslation } from "@/i18n/useTranslation";
 
 // ---------------------------------------------------------------------------
+import { KslFontSizes } from "@/theme/theme";
 // Helpers
 // ---------------------------------------------------------------------------
 
@@ -355,7 +356,7 @@ export default function CurriculumTablePage({
           id: "chapter",
           label: t("ADMIN.CHAPTER"),
           render: (row) => (
-            <Typography sx={{ fontSize: "0.8125rem", color: "text.secondary" }}>
+            <Typography sx={{ fontSize: KslFontSizes.xsPlus, color: "text.secondary" }}>
               {getChapterName(row as AdminLesson)}
             </Typography>
           ),

@@ -63,7 +63,7 @@ export default function SentenceSampleList({ sentences }: SentenceSampleListProp
             sx={{
               color: KslColors.textPrimary,
               fontFamily: fontFamilies.sans,
-              fontSize: { xs: 26, md: 36 },
+              fontSize: { xs: 26, md: KslFontSizes["3xl"] },
               fontWeight: 700,
               letterSpacing: "-0.04em",
               lineHeight: 1.1,

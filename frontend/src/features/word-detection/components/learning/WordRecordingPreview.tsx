@@ -12,7 +12,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useEffect, useMemo, useState } from "react";
-import { KslColors, KslFontSizes } from "@/theme/theme";
+import { KslColors, KslFontSizes, KslRadii } from "@/theme/theme";
 import { useTranslation } from "@/i18n/useTranslation";
 
 type WordRecordingPreviewProps = {
@@ -67,7 +67,7 @@ export default function WordRecordingPreview({
     open={open} 
     scroll="paper"
     onClose={isUploading ? undefined : handleDiscard} 
-    sx={{ "& .MuiDialog-paper": { borderRadius: "12px" }, pb: 0, mb:0 }}>
+    sx={{ "& .MuiDialog-paper": { borderRadius: `${KslRadii.button}px` }, pb: 0, mb:0 }}>
       <DialogTitle>{t("DONATION.REVIEW_TITLE")}</DialogTitle>
       <DialogContent
       sx={{
@@ -88,7 +88,7 @@ export default function WordRecordingPreview({
               style={{
                 width: "100%",
                 background: "#a1f8ab",
-                borderRadius: "8px",
+                borderRadius: `${KslRadii.sm}px`,
               }}
             />
           ) : null}
@@ -135,7 +135,7 @@ export default function WordRecordingPreview({
           color="inherit" 
           onClick={handleDiscard} 
           disabled={isUploading} 
-          sx={{ bgcolor: "grey.300", "&:hover": { bgcolor: "grey.500" }, borderRadius: "8px" }}
+          sx={{ bgcolor: "grey.300", "&:hover": { bgcolor: "grey.500" }, borderRadius: `${KslRadii.sm}px` }}
         >
           {t("DONATION.DISCARD")}
         </Button>
@@ -144,7 +144,7 @@ export default function WordRecordingPreview({
           loading={isUploading}
           onClick={handleUpload}
           disabled={!videoBlob}
-          sx={{ borderRadius: "8px" }}
+          sx={{ borderRadius: `${KslRadii.sm}px` }}
         >
           {t("DONATION.DONATE")}
         </Button>

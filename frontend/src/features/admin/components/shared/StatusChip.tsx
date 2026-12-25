@@ -6,6 +6,7 @@ import type { SxProps, Theme } from "@mui/material/styles";
 import type { TranslationKey } from "@/i18n/translations";
 import { statusTone, type StatusTone } from "../../theme/tones";
 import { useTranslation } from "@/i18n/useTranslation";
+import { KslFontSizes, KslRadii } from "@/theme/theme";
 
 export type StatusVariant = "published" | "draft" | "active" | "inactive" | "pending";
 
@@ -40,9 +41,9 @@ export default function StatusChip({ variant, label, sx }: StatusChipProps) {
       sx={[
         (theme) => ({
           ...statusTone(theme, STATUS_TONES[variant]),
-          borderRadius: "6px",
+          borderRadius: `${KslRadii.xs}px`,
           fontWeight: 700,
-          fontSize: "0.75rem",
+          fontSize: KslFontSizes.xs,
           height: 24,
         }),
         ...(Array.isArray(sx) ? sx : [sx]),

@@ -428,7 +428,7 @@ function UnitTrackCard<
               alignItems: "center",
               bgcolor: locked ? "rgba(101,116,110,0.14)" : KslColors.primary,
               borderRadius: "50%",
-              color: locked ? KslColors.locked : "#fff",
+              color: locked ? KslColors.locked : KslColors.white,
               height: 34,
               justifyContent: "center",
               width: 34,

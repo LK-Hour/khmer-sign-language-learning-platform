@@ -1,5 +1,6 @@
 "use client";
 
+import { KslFontSizes, KslRadii } from "@/theme/theme";
 import Search from "@mui/icons-material/Search";
 import {
   Alert,
@@ -297,7 +298,7 @@ export default function AdminUserManager({ roleFilter }: AdminUserManagerProps) 
             input: {
               startAdornment: (
                 <InputAdornment position="start">
-                  <Search sx={{ fontSize: 18, color: "text.secondary" }} />
+                  <Search sx={{ fontSize: KslFontSizes.mdPlus, color: "text.secondary" }} />
                 </InputAdornment>
               ),
             },
@@ -385,7 +386,7 @@ export default function AdminUserManager({ roleFilter }: AdminUserManagerProps) 
                     >
                       <TableCell>
                         <Typography
-                          sx={{ fontWeight: 600, fontSize: "0.875rem" }}
+                          sx={{ fontWeight: 600, fontSize: KslFontSizes.sm }}
                         >
                           {user.display_name}
                         </Typography>
@@ -398,8 +399,8 @@ export default function AdminUserManager({ roleFilter }: AdminUserManagerProps) 
                           sx={{
                             textTransform: "capitalize",
                             fontWeight: 700,
-                            fontSize: "0.75rem",
-                            borderRadius: "6px",
+                            fontSize: KslFontSizes.xs,
+                            borderRadius: `${KslRadii.xs}px`,
                           }}
                         />
                       </TableCell>

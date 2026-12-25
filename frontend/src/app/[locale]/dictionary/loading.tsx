@@ -23,7 +23,7 @@ function TileGridSkeleton({ count }: { count: number }) {
         <Skeleton
           key={index}
           variant="rounded"
-          sx={{ aspectRatio: "1 / 1", height: "auto", borderRadius: "14px" }}
+          sx={{ aspectRatio: "1 / 1", height: "auto", borderRadius: `${KslRadii.xl}px` }}
         />
       ))}
     </Box>
@@ -52,11 +52,11 @@ export default function DictionaryListLoading() {
             <Skeleton width={80} height={20} />
           </Stack>
           <Skeleton variant="rounded" height={56} sx={{ borderRadius: `${KslRadii.button}px` }} />
-          <Skeleton variant="rounded" width={260} height={48} sx={{ borderRadius: "999px" }} />
+          <Skeleton variant="rounded" width={260} height={48} sx={{ borderRadius: `${KslRadii.pill}px` }} />
 
           <Stack direction="row" spacing={1} sx={{ py: 1.5, borderBottom: `1px solid ${KslColors.border}` }}>
             {[72, 120, 96, 120, 128, 88].map((width, index) => (
-              <Skeleton key={index} variant="rounded" width={width} height={34} sx={{ borderRadius: "999px" }} />
+              <Skeleton key={index} variant="rounded" width={width} height={34} sx={{ borderRadius: `${KslRadii.pill}px` }} />
             ))}
           </Stack>
 

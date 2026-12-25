@@ -1,5 +1,6 @@
 import type { Theme } from "@mui/material/styles";
 import type { ApexOptions } from "apexcharts";
+import { KslFontSizes } from "@/theme/theme";
 
 /**
  * Shared ApexCharts options. Label colors come from the theme so axes and legends stay
@@ -23,7 +24,7 @@ export function getBaseChartOptions(theme: Theme): ApexOptions {
     },
     tooltip: {
       theme: "dark",
-      style: { fontSize: "12px" },
+      style: { fontSize: `${KslFontSizes.xs}px` },
       x: { show: true },
       marker: { show: true },
     },
@@ -31,13 +32,13 @@ export function getBaseChartOptions(theme: Theme): ApexOptions {
     xaxis: {
       axisBorder: { show: false },
       axisTicks: { show: false },
-      labels: { style: { fontSize: "11px", colors: axisLabel } },
+      labels: { style: { fontSize: `${KslFontSizes["2xs"]}px`, colors: axisLabel } },
     },
     yaxis: {
-      labels: { style: { fontSize: "11px", colors: axisLabel } },
+      labels: { style: { fontSize: `${KslFontSizes["2xs"]}px`, colors: axisLabel } },
     },
     legend: {
-      fontSize: "13px",
+      fontSize: `${KslFontSizes.xsPlus}px`,
       fontWeight: 500,
       labels: { colors: text.secondary },
       itemMargin: { horizontal: 12 },

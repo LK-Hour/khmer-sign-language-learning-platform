@@ -3,6 +3,7 @@ import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { PageContainer } from "@/components/layout";
+import { KslFontSizes } from "@/theme/theme";
 
 const ERROR_404_IMAGE = "/assets/error-404.svg";
 
@@ -57,7 +58,7 @@ export default function NotFoundView({
           component="h1"
           variant="h4"
           sx={{
-            fontSize: { xs: "1.5rem", sm: "1.75rem", md: "2.125rem" },
+            fontSize: { xs: KslFontSizes.xl, sm: "1.75rem", md: "2.125rem" },
             lineHeight: 1.2,
           }}
         >
@@ -69,7 +70,7 @@ export default function NotFoundView({
             width: "100%",
             maxWidth: 420,
             px: { xs: 0.5, sm: 0 },
-            fontSize: { xs: "0.9375rem", sm: "1rem" },
+            fontSize: { xs: KslFontSizes.smPlus, sm: KslFontSizes.md },
             lineHeight: 1.6,
             wordBreak: "break-word",
           }}
@@ -84,7 +85,7 @@ export default function NotFoundView({
             minWidth: { xs: "100%", sm: 160 },
             maxWidth: { xs: "100%", sm: 280 },
             py: { xs: 1.25, sm: 1 },
-            fontSize: { xs: "0.9375rem", sm: "1rem" },
+            fontSize: { xs: KslFontSizes.smPlus, sm: KslFontSizes.md },
           }}
         >
           {goHomeLabel}

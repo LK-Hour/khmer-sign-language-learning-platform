@@ -572,8 +572,8 @@ function WelcomePanel() {
         sx={{
           color: colors.navy,
           fontSize: {
-            xs: 20,
-            md: 24,
+            xs: KslFontSizes.lg,
+            md: KslFontSizes.xl,
             xl: 32,
           },
           fontWeight: 700,

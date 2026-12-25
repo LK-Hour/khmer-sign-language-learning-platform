@@ -4,6 +4,7 @@ import { Box, Divider, Stack, Tooltip, Typography } from "@mui/material";
 import { alpha, useTheme } from "@mui/material/styles";
 import { motion, useReducedMotion } from "framer-motion";
 import { useState } from "react";
+import { KslRadii } from "@/theme/theme";
 
 export interface ProgressDonutProps {
   completed: number;
@@ -189,7 +190,7 @@ export default function ProgressDonut({
                 mx: -1,
                 px: 1,
                 py: 0.25,
-                borderRadius: "8px",
+                borderRadius: `${KslRadii.sm}px`,
                 transition: "background-color 0.2s ease",
                 bgcolor: hovered === row.id ? "action.hover" : "transparent",
               }}

@@ -16,6 +16,7 @@ import { NAV_CONFIG } from "./navConfig";
 import { primaryTint } from "../../theme/tones";
 import { useTranslation } from "@/i18n/useTranslation";
 import { useLocale } from "@/i18n/locale-context";
+import { KslFontSizes } from "@/theme/theme";
 
 interface SidebarProps {
   width: number;
@@ -77,7 +78,7 @@ export default function Sidebar({ width, collapsed = false, onToggleCollapse, on
                     "&:hover": { bgcolor: "action.hover" },
                   }}
                 >
-                  <ViewSidebarOutlinedIcon sx={{ fontSize: 16 }} />
+                  <ViewSidebarOutlinedIcon sx={{ fontSize: KslFontSizes.md }} />
                 </IconButton>
               </Tooltip>
             )}
@@ -115,7 +116,7 @@ export default function Sidebar({ width, collapsed = false, onToggleCollapse, on
                       }}
                     >
                       <ListItemIcon sx={{ minWidth: 0, color: "inherit" }}>
-                        <Icon sx={{ fontSize: 20 }} />
+                        <Icon sx={{ fontSize: KslFontSizes.lg }} />
                       </ListItemIcon>
                     </ListItemButton>
                   </Tooltip>
@@ -128,7 +129,7 @@ export default function Sidebar({ width, collapsed = false, onToggleCollapse, on
           <Box sx={{ display: "flex", justifyContent: "center", py: 2, borderTop: (theme) => `1px dashed ${theme.palette.divider}` }}>
             <Tooltip title={t("ADMIN.BACK_TO_SITE")} placement="right">
               <IconButton component={Link} href={`/${locale}`} size="small" sx={{ color: "text.secondary" }}>
-                <ArrowBackRoundedIcon sx={{ fontSize: 20 }} />
+                <ArrowBackRoundedIcon sx={{ fontSize: KslFontSizes.lg }} />
               </IconButton>
             </Tooltip>
           </Box>
@@ -142,7 +143,7 @@ export default function Sidebar({ width, collapsed = false, onToggleCollapse, on
             {onToggleCollapse && (
               <Tooltip title={t("ADMIN.COLLAPSE_SIDEBAR")}>
                 <IconButton onClick={onToggleCollapse} size="small">
-                  <MenuOpenRoundedIcon sx={{ fontSize: 20 }} />
+                  <MenuOpenRoundedIcon sx={{ fontSize: KslFontSizes.lg }} />
                 </IconButton>
               </Tooltip>
             )}

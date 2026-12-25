@@ -8,6 +8,7 @@ import { Box, Chip, Divider, Stack, Typography } from "@mui/material";
 import { useTranslation } from "@/i18n/useTranslation";
 
 import { fieldLabelSx, relationChipSx } from "./formStyles";
+import { KslFontSizes } from "@/theme/theme";
 
 interface RelationshipParent {
   /** What the parent is, e.g. "Unit". */
@@ -67,7 +68,7 @@ export default function RelationshipSection({
                   ...relationChipSx,
                   alignSelf: "flex-start",
                   bgcolor: "background.neutral",
-                  "& .MuiChip-icon": { fontSize: 16, ml: 1 },
+                  "& .MuiChip-icon": { fontSize: KslFontSizes.md, ml: 1 },
                 }}
               />
             ) : (

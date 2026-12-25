@@ -26,6 +26,7 @@ import type { Locale } from "@/i18n/config";
 import type { TranslationKey } from "@/i18n/translations";
 import { useTranslation } from "@/i18n/useTranslation";
 
+import { KslFontSizes, KslRadii } from "@/theme/theme";
 // ── Types ────────────────────────────────────────────────────────────────────
 
 export interface ContributionCardProps {
@@ -135,7 +136,7 @@ export default function ContributionCard({
         display: "flex",
         flexDirection: "column",
         p: 1.25,
-        borderRadius: "14px",
+        borderRadius: `${KslRadii.xl}px`,
         border: `1px solid ${theme.palette.divider}`,
         boxShadow: `0 1px 2px ${alpha(theme.palette.grey[500], 0.08)}`,
         transition: theme.transitions.create(["box-shadow", "transform"], {
@@ -169,7 +170,7 @@ export default function ContributionCard({
         sx={{
           position: "relative",
           aspectRatio: "16 / 9",
-          borderRadius: "10px",
+          borderRadius: `${KslRadii.md}px`,
           overflow: "hidden",
           bgcolor: "grey.900",
           cursor: canPlay ? "pointer" : "default",
@@ -209,7 +210,7 @@ export default function ContributionCard({
             }}
           >
             <VideocamOffOutlined />
-            <Typography sx={{ fontSize: "0.75rem" }}>{t("CONTRIBUTION.NO_VIDEO")}</Typography>
+            <Typography sx={{ fontSize: KslFontSizes.xs }}>{t("CONTRIBUTION.NO_VIDEO")}</Typography>
           </Stack>
         )}
 
@@ -244,7 +245,7 @@ export default function ContributionCard({
       <Stack sx={{ px: 0.5, pt: 1.5, flex: 1 }}>
         <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", mb: 1.25 }}>
           {duration !== null && (
-            <MetaPill icon={<AccessTimeRounded sx={{ fontSize: 13 }} />}>
+            <MetaPill icon={<AccessTimeRounded sx={{ fontSize: KslFontSizes.xsPlus }} />}>
               <span aria-label={t("CONTRIBUTION.VIDEO_DURATION")}>{formatDuration(duration)}</span>
             </MetaPill>
           )}
@@ -256,7 +257,7 @@ export default function ContributionCard({
         <Typography
           title={contribution.contributor_name}
           sx={{
-            fontSize: "0.9375rem",
+            fontSize: KslFontSizes.smPlus,
             fontWeight: 700,
             color: "text.primary",
             overflow: "hidden",
@@ -266,7 +267,7 @@ export default function ContributionCard({
         >
           {contribution.contributor_name}
         </Typography>
-        <Typography sx={{ fontSize: "0.75rem", color: "text.disabled", mt: 0.25 }}>
+        <Typography sx={{ fontSize: KslFontSizes.xs, color: "text.disabled", mt: 0.25 }}>
           {t("CONTRIBUTION.SUBMITTED_ON").replace(
             "{date}",
             formatDate(contribution.created_at, locale),
@@ -284,12 +285,12 @@ export default function ContributionCard({
             color="inherit"
             size="small"
             disabled={busy}
-            startIcon={<CloseRounded sx={{ fontSize: 16 }} />}
+            startIcon={<CloseRounded sx={{ fontSize: KslFontSizes.md }} />}
             onClick={() => onReject(contribution.id)}
             sx={(theme) => ({
               flex: 1,
               height: 36,
-              borderRadius: "8px",
+              borderRadius: `${KslRadii.sm}px`,
               textTransform: "none",
               fontWeight: 600,
               borderColor: theme.palette.divider,
@@ -309,12 +310,12 @@ export default function ContributionCard({
             size="small"
             disableElevation
             disabled={busy}
-            startIcon={<CheckRounded sx={{ fontSize: 16 }} />}
+            startIcon={<CheckRounded sx={{ fontSize: KslFontSizes.md }} />}
             onClick={() => onApprove(contribution.id)}
             sx={{
               flex: 1,
               height: 36,
-              borderRadius: "8px",
+              borderRadius: `${KslRadii.sm}px`,
               textTransform: "none",
               fontWeight: 600,
             }}
@@ -348,12 +349,12 @@ export default function ContributionCard({
             <Button
               size="small"
               color="inherit"
-              endIcon={<ArrowForwardRounded sx={{ fontSize: 15 }} />}
+              endIcon={<ArrowForwardRounded sx={{ fontSize: KslFontSizes.smPlus }} />}
               onClick={() => onDetails(contribution.id)}
               sx={{
                 textTransform: "none",
                 fontWeight: 600,
-                fontSize: "0.75rem",
+                fontSize: KslFontSizes.xs,
                 color: "text.secondary",
                 "&:hover": { color: "text.primary", bgcolor: "action.hover" },
               }}

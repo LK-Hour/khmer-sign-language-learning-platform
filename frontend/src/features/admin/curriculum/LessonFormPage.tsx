@@ -42,6 +42,7 @@ import type {
 import { publishAfterSave } from "./publishAfterSave";
 import { curriculumEditPath } from "./relatedItems";
 import { positiveIntegerMessage, requiredMessage, type Translate } from "../utils/validationMessages";
+import { KslFontSizes, KslRadii } from "@/theme/theme";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -381,13 +382,13 @@ export default function LessonFormPage({ track, entityId }: LessonFormPageProps)
       previewPanel={
         <Stack spacing={2}>
           <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
-            <Typography variant="h6" sx={{ fontSize: "1rem", fontWeight: 700 }}>
+            <Typography variant="h6" sx={{ fontSize: KslFontSizes.md, fontWeight: 700 }}>
               {t("FORM.MEDIA_PREVIEW")}
             </Typography>
             <Chip
               size="small"
               label={t("FORM.PREVIEW_BADGE")}
-              sx={{ borderRadius: "999px", fontWeight: 600, color: "text.secondary" }}
+              sx={{ borderRadius: `${KslRadii.button}px`, fontWeight: 600, color: "text.secondary" }}
             />
           </Stack>
           <Divider />

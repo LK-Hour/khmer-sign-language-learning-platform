@@ -6,7 +6,7 @@ import { PageContainer } from "@/components/layout";
 import { useTranslation } from "@/i18n/useTranslation";
 import { getLocalizedPair } from "@/i18n/localizedText";
 import { formatChapterBadge } from "@/features/shared/trackFormat";
-import { KslColors, KslFontSizes, KslLineHeights } from "@/theme/theme";
+import { KslColors, KslFontSizes, KslLineHeights, KslRadii } from "@/theme/theme";
 
 type FingerSpellingPageLayoutProps = {
   children: React.ReactNode;
@@ -100,7 +100,7 @@ export default function FingerSpellingPageLayout({
               sx={{
                 mt: 1,
                 p: 2,
-                borderRadius: "8px",
+                borderRadius: `${KslRadii.sm}px`,
                 bgcolor: KslColors.surface,
                 border: `1px solid ${KslColors.border}`,
               }}

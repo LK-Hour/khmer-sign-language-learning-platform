@@ -14,6 +14,7 @@ import {
 import type { UserResponse } from "../api/userAdminApi";
 import StatusChip from "../components/shared/StatusChip";
 import { useTranslation } from "@/i18n/useTranslation";
+import { KslFontSizes } from "@/theme/theme";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -70,7 +71,7 @@ export default function UserDetailPanel({
             <Typography sx={{ fontWeight: 700, color: "text.primary" }}>
               {user.display_name}
             </Typography>
-            <Typography sx={{ fontSize: "0.75rem", color: "text.secondary" }}>
+            <Typography sx={{ fontSize: KslFontSizes.xs, color: "text.secondary" }}>
               {user.email ?? t("USERS_ADMIN.NO_EMAIL")}
             </Typography>
           </Stack>
@@ -117,10 +118,10 @@ function DetailRow({ label, value }: { label: string; value: React.ReactNode }) 
         borderBottom: (t) => `1px dashed ${t.palette.divider}`,
       }}
     >
-      <Typography sx={{ fontSize: "0.75rem", color: "text.secondary" }}>
+      <Typography sx={{ fontSize: KslFontSizes.xs, color: "text.secondary" }}>
         {label}
       </Typography>
-      <Typography sx={{ fontSize: "0.75rem", textTransform: "capitalize", color: "text.primary" }}>
+      <Typography sx={{ fontSize: KslFontSizes.xs, textTransform: "capitalize", color: "text.primary" }}>
         {value}
       </Typography>
     </Stack>

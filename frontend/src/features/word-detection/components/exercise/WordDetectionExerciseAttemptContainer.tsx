@@ -18,7 +18,7 @@ import { motion } from "framer-motion";
 import { Icon } from "@iconify/react";
 import { ROUTES } from "@/constants/routes";
 import { MAIN_HEADER_HEIGHT } from "@/components/layout/header-nav";
-import { KslColors, KslFontSizes } from "@/theme/theme";
+import { KslColors, KslFontSizes, KslRadii } from "@/theme/theme";
 import { fontFamilies } from "@/theme/fonts";
 import { useTranslation } from "@/i18n/useTranslation";
 import { useAuthStore } from "@/store/auth.store";
@@ -314,14 +314,14 @@ export default function WordDetectionExerciseAttemptContainer({ unitId }: Props)
                     borderRadius: "50%",
                     border: `1.5px solid ${done ? KslColors.primary : KslColors.border}`,
                     bgcolor: done ? KslColors.primary : KslColors.surface,
-                    color: done ? "#fff" : KslColors.textSecondary,
+                    color: done ? KslColors.white : KslColors.textSecondary,
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
                     cursor: "pointer",
                     fontFamily: fontFamilies.english,
                     fontWeight: 800,
-                    fontSize: 12,
+                    fontSize: KslFontSizes.xs,
                     lineHeight: 1,
                     boxShadow: done ? `0 4px 12px ${KslColors.primary}33` : "none",
                     outline: "none",
@@ -352,7 +352,7 @@ export default function WordDetectionExerciseAttemptContainer({ unitId }: Props)
               gap: 0.35,
               px: 1.35,
               py: 0.65,
-              borderRadius: 999,
+              borderRadius: `${KslRadii.button}px`,
               bgcolor: allAnswered ? KslColors.primaryLight : KslColors.secondaryLighter,
               border: `1.5px solid ${allAnswered ? KslColors.primary : KslColors.secondary}`,
               flexShrink: 0,
@@ -362,7 +362,7 @@ export default function WordDetectionExerciseAttemptContainer({ unitId }: Props)
               sx={{
                 fontFamily: fontFamilies.english,
                 fontWeight: 800,
-                fontSize: { xs: 16, sm: 18 },
+                fontSize: { xs: KslFontSizes.md, sm: KslFontSizes.mdPlus },
                 lineHeight: 1,
                 color: allAnswered ? KslColors.primary : KslColors.secondary,
               }}
@@ -416,7 +416,7 @@ export default function WordDetectionExerciseAttemptContainer({ unitId }: Props)
                   {index + 1}
                 </Box>
                 <Typography
-                  sx={{ fontWeight: 600, fontSize: KslFontSizes.md, color: KslColors.textPrimary }}
+                  sx={{ fontWeight: 400, fontSize: KslFontSizes.md, color: KslColors.textPrimary }}
                 >
                   {questionText}
                 </Typography>

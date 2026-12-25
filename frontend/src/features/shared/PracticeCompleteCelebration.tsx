@@ -128,7 +128,7 @@ export default function PracticeCompleteCelebration({
             height: { xs: 64, md: 88 },
             borderRadius: "50%",
             bgcolor: KslColors.success,
-            color: "#fff",
+            color: KslColors.white,
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -142,7 +142,7 @@ export default function PracticeCompleteCelebration({
             component="span"
             sx={{
               display: "inline-flex",
-              fontSize: { xs: 30, md: 44 },
+              fontSize: { xs: KslFontSizes["2xl"], md: 44 },
               lineHeight: 0,
             }}
           >
@@ -162,7 +162,7 @@ export default function PracticeCompleteCelebration({
           m: 0,
           color: KslColors.primaryDark,
           fontFamily: fontFamilies.english,
-          fontSize: { xs: 26, md: 42 },
+          fontSize: { xs: 26, md: KslFontSizes["4xl"] },
           fontWeight: 800,
           letterSpacing: "-0.04em",
           textAlign: "center",
@@ -212,7 +212,7 @@ export default function PracticeCompleteCelebration({
           <Typography
             sx={{
               color: KslColors.primaryDark,
-              fontSize: { xs: 28, md: 42 },
+              fontSize: { xs: 28, md: KslFontSizes["4xl"] },
               fontWeight: 800,
               lineHeight: 1,
               letterSpacing: "-0.03em",

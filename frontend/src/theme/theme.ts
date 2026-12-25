@@ -21,6 +21,10 @@ export const KslPalette = {
     alert: "#FF4438",
     warning: "#FF4438",
     inProgress: "#f3b83f",
+    /** Tinted backgrounds behind error and warning content. */
+    errorLight: "#fdeceb",
+    errorLighter: "#fff5f4",
+    warningLight: "#fffbf0",
   },
   neutral: {
     text: "#14284C",
@@ -29,6 +33,27 @@ export const KslPalette = {
     card: "#ffffff",
     background: "#ffffff",
     border: "#d8e3df",
+    borderStrong: "#c9d3cf",
+    /** Grey fills for inactive controls, chips and empty states, darkest first. */
+    fill: "#eef3f1",
+    fillMuted: "#f2f5f4",
+    fillSubtle: "#f7f9f8",
+    /** Unfilled part of progress bars and rings. */
+    track: "#e6ecea",
+    white: "#ffffff",
+    black: "#000000",
+  },
+  /** Dark backdrops behind camera, video and hero media. */
+  media: {
+    cover: "#17202a",
+    video: "#0d1b2f",
+    hero: "#0a1628",
+  },
+  /** Colours of the hand/pose landmarks drawn over the camera feed. */
+  landmark: {
+    hand: "#21d07a",
+    pose: "#4dabf7",
+    point: "#ffffff",
   },
 } as const;
 
@@ -54,6 +79,19 @@ export const KslColors = {
   alert: KslPalette.status.alert,
   warning: KslPalette.status.warning,
   inProgress: KslPalette.status.inProgress,
+  errorLight: KslPalette.status.errorLight,
+  errorLighter: KslPalette.status.errorLighter,
+  warningLight: KslPalette.status.warningLight,
+  borderStrong: KslPalette.neutral.borderStrong,
+  fill: KslPalette.neutral.fill,
+  fillMuted: KslPalette.neutral.fillMuted,
+  fillSubtle: KslPalette.neutral.fillSubtle,
+  track: KslPalette.neutral.track,
+  white: KslPalette.neutral.white,
+  black: KslPalette.neutral.black,
+  mediaCover: KslPalette.media.cover,
+  mediaVideo: KslPalette.media.video,
+  mediaHero: KslPalette.media.hero,
   locked: KslPalette.neutral.disabled,
   // Backward-compatible aliases. Prefer surface/textPrimary/textSecondary in new code.
   card: KslPalette.neutral.card,
@@ -71,21 +109,35 @@ export const KslShadows = {
 } as const;
 
 export const KslRadii = {
+  // Generic scale: prefer these for new code.
+  xs: 6,
+  sm: 8,
+  md: 10,
+  lg: 12,
+  xl: 14,
+  "2xl": 16,
+  pill: 999,
+  // Named by use.
   card: 16,
   signImage: 36,
   wordCard: 8,
   headerBottom: 40,
   progress: 50,
-  button: 16,
-  showCard: "12px",
+  button: 12,
 } as const;
 
 /** Core text scale. Prefer these tokens over raw pixel values in sx props. */
 export const KslFontSizes = {
+  "2xs": 11,
   xs: 12,
+  /** In-between sizes already used across the app (13, 15, 18, 22px). */
+  xsPlus: 13,
   sm: 14,
+  smPlus: 15,
   md: 16,
+  mdPlus: 18,
   lg: 20,
+  lgPlus: 22,
   xl: 24,
   "2xl": 30,
   "3xl": 36,

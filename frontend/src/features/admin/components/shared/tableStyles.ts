@@ -1,4 +1,5 @@
 import { alpha, type SxProps, type Theme } from "@mui/material/styles";
+import { KslFontSizes } from "@/theme/theme";
 
 /**
  * Shared look for every admin table (DataTable and hand-built tables such as
@@ -11,7 +12,7 @@ export const tableHeadRowSx: SxProps<Theme> = {
     top: 0,
     zIndex: 2,
     py: 1.5,
-    fontSize: "0.6875rem",
+    fontSize: KslFontSizes["2xs"],
     fontWeight: 700,
     letterSpacing: "0.04em",
     textTransform: "uppercase",
@@ -28,14 +29,14 @@ export const tableBodyRowSx = (clickable: boolean): SxProps<Theme> => ({
   transition: (t) => t.transitions.create("background-color", { duration: 120 }),
   "& .MuiTableCell-body": {
     py: 1.75,
-    fontSize: "0.875rem",
-    borderBottom: (t) => `1px dashed ${t.palette.divider}`,
+    fontSize: KslFontSizes.sm,
+    borderBottom: (t) => `1px solid ${t.palette.divider}`,
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   },
-  // The footer already draws a separator, so the last row must not add a
-  // second one (that was the "double line" under the table).
+  // The footer draws the dashed end-of-table separator, so the last row
+  // must not add a second line.
   "&:last-of-type .MuiTableCell-body": { borderBottom: "none" },
   "&:hover": { bgcolor: (t) => alpha(t.palette.text.secondary, 0.06) },
   "&.Mui-selected, &.Mui-selected:hover": {
@@ -55,7 +56,7 @@ export const tableActionsCellSx: SxProps<Theme> = {
 };
 
 export const tableFooterSx: SxProps<Theme> = {
-  borderTop: (t) => `1px solid ${t.palette.divider}`,
+  borderTop: (t) => `1px dashed ${t.palette.divider}`,
   "& .MuiTablePagination-toolbar": { minHeight: 52 },
 };
 

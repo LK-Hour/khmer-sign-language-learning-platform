@@ -10,6 +10,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useTranslation } from "@/i18n/useTranslation";
+import { KslRadii } from "@/theme/theme";
 
 export interface ConfirmDialogProps {
   open: boolean;
@@ -50,7 +51,7 @@ export default function ConfirmDialog({
         },
         paper: {
           sx: {
-            borderRadius: "16px",
+            borderRadius: `${KslRadii["2xl"]}px`,
           },
         },
       }}

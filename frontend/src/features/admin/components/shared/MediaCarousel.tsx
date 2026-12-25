@@ -10,6 +10,7 @@ import type { MediaResponse } from "../../api/mediaAdminApi";
 import { useTranslation } from "@/i18n/useTranslation";
 
 // ── Types ────────────────────────────────────────────────────────────────────
+import { KslRadii, KslFontSizes } from "@/theme/theme";
 
 export interface MediaCarouselProps {
   /** Array of media items to cycle through. */
@@ -73,7 +74,7 @@ export function MediaCarousel({
           justifyContent: "center",
           minHeight: 160,
           maxHeight,
-          borderRadius: "12px",
+          borderRadius: `${KslRadii.button}px`,
           overflow: "hidden",
           bgcolor: "background.neutral",
           border: "1px solid",
@@ -152,7 +153,7 @@ export function MediaCarousel({
           sx={{
             px: 1.25,
             py: 0.5,
-            borderRadius: "8px",
+            borderRadius: `${KslRadii.sm}px`,
             bgcolor: "background.neutral",
             fontWeight: 700,
             fontVariantNumeric: "tabular-nums",
@@ -167,12 +168,12 @@ export function MediaCarousel({
             maxWidth: 180,
             px: 1.25,
             py: 0.5,
-            borderRadius: "8px",
+            borderRadius: `${KslRadii.sm}px`,
             border: "1px solid",
             borderColor: "divider",
             bgcolor: "background.neutral",
             fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-            fontSize: "0.6875rem",
+            fontSize: KslFontSizes["2xs"],
             overflow: "hidden",
             textOverflow: "ellipsis",
             whiteSpace: "nowrap",

@@ -4,6 +4,7 @@ import { Box } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import type { ApexOptions } from "apexcharts";
 import dynamic from "next/dynamic";
+import { KslFontSizes } from "@/theme/theme";
 
 const Chart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
@@ -42,7 +43,7 @@ export default function DonutChart({
             total: {
               show: true,
               label: "Completed",
-              fontSize: "14px",
+              fontSize: `${KslFontSizes.sm}px`,
               color: text.secondary,
               formatter: (w) => {
                 const total = w.globals.seriesTotals[0] ?? 0;
@@ -55,7 +56,7 @@ export default function DonutChart({
     },
     legend: {
       position: "bottom",
-      fontSize: "13px",
+      fontSize: `${KslFontSizes.xsPlus}px`,
       fontWeight: 500,
       labels: { colors: text.secondary },
       itemMargin: { horizontal: 12 },
@@ -66,7 +67,7 @@ export default function DonutChart({
     },
     tooltip: {
       theme: "dark",
-      style: { fontSize: "12px" },
+      style: { fontSize: `${KslFontSizes.xs}px` },
       y: {
         formatter: (val: number) => `${val.toFixed(1)}%`,
       },

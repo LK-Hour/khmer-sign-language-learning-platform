@@ -1,5 +1,6 @@
 "use client";
 
+import { KslFontSizes, KslRadii } from "@/theme/theme";
 import LoadError, { loadErrorState } from "../components/shared/LoadError";
 import {
   Alert,
@@ -191,7 +192,7 @@ export default function ContributionCardGrid({ wordId }: ContributionCardGridPro
         <Grid container spacing={2.5}>
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <Grid key={i} size={{ xs: 12, sm: 6, md: 4 }}>
-              <Skeleton variant="rounded" height={320} sx={{ borderRadius: "14px" }} />
+              <Skeleton variant="rounded" height={320} sx={{ borderRadius: `${KslRadii.xl}px` }} />
             </Grid>
           ))}
         </Grid>
@@ -216,7 +217,7 @@ export default function ContributionCardGrid({ wordId }: ContributionCardGridPro
         sx={(theme) => ({
           mb: 3,
           p: 1.5,
-          borderRadius: "14px",
+          borderRadius: `${KslRadii.xl}px`,
           border: `1px solid ${theme.palette.divider}`,
           boxShadow: "none",
           display: "flex",
@@ -234,7 +235,7 @@ export default function ContributionCardGrid({ wordId }: ContributionCardGridPro
             flexWrap: "wrap",
             gap: 0.5,
             p: 0.5,
-            borderRadius: "10px",
+            borderRadius: `${KslRadii.md}px`,
             bgcolor: "background.neutral",
             border: `1px solid ${theme.palette.divider}`,
             alignSelf: { xs: "flex-start", md: "center" },
@@ -252,8 +253,8 @@ export default function ContributionCardGrid({ wordId }: ContributionCardGridPro
                   gap: 1,
                   height: 32,
                   px: 1.5,
-                  borderRadius: "8px",
-                  fontSize: "0.8125rem",
+                  borderRadius: `${KslRadii.sm}px`,
+                  fontSize: KslFontSizes.xsPlus,
                   fontWeight: active ? 700 : 500,
                   color: active ? "text.primary" : "text.secondary",
                   bgcolor: active ? "background.paper" : "transparent",
@@ -278,8 +279,8 @@ export default function ContributionCardGrid({ wordId }: ContributionCardGridPro
                       minWidth: 20,
                       height: 18,
                       px: 0.625,
-                      borderRadius: "6px",
-                      fontSize: "0.6875rem",
+                      borderRadius: `${KslRadii.xs}px`,
+                      fontSize: KslFontSizes["2xs"],
                       fontWeight: 700,
                       lineHeight: "18px",
                       textAlign: "center",

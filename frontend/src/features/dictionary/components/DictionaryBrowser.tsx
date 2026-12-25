@@ -558,7 +558,7 @@ export default function DictionaryBrowser({
             <Typography
               component="h1"
               sx={{
-                fontSize: { xs: 30, md: 36 },
+                fontSize: { xs: KslFontSizes["2xl"], md: KslFontSizes["3xl"] },
                 fontWeight: 700,
                 lineHeight: 1.2,
                 color: KslColors.textPrimary,
@@ -650,7 +650,7 @@ export default function DictionaryBrowser({
                               display: { xs: "none", md: "inline-flex" },
                               px: 1,
                               py: 0.25,
-                              borderRadius: "6px",
+                              borderRadius: `${KslRadii.xs}px`,
                               border: `1px solid ${KslColors.border}`,
                               fontFamily: "inherit",
                               fontSize: KslFontSizes.xs,

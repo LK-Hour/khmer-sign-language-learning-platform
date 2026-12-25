@@ -8,7 +8,7 @@ import { forwardRef } from "react";
 
 import { ROUTES } from "@/constants/routes";
 import { useTranslation } from "@/i18n/useTranslation";
-import { KslColors, KslFontSizes, KslPalette } from "@/theme/theme";
+import { KslColors, KslFontSizes, KslPalette, KslRadii } from "@/theme/theme";
 
 import type { DictionaryWord } from "../types";
 import { gridItem, springSnappy } from "./dictionaryMotion";
@@ -27,7 +27,7 @@ function SignPreview({ word }: { word: DictionaryWord }) {
           position: "relative",
           width: 148,
           height: 148,
-          borderRadius: "12px",
+          borderRadius: `${KslRadii.button}px`,
           overflow: "hidden",
           bgcolor: KslPalette.primary.lighter,
         }}
@@ -70,7 +70,7 @@ const CharacterTile = forwardRef<HTMLDivElement, CharacterTileProps>(
               bgcolor: "background.paper",
               color: KslColors.textPrimary,
               border: `1px solid ${KslColors.border}`,
-              borderRadius: "16px",
+              borderRadius: `${KslRadii["2xl"]}px`,
               boxShadow: "0 12px 32px rgba(20, 40, 76, 0.18)",
               p: 1,
             },
@@ -98,7 +98,7 @@ const CharacterTile = forwardRef<HTMLDivElement, CharacterTileProps>(
               flexDirection: "column",
               gap: 0.25,
               px: 0.5,
-              borderRadius: "14px",
+              borderRadius: `${KslRadii.xl}px`,
               border: `1px solid ${current ? KslColors.primary : KslColors.border}`,
               bgcolor: current ? KslPalette.primary.light : "background.paper",
               transition: "border-color 0.2s, background-color 0.2s, box-shadow 0.2s",

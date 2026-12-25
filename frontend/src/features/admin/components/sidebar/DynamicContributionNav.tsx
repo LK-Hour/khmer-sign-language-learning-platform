@@ -14,6 +14,7 @@ import type { NavTreeNodeConfig } from "./navTypes";
 import NavTreeItem from "./NavTreeItem";
 import { pillLeft } from "./treeGeometry";
 import { useTranslation } from "@/i18n/useTranslation";
+import { KslFontSizes } from "@/theme/theme";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -143,7 +144,7 @@ export default function DynamicContributionNav({
         <Alert
           severity="error"
           variant="outlined"
-          sx={{ fontSize: "0.75rem", py: 0.5 }}
+          sx={{ fontSize: KslFontSizes.xs, py: 0.5 }}
           action={
             <Button size="small" onClick={fetchTree}>
               {t("BUTTON.RETRY")}

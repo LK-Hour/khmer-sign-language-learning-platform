@@ -10,6 +10,7 @@ import {
   Typography,
 } from "@mui/material";
 import type { ReactNode } from "react";
+import { KslFontSizes } from "@/theme/theme";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -62,7 +63,7 @@ export default function PreviewDrawer({
               {title}
             </Typography>
             {subtitle && (
-              <Typography sx={{ fontSize: "0.75rem", color: "text.secondary" }}>
+              <Typography sx={{ fontSize: KslFontSizes.xs, color: "text.secondary" }}>
                 {subtitle}
               </Typography>
             )}
@@ -103,11 +104,11 @@ export default function PreviewDrawer({
                 borderBottom: (t) => `1px dashed ${t.palette.divider}`,
               }}
             >
-              <Typography sx={{ fontSize: "0.75rem", color: "text.secondary", flexShrink: 0 }}>
+              <Typography sx={{ fontSize: KslFontSizes.xs, color: "text.secondary", flexShrink: 0 }}>
                 {field.label}
               </Typography>
               {typeof field.value === "string" || typeof field.value === "number" ? (
-                <Typography sx={{ fontSize: "0.8125rem", color: "text.primary", textAlign: "right" }}>
+                <Typography sx={{ fontSize: KslFontSizes.xsPlus, color: "text.primary", textAlign: "right" }}>
                   {field.value}
                 </Typography>
               ) : (

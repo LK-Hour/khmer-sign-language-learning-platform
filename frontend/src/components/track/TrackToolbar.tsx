@@ -225,7 +225,7 @@ export default function TrackToolbar({
                   label={option.label}
                   sx={{
                     mx: 0,
-                    borderRadius: "8px",
+                    borderRadius: `${KslRadii.sm}px`,
                     "&:hover": { bgcolor: KslPalette.primary.lighter },
                     "& .MuiFormControlLabel-label": {
                       fontSize: KslFontSizes.sm,

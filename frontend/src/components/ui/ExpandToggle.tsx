@@ -3,7 +3,7 @@
 import AddIcon from "@mui/icons-material/Add";
 import RemoveIcon from "@mui/icons-material/Remove";
 import IconButton from "@mui/material/IconButton";
-import { KslColors } from "@/theme/theme";
+import { KslColors, KslFontSizes } from "@/theme/theme";
 import { useTranslation } from "@/i18n/useTranslation";
 
 type ExpandToggleProps = {
@@ -44,9 +44,9 @@ export default function ExpandToggle({
       }}
     >
       {expanded ? (
-        <RemoveIcon sx={{ fontSize: 22 }} />
+        <RemoveIcon sx={{ fontSize: KslFontSizes.lgPlus }} />
       ) : (
-        <AddIcon sx={{ fontSize: 22 }} />
+        <AddIcon sx={{ fontSize: KslFontSizes.lgPlus }} />
       )}
     </IconButton>
   );

@@ -6,6 +6,7 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { PageContainer } from "@/components/layout";
 import { useTranslation } from "@/i18n/useTranslation";
+import { KslFontSizes } from "@/theme/theme";
 
 const LOST_CONNECTION_IMAGE = "/assets/lost-data-connection.svg";
 
@@ -56,7 +57,7 @@ export default function LostDatabaseConnectionView({ onRetry }: LostDatabaseConn
           component="h1"
           variant="h4"
           sx={{
-            fontSize: { xs: "1.5rem", sm: "1.75rem", md: "2.125rem" },
+            fontSize: { xs: KslFontSizes.xl, sm: "1.75rem", md: "2.125rem" },
             lineHeight: 1.2,
           }}
         >
@@ -68,7 +69,7 @@ export default function LostDatabaseConnectionView({ onRetry }: LostDatabaseConn
             width: "100%",
             maxWidth: 420,
             px: { xs: 0.5, sm: 0 },
-            fontSize: { xs: "0.9375rem", sm: "1rem" },
+            fontSize: { xs: KslFontSizes.smPlus, sm: KslFontSizes.md },
             lineHeight: 1.6,
             wordBreak: "break-word",
           }}
@@ -84,7 +85,7 @@ export default function LostDatabaseConnectionView({ onRetry }: LostDatabaseConn
               minWidth: { xs: "100%", sm: 150 },
               maxWidth: { xs: "100%", sm: 180 },
               py: { xs: 1.25, sm: 1 },
-              fontSize: { xs: "0.9375rem", sm: "1rem" },
+              fontSize: { xs: KslFontSizes.smPlus, sm: KslFontSizes.md },
             }}
           >
             {t("BUTTON.TRY_AGAIN")}
@@ -98,7 +99,7 @@ export default function LostDatabaseConnectionView({ onRetry }: LostDatabaseConn
             minWidth: { xs: "100%", sm: 150 },
             maxWidth: { xs: "100%", sm: 180 },
             py: { xs: 1.25, sm: 1 },
-            fontSize: { xs: "0.9375rem", sm: "1rem" },
+            fontSize: { xs: KslFontSizes.smPlus, sm: KslFontSizes.md },
           }}
         >
           {t("BUTTON.GO_HOME")}

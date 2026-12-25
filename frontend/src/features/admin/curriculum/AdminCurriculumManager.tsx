@@ -39,6 +39,7 @@ import StatusChip from "../components/shared/StatusChip";
 import ConfirmDialog from "../components/shared/ConfirmDialog";
 import { useAdminEntityTab, useAdminTrack } from "../store/adminUi.store";
 
+import { KslFontSizes } from "@/theme/theme";
 export default function AdminCurriculumManager() {
   const { t, entityActionLabel, quotedConfirmMessage } = useTranslation();
   const router = useRouter();
@@ -237,7 +238,7 @@ export default function AdminCurriculumManager() {
         id: "parent",
         label: parentLabel,
         render: (row) => (
-          <Typography sx={{ fontSize: "0.8125rem", color: "text.secondary" }}>
+          <Typography sx={{ fontSize: KslFontSizes.xsPlus, color: "text.secondary" }}>
             {parentName(row)}
           </Typography>
         ),

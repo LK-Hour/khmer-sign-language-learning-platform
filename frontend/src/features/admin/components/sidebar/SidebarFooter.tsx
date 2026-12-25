@@ -5,6 +5,7 @@ import { Box, Typography } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { useTranslation } from "@/i18n/useTranslation";
 import { useLocale } from "@/i18n/locale-context";
+import { KslFontSizes } from "@/theme/theme";
 
 export default function SidebarFooter() {
   const { t } = useTranslation();
@@ -27,7 +28,7 @@ export default function SidebarFooter() {
           "&:hover": { bgcolor: "action.hover", color: "text.primary" },
         }}
       >
-        <ArrowBackIcon sx={{ fontSize: 18 }} />
+        <ArrowBackIcon sx={{ fontSize: KslFontSizes.mdPlus }} />
         <Typography variant="body2" sx={{ fontWeight: 500 }}>
           {t("ADMIN.BACK_TO_SITE")}
         </Typography>

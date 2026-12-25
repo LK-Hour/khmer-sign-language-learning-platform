@@ -19,6 +19,7 @@ import * as mediaApi from "../api/mediaAdminApi";
 import { useLocale } from "@/i18n/locale-context";
 import { useTranslation } from "@/i18n/useTranslation";
 import type { Translate } from "../utils/validationMessages";
+import { KslRadii } from "@/theme/theme";
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -210,7 +211,7 @@ export default function MediaUploadPage() {
             sx={{
               border: "2px dashed",
               borderColor: form.errors.file || fileError ? "error.main" : "divider",
-              borderRadius: "12px",
+              borderRadius: `${KslRadii.button}px`,
               p: 4,
               textAlign: "center",
               cursor: uploading ? "not-allowed" : "pointer",

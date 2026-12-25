@@ -239,7 +239,7 @@ export default function SentenceSpellingPracticeView({
             sx={{
               color: KslColors.textPrimary,
               fontFamily: fontFamilies.khmer,
-              fontSize: { xs: 22, md: 30 },
+              fontSize: { xs: KslFontSizes.lgPlus, md: KslFontSizes["2xl"] },
               fontWeight: 600,
               lineHeight: 1.3,
             }}
@@ -287,7 +287,7 @@ export default function SentenceSpellingPracticeView({
             sx={{
               minHeight: "1.6em",
               fontFamily: fontFamilies.khmer,
-              fontSize: { xs: 28, md: 36 },
+              fontSize: { xs: 28, md: KslFontSizes["3xl"] },
               fontWeight: 700,
               lineHeight: 1.6,
               color: KslColors.primaryDark,

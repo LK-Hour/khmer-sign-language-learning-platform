@@ -1,6 +1,7 @@
 "use client";
 
 import { AppBar, Container, Grid, Skeleton, Stack, Toolbar } from "@mui/material";
+import { KslRadii } from "@/theme/theme";
 
 /** Matches the rendered MainHeader toolbar height to avoid layout shift on hydration. */
 export const MAIN_HEADER_HEIGHT = 85;
@@ -60,7 +61,7 @@ export default function MainHeaderSkeleton() {
                   variant="rounded"
                   width={140}
                   height={52}
-                  sx={{ borderRadius: "10px", ml: 1.5 }}
+                  sx={{ borderRadius: `${KslRadii.md}px`, ml: 1.5 }}
                 />
               </Stack>
             </Grid>

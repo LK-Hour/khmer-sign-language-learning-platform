@@ -2,6 +2,7 @@
 
 import { Button, Stack } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
+import { KslFontSizes, KslRadii } from "@/theme/theme";
 
 export interface FilterTabsProps {
   tabs: Array<{ label: string; count?: number }>;
@@ -26,10 +27,10 @@ export default function FilterTabs({
             size="small"
             onClick={() => onChange(index)}
             sx={{
-              borderRadius: "8px",
+              borderRadius: `${KslRadii.sm}px`,
               textTransform: "none",
               fontWeight: 600,
-              fontSize: "0.8125rem",
+              fontSize: KslFontSizes.xsPlus,
               px: 1.5,
               py: 0.5,
               minWidth: "auto",

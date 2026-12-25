@@ -1,10 +1,11 @@
 // Shared look for the admin entity forms (unit / chapter / lesson and friends).
 
 import type { SxProps, Theme } from "@mui/material/styles";
+import { KslRadii, KslFontSizes } from "@/theme/theme";
 
 /** Small uppercase caption used above fields and form sub-sections. */
 export const fieldLabelSx = {
-  fontSize: "0.75rem",
+  fontSize: KslFontSizes.xs,
   fontWeight: 600,
   lineHeight: 1.5,
   letterSpacing: "0.06em",
@@ -24,8 +25,8 @@ export const formCardSx: SxProps<Theme> = {
 export const relationChipSx = {
   height: 34,
   px: 0.5,
-  borderRadius: "10px",
-  fontSize: "0.8125rem",
+  borderRadius: `${KslRadii.md}px`,
+  fontSize: KslFontSizes.xsPlus,
   fontWeight: 500,
   bgcolor: "background.paper",
 } as const;
@@ -48,8 +49,8 @@ export const stackedFieldsSx: SxProps<Theme> = {
   },
   "& .MuiInputLabel-asterisk": { color: "error.main" },
   "& .MuiOutlinedInput-root": {
-    borderRadius: "12px",
-    fontSize: "0.9375rem",
+    borderRadius: `${KslRadii.button}px`,
+    fontSize: KslFontSizes.smPlus,
     bgcolor: "background.paper",
   },
   // The label no longer sits in the border, so close the notch.

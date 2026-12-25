@@ -1,4 +1,5 @@
 import type { ApexAxisChartSeries, ApexOptions } from "apexcharts";
+import { KslFontSizes } from "@/theme/theme";
 
 export type AccuracyPoint = {
   char: string;
@@ -118,7 +119,7 @@ export function buildAccuracyChartOptions({
       forceNiceScale: false,
       labels: {
         formatter: (value: number) => `${Math.round(value)}%`,
-        style: { fontSize: "11px", colors: AXIS_LABEL_COLOR },
+        style: { fontSize: `${KslFontSizes["2xs"]}px`, colors: AXIS_LABEL_COLOR },
       },
     },
     tooltip: {

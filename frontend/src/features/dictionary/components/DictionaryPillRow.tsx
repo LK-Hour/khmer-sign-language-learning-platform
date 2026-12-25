@@ -4,7 +4,7 @@ import { ButtonBase, Stack, Typography } from "@mui/material";
 import { motion } from "framer-motion";
 import { useEffect, useRef } from "react";
 
-import { KslColors, KslFontSizes, KslPalette } from "@/theme/theme";
+import { KslColors, KslFontSizes, KslPalette, KslRadii } from "@/theme/theme";
 
 import { springSnappy } from "./dictionaryMotion";
 
@@ -70,7 +70,7 @@ export default function DictionaryPillRow<T extends string>({
         overflowX: "auto",
         scrollbarWidth: "none",
         "&::-webkit-scrollbar": { display: "none" },
-        borderRadius: "999px",
+        borderRadius: `${KslRadii.button}px`,
         bgcolor: segmented ? KslPalette.primary.lighter : "transparent",
         border: segmented ? `1px solid ${KslPalette.primary.light}` : "none",
       }}
@@ -89,17 +89,17 @@ export default function DictionaryPillRow<T extends string>({
               gap: 0.75,
               px: segmented ? 2.5 : small ? 1.25 : 1.75,
               py: segmented ? 1 : small ? 0.5 : 0.75,
-              borderRadius: "999px",
+              borderRadius: `${KslRadii.button}px`,
               border: segmented
                 ? "none"
                 : `1px solid ${isSelected ? KslColors.primary : KslColors.border}`,
               color: isSelected
                 ? segmented
-                  ? "#fff"
+                  ? KslColors.white
                   : KslColors.primaryDark
                 : KslColors.textSecondary,
               transition: "color 0.2s, border-color 0.2s",
-              "&:hover": { color: isSelected && segmented ? "#fff" : KslColors.textPrimary },
+              "&:hover": { color: isSelected && segmented ? KslColors.white : KslColors.textPrimary },
               "&.Mui-focusVisible": {
                 outline: `2px solid ${KslColors.primary}`,
                 outlineOffset: 2,
@@ -113,7 +113,7 @@ export default function DictionaryPillRow<T extends string>({
                 style={{
                   position: "absolute",
                   inset: 0,
-                  borderRadius: 999,
+                  borderRadius: `${KslRadii.button}px`,
                   background: segmented ? KslColors.primary : KslPalette.primary.light,
                 }}
               />

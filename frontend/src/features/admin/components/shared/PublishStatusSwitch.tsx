@@ -8,6 +8,7 @@ import { useTranslation } from "@/i18n/useTranslation";
 import { statusTone } from "../../theme/tones";
 import { fieldLabelSx } from "./formStyles";
 import IosSwitch from "./IosSwitch";
+import { KslFontSizes } from "@/theme/theme";
 
 export interface PublishStatusSwitchProps {
   /** true = Published, false = Draft. */
@@ -45,7 +46,7 @@ export default function PublishStatusSwitch({
       : t("FORM.PUBLISH_HELP_DRAFT");
 
   const heading = (
-    <Typography sx={layout === "inline" ? fieldLabelSx : { fontSize: "0.875rem", fontWeight: 600 }}>
+    <Typography sx={layout === "inline" ? fieldLabelSx : { fontSize: KslFontSizes.sm, fontWeight: 600 }}>
       {t("FORM.PUBLISH_STATUS")}
     </Typography>
   );
@@ -61,7 +62,7 @@ export default function PublishStatusSwitch({
       component="label"
       htmlFor={id}
       sx={(theme) => ({
-        fontSize: "0.875rem",
+        fontSize: KslFontSizes.sm,
         fontWeight: 600,
         cursor: disabled || inactive ? "default" : "pointer",
         color: checked ? statusTone(theme, "success").color : "text.secondary",

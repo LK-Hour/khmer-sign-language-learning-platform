@@ -1,5 +1,6 @@
 "use client";
 
+import { KslFontSizes, KslRadii } from "@/theme/theme";
 import LoadError, { loadErrorState } from "../components/shared/LoadError";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -264,7 +265,7 @@ export default function ContributionReviewPage({
             {mediaUrl && !videoError ? (
               <Box
                 sx={{
-                  borderRadius: "8px",
+                  borderRadius: `${KslRadii.sm}px`,
                   overflow: "hidden",
                   bgcolor: "#000",
                 }}
@@ -303,12 +304,12 @@ export default function ContributionReviewPage({
               <Box
                 sx={{
                   p: 4,
-                  borderRadius: "8px",
+                  borderRadius: `${KslRadii.sm}px`,
                   bgcolor: "action.hover",
                   textAlign: "center",
                 }}
               >
-                <Typography sx={{ fontSize: "0.875rem", color: "text.secondary" }}>
+                <Typography sx={{ fontSize: KslFontSizes.sm, color: "text.secondary" }}>
                   {videoError
                     ? t("CONTRIBUTION.MEDIA_FAILED")
                     : t("CONTRIBUTION.MEDIA_NONE")}
@@ -481,7 +482,7 @@ function DetailRow({ label, value }: { label: string; value: string }) {
     <Stack direction="row" spacing={2} sx={{ alignItems: "flex-start" }}>
       <Typography
         sx={{
-          fontSize: "0.8125rem",
+          fontSize: KslFontSizes.xsPlus,
           fontWeight: 600,
           color: "text.secondary",
           minWidth: 120,
@@ -492,7 +493,7 @@ function DetailRow({ label, value }: { label: string; value: string }) {
       </Typography>
       <Typography
         sx={{
-          fontSize: "0.875rem",
+          fontSize: KslFontSizes.sm,
           color: "text.primary",
           wordBreak: "break-word",
         }}

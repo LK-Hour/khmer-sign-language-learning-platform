@@ -133,7 +133,7 @@ export function TrackSummaryCard({
                   borderColor: KslColors.primary,
                   color: KslColors.primary,
                   fontWeight: 700,
-                  borderRadius: "8px",
+                  borderRadius: `${KslRadii.sm}px`,
                   "&:hover": { bgcolor: KslColors.primaryLight },
                 }}
               >

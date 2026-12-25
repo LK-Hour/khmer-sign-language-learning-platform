@@ -58,7 +58,7 @@ export default function SentenceModeTeaserCard({
             sx={{
               alignItems: "center",
               bgcolor: KslColors.primaryLighter,
-              borderRadius: 999,
+              borderRadius: `${KslRadii.button}px`,
               color: KslColors.primaryDark,
               fontSize: KslFontSizes.xs,
               fontWeight: 700,

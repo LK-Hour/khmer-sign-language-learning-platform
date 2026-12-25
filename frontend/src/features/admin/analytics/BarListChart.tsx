@@ -9,6 +9,7 @@ import { alpha, useTheme } from "@mui/material/styles";
 import { motion, useReducedMotion } from "framer-motion";
 
 import { useTranslation } from "@/i18n/useTranslation";
+import { KslFontSizes, KslRadii } from "@/theme/theme";
 
 export interface BarListItem {
   label: string;
@@ -52,7 +53,7 @@ const ROW_HOVER_SX = {
   mx: -1,
   px: 1,
   py: 0.5,
-  borderRadius: "8px",
+  borderRadius: `${KslRadii.sm}px`,
   transition: "background-color 0.2s ease",
   "&:hover": { bgcolor: "action.hover" },
 } as const;
@@ -217,7 +218,7 @@ export default function BarListChart({
                     px: 1,
                     display: "grid",
                     placeItems: "center",
-                    borderRadius: "8px",
+                    borderRadius: `${KslRadii.sm}px`,
                     border: "1px solid",
                     borderColor: top ? alpha(palette.base, 0.4) : "transparent",
                     bgcolor: top
@@ -230,7 +231,7 @@ export default function BarListChart({
                     noWrap
                     sx={{
                       maxWidth: "100%",
-                      fontSize: "0.9375rem",
+                      fontSize: KslFontSizes.smPlus,
                       fontWeight: 600,
                       lineHeight: 1,
                     }}
@@ -251,7 +252,7 @@ export default function BarListChart({
                     flexShrink: 0,
                     width: 44,
                     textAlign: "right",
-                    fontSize: "0.8125rem",
+                    fontSize: KslFontSizes.xsPlus,
                     fontWeight: top ? 800 : 600,
                     fontVariantNumeric: "tabular-nums",
                     color: top
@@ -300,8 +301,8 @@ export default function BarListChart({
                     flexShrink: 0,
                     px: 1,
                     py: 0.25,
-                    borderRadius: "6px",
-                    fontSize: "0.8125rem",
+                    borderRadius: `${KslRadii.xs}px`,
+                    fontSize: KslFontSizes.xsPlus,
                     fontWeight: 700,
                     fontVariantNumeric: "tabular-nums",
                     bgcolor: active

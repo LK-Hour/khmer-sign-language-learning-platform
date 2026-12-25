@@ -9,6 +9,7 @@ import { useTranslation } from "@/i18n/useTranslation";
 import type { PublishStatus } from "../../api/types";
 import { fieldLabelSx, relationChipSx } from "./formStyles";
 import SearchableDropdown from "./SearchableDropdown";
+import { KslRadii } from "@/theme/theme";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -132,7 +133,7 @@ export default function RelatedItemsField<T>({
       {loading ? (
         <Stack direction="row" spacing={1}>
           {[1, 2, 3].map((n) => (
-            <Skeleton key={n} variant="rounded" width={96} height={34} sx={{ borderRadius: "10px" }} />
+            <Skeleton key={n} variant="rounded" width={96} height={34} sx={{ borderRadius: `${KslRadii.md}px` }} />
           ))}
         </Stack>
       ) : (

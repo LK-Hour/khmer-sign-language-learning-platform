@@ -18,6 +18,7 @@ import { useTranslation } from "@/i18n/useTranslation";
 import type { TranslationKey } from "@/i18n/translations";
 
 import { statusTone } from "../theme/tones";
+import { KslRadii, KslFontSizes } from "@/theme/theme";
 
 // ── Card definitions ─────────────────────────────────────────────────────────
 
@@ -197,7 +198,7 @@ function KpiCard({
           component="h3"
           sx={{
             color: accent,
-            fontSize: "0.8125rem",
+            fontSize: KslFontSizes.xsPlus,
             fontWeight: 600,
             letterSpacing: "0.06em",
             textTransform: "uppercase",
@@ -212,14 +213,14 @@ function KpiCard({
             flexShrink: 0,
             width: 38,
             height: 38,
-            borderRadius: "12px",
+            borderRadius: `${KslRadii.button}px`,
             display: "grid",
             placeItems: "center",
             bgcolor: alpha(tone.main, dark ? 0.22 : 0.14),
             color: dark ? tone.light : tone.main,
           }}
         >
-          <Icon sx={{ fontSize: 22 }} />
+          <Icon sx={{ fontSize: KslFontSizes.lgPlus }} />
         </Box>
       </Box>
 
@@ -248,7 +249,7 @@ function KpiCard({
                   <Typography
                     sx={{
                       color: valueColor,
-                      fontSize: "2.25rem",
+                      fontSize: KslFontSizes["3xl"],
                       fontWeight: 800,
                       lineHeight: 1,
                       letterSpacing: "-0.02em",
@@ -266,8 +267,8 @@ function KpiCard({
                         height: 24,
                         px: 0.25,
                         fontWeight: 700,
-                        fontSize: "0.8125rem",
-                        borderRadius: "999px",
+                        fontSize: KslFontSizes.xsPlus,
+                        borderRadius: `${KslRadii.button}px`,
                         bgcolor: alpha(tone.main, dark ? 0.24 : 0.16),
                         color: dark ? tone.light : tone.ink,
                       }}
@@ -284,9 +285,9 @@ function KpiCard({
                         height: 24,
                         px: 0.25,
                         fontWeight: 700,
-                        fontSize: "0.8125rem",
-                        borderRadius: "999px",
-                        "& .MuiChip-icon": { color: "inherit", fontSize: 18 },
+                        fontSize: KslFontSizes.xsPlus,
+                        borderRadius: `${KslRadii.button}px`,
+                        "& .MuiChip-icon": { color: "inherit", fontSize: KslFontSizes.mdPlus },
                       }}
                     />
                   )}
@@ -294,7 +295,7 @@ function KpiCard({
 
                 <Typography
                   noWrap
-                  sx={{ color: accent, fontSize: "0.875rem", lineHeight: "24px", minHeight: 24 }}
+                  sx={{ color: accent, fontSize: KslFontSizes.sm, lineHeight: "24px", minHeight: 24 }}
                 >
                   {kpi.subtitle}
                 </Typography>
@@ -320,7 +321,7 @@ function KpiCard({
             >
               <Box>
                 <Box sx={{ display: "flex", alignItems: "center", height: 46 }}>
-                  <Skeleton variant="rounded" animation="wave" width={84} height={34} sx={{ borderRadius: "10px" }} />
+                  <Skeleton variant="rounded" animation="wave" width={84} height={34} sx={{ borderRadius: `${KslRadii.md}px` }} />
                 </Box>
                 <Box sx={{ display: "flex", alignItems: "center", height: 24 }}>
                   <Skeleton variant="rounded" animation="wave" width={132} height={14} sx={{ borderRadius: "7px" }} />

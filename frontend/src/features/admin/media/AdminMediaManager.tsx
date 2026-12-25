@@ -1,5 +1,6 @@
 "use client";
 
+import { KslFontSizes } from "@/theme/theme";
 import Add from "@mui/icons-material/Add";
 import SearchRounded from "@mui/icons-material/SearchRounded";
 import {
@@ -242,7 +243,7 @@ export default function AdminMediaManager(props?: AdminMediaManagerProps) {
             input: {
               startAdornment: (
                 <InputAdornment position="start">
-                  <SearchRounded sx={{ fontSize: 20, color: "text.disabled" }} />
+                  <SearchRounded sx={{ fontSize: KslFontSizes.lg, color: "text.disabled" }} />
                 </InputAdornment>
               ),
             },

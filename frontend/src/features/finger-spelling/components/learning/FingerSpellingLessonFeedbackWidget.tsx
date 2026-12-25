@@ -158,7 +158,7 @@ export default function FingerSpellingLessonFeedbackWidget({
               color: KslColors.primary,
             }}
           >
-            <ChatBubbleOutlineRoundedIcon sx={{ fontSize: 24 }} />
+            <ChatBubbleOutlineRoundedIcon sx={{ fontSize: KslFontSizes.xl }} />
           </Paper>
         </Tooltip>
       ) : (

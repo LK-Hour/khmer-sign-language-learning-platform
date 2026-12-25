@@ -11,6 +11,7 @@ import { useAdminThemeStore } from "../../store/adminTheme.store";
 import UserAvatarMenu from "./UserAvatarMenu";
 import LocaleSwitcherButton from "./LocaleSwitcherButton";
 import { useTranslation } from "@/i18n/useTranslation";
+import { KslFontSizes } from "@/theme/theme";
 
 interface HeaderProps {
   onMenuClick: () => void;
@@ -51,9 +52,9 @@ export default function Header({ onMenuClick, showMenuButton }: HeaderProps) {
         <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
           <IconButton size="small" onClick={toggleMode} aria-label={t("ADMIN.TOGGLE_DARK_MODE")}>
             {mode === "light" ? (
-              <DarkModeOutlined sx={{ fontSize: 20 }} />
+              <DarkModeOutlined sx={{ fontSize: KslFontSizes.lg }} />
             ) : (
-              <LightModeOutlined sx={{ fontSize: 20 }} />
+              <LightModeOutlined sx={{ fontSize: KslFontSizes.lg }} />
             )}
           </IconButton>
 

@@ -32,7 +32,7 @@ export function TipCard({ label, text }: TipCardProps) {
       <Typography
         sx={{
           color: KslColors.textPrimary,
-          fontSize: "14px",
+          fontSize: `${KslFontSizes.sm}px`,
           lineHeight: 1.55,
         }}
       >

@@ -89,7 +89,7 @@ export default function LandingPage() {
                 component="h1"
                 sx={{
                   fontWeight: 700,
-                  fontSize: { xs: 32, sm: 36, md: 40 },
+                  fontSize: { xs: 32, sm: KslFontSizes["3xl"], md: 40 },
                   lineHeight: 1.15,
                   color: KslColors.textPrimary,
                 }}
@@ -123,7 +123,7 @@ export default function LandingPage() {
                     px: 3,
                     py: 1.5,
                     minHeight: 56,
-                    borderRadius: "8px",
+                    borderRadius: `${KslRadii.sm}px`,
                     fontWeight: 700,
                     flex: { xs: "1 1 100%", sm: "0 1 auto" },
                     whiteSpace: { xs: "normal", sm: "nowrap" },
@@ -140,7 +140,7 @@ export default function LandingPage() {
                     px: 3,
                     py: 1.5,
                     minHeight: 56,
-                    borderRadius: "8px",
+                    borderRadius: `${KslRadii.sm}px`,
                     borderWidth: 2,
                     borderColor: KslColors.primary,
                     color: KslColors.primary,
@@ -168,7 +168,7 @@ export default function LandingPage() {
                 height: { xs: 220, sm: 280, md: 320, lg: 380 },
                 borderRadius: `${KslRadii.card}px`,
                 overflow: "hidden",
-                bgcolor: "#0a1628",
+                bgcolor: KslColors.mediaHero,
                 isolation: "isolate",
               }}
             >

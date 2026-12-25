@@ -8,7 +8,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 
 import { useTranslation } from "@/i18n/useTranslation";
-import { KslColors } from "@/theme/theme";
+import { KslColors, KslRadii } from "@/theme/theme";
 
 import DictionaryPillRow from "./DictionaryPillRow";
 
@@ -50,7 +50,7 @@ export default function SignVideoPlayer({ src, label }: SignVideoPlayerProps) {
   };
 
   return (
-    <Stack sx={{ position: "absolute", inset: 0, bgcolor: "#0d1b2f" }}>
+    <Stack sx={{ position: "absolute", inset: 0, bgcolor: KslColors.mediaVideo }}>
       <video
         ref={videoRef}
         src={src}
@@ -115,7 +115,7 @@ export default function SignVideoPlayer({ src, label }: SignVideoPlayerProps) {
           gap: 1,
           px: 1,
           py: 0.75,
-          borderRadius: "999px",
+          borderRadius: `${KslRadii.button}px`,
           bgcolor: "rgba(255, 255, 255, 0.94)",
           boxShadow: "0 4px 16px rgba(0, 0, 0, 0.18)",
         }}

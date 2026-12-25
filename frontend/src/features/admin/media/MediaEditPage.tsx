@@ -20,6 +20,7 @@ import {
 import EntityFormLayout from "../components/shared/EntityFormLayout";
 import { useEntityForm } from "../hooks/useEntityForm";
 import MediaAssociationsEditor from "./MediaAssociationsEditor";
+import { KslFontSizes, KslRadii } from "@/theme/theme";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -187,7 +188,7 @@ export default function MediaEditPage({ mediaId }: MediaEditPageProps) {
               value={
                 <Typography
                   variant="body2"
-                  sx={{ color: "text.secondary", wordBreak: "break-all", fontSize: "0.8125rem" }}
+                  sx={{ color: "text.secondary", wordBreak: "break-all", fontSize: KslFontSizes.xsPlus }}
                 >
                   {media.file_url}
                 </Typography>
@@ -234,7 +235,7 @@ export default function MediaEditPage({ mediaId }: MediaEditPageProps) {
               crossOrigin="anonymous"
               preload="metadata"
               src={resolvedUrl}
-              style={{ maxWidth: "100%", maxHeight: 600, borderRadius: 8, backgroundColor: "#000" }}
+              style={{ maxWidth: "100%", maxHeight: 600, borderRadius: KslRadii.sm, backgroundColor: "#000" }}
             />
           ) : (
             <Box
@@ -257,12 +258,12 @@ function DetailRow({ label, value }: { label: string; value: React.ReactNode }) 
     <Stack direction="row" sx={{ gap: 1, alignItems: "flex-start" }}>
       <Typography
         variant="body2"
-        sx={{ color: "text.secondary", fontWeight: 600, fontSize: "0.8125rem", minWidth: 80 }}
+        sx={{ color: "text.secondary", fontWeight: 600, fontSize: KslFontSizes.xsPlus, minWidth: 80 }}
       >
         {label}:
       </Typography>
       {typeof value === "string" ? (
-        <Typography variant="body2" sx={{ fontSize: "0.8125rem" }}>
+        <Typography variant="body2" sx={{ fontSize: KslFontSizes.xsPlus }}>
           {value}
         </Typography>
       ) : (

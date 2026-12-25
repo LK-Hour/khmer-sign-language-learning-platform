@@ -5,6 +5,7 @@ import SearchIcon from "@mui/icons-material/Search";
 import CloseIcon from "@mui/icons-material/Close";
 import type { SxProps, Theme } from "@mui/material/styles";
 import { useTranslation } from "@/i18n/useTranslation";
+import { KslFontSizes, KslRadii } from "@/theme/theme";
 
 export interface SearchInputProps {
   value: string;
@@ -28,21 +29,21 @@ export default function SearchInput({
       size="small"
       startAdornment={
         <InputAdornment position="start">
-          <SearchIcon sx={{ color: "grey.500", fontSize: 20 }} />
+          <SearchIcon sx={{ color: "grey.500", fontSize: KslFontSizes.lg }} />
         </InputAdornment>
       }
       endAdornment={
         value ? (
           <InputAdornment position="end">
             <IconButton size="small" onClick={() => onChange("")} edge="end">
-              <CloseIcon sx={{ fontSize: 18 }} />
+              <CloseIcon sx={{ fontSize: KslFontSizes.mdPlus }} />
             </IconButton>
           </InputAdornment>
         ) : null
       }
       sx={{
-        borderRadius: "8px",
-        fontSize: "0.875rem",
+        borderRadius: `${KslRadii.sm}px`,
+        fontSize: KslFontSizes.sm,
         ...sx,
       }}
     />

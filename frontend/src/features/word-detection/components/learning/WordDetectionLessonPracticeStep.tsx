@@ -107,7 +107,7 @@ export default function WordDetectionLessonPracticeStep({
             p: 1.5,
             border: `1px solid ${KslColors.warning}`,
             borderRadius: `${KslRadii.card}px`,
-            bgcolor: "#fff5f4",
+            bgcolor: KslColors.errorLighter,
           }}
         >
           <Typography sx={{ color: KslColors.warning, fontSize: KslFontSizes.sm }}>
@@ -256,7 +256,7 @@ export default function WordDetectionLessonPracticeStep({
               fontWeight: 700,
               boxShadow: predictionPassed ? KslShadows.card : "none",
               bgcolor: predictionPassed ? KslColors.primary : KslColors.disabled,
-              color: "#fff",
+              color: KslColors.white,
               "&:hover": {
                 bgcolor: predictionPassed ? KslColors.primaryDark : KslColors.disabled,
               },
@@ -304,7 +304,7 @@ function TipCard({ label, text }: { label: string; text: string }) {
       <Typography
         sx={{
           color: KslColors.textPrimary,
-          fontSize: "14px",
+          fontSize: `${KslFontSizes.sm}px`,
           lineHeight: 1.55,
         }}
       >

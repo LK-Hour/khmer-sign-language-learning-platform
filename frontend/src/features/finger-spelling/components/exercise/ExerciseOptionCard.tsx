@@ -22,9 +22,9 @@ export const exerciseOptionStyleMap: Record<
     color: KslColors.textPrimary,
   },
   selected: {
-    bg: KslColors.secondaryLight,
-    border: KslColors.secondary,
-    color: KslColors.secondary,
+    bg: KslColors.primaryLighter,
+    border: KslColors.primary,
+    color: KslColors.primaryDark,
   },
   active: {
     bg: KslColors.secondaryLight,
@@ -42,7 +42,7 @@ export const exerciseOptionStyleMap: Record<
     color: KslColors.primary,
   },
   incorrect: {
-    bg: "#fff0ef",
+    bg: KslColors.errorLighter,
     border: KslColors.error,
     color: KslColors.error,
   },
@@ -85,7 +85,7 @@ export default function ExerciseOptionCard({
         width: "100%",
         py: 1.5,
         px: 2,
-        borderRadius: `${KslRadii.card}px`,
+        borderRadius: `${KslRadii.card - 2}px`,
         border: `2px solid ${style.border}`,
         bgcolor: style.bg,
         color: style.color,
@@ -104,9 +104,9 @@ export default function ExerciseOptionCard({
               transform: "translateY(-2px)",
               boxShadow: KslShadows.card,
               borderColor:
-                state === "neutral" ? KslColors.secondary : style.border,
+                state === "neutral" ? KslColors.primary : style.border,
               bgcolor:
-                state === "neutral" ? KslColors.secondaryLighter : style.bg,
+                state === "neutral" ? KslColors.primaryLighter : style.bg,
             },
           },
           "&:active": {

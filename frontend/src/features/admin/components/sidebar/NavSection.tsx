@@ -9,6 +9,7 @@ import { NAV_CONFIG } from "./navConfig";
 import type { NavSectionConfig } from "./navConfig";
 import { useAdminUiStore } from "../../store/adminUi.store";
 import { useTranslation } from "@/i18n/useTranslation";
+import { KslFontSizes } from "@/theme/theme";
 
 interface NavSectionProps {
   section: NavSectionConfig;
@@ -47,7 +48,7 @@ export default function NavSection({ section, onNavigate }: NavSectionProps) {
           disableSticky
           disableGutters
           sx={{
-            fontSize: "0.6875rem",
+            fontSize: KslFontSizes["2xs"],
             fontWeight: 700,
             lineHeight: 1.5,
             textTransform: "uppercase",

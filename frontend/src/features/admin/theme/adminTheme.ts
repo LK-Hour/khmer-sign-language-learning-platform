@@ -6,6 +6,7 @@ import { createTheme, type Theme } from "@mui/material/styles";
 import { lightPalette, darkPalette, type AdminPalette } from "./palette";
 import { typography } from "./typography";
 import { shadows, PAPER_SHADOW_VAR } from "./shadows";
+import { KslRadii } from "@/theme/theme";
 
 /**
  * Creates a complete MUI theme configured with Minimals design tokens.
@@ -29,7 +30,7 @@ export function createAdminTheme(mode: "light" | "dark"): Theme {
         defaultProps: { elevation: 0 },
         styleOverrides: {
           root: {
-            borderRadius: 12,
+            borderRadius: KslRadii.button,
             boxShadow: PAPER_SHADOW_VAR,
             position: "relative",
             zIndex: 0,
@@ -73,7 +74,7 @@ export function createAdminTheme(mode: "light" | "dark"): Theme {
             color: palette.text.secondary,
             backgroundColor: palette.background.neutral,
           },
-          body: { fontSize: "0.875rem", borderBottomStyle: "dashed" },
+          body: { fontSize: "0.875rem", borderBottomStyle: "solid" },
         },
       },
     },

@@ -44,7 +44,7 @@ import { useLocale, useSetLocale } from "@/i18n";
 import { useTranslation } from "@/i18n/useTranslation";
 import { useAuthStore } from "@/store/auth.store";
 import { fontFamilies } from "@/theme/fonts";
-import { KslColors, KslFontSizes } from "@/theme/theme";
+import { KslColors, KslFontSizes, KslRadii } from "@/theme/theme";
 
 import MainHeaderSkeleton, { MAIN_HEADER_HEIGHT } from "./MainHeaderSkeleton";
 
@@ -73,9 +73,9 @@ const navItemBase = {
   alignItems: "center",
   px: 1.5,
   py: 0.75,
-  borderRadius: "8px",
+  borderRadius: `${KslRadii.sm}px`,
   border: "none",
-  fontSize: 16,
+  fontSize: KslFontSizes.md,
   fontFamily: fontFamilies.sans,
   cursor: "pointer",
   textDecoration: "none",
@@ -99,7 +99,7 @@ const navItemSx = (active: boolean) => ({
 const DROPDOWN_BG = "background.paper";
 
 const dropdownPaperSx = {
-  borderRadius: "8px",
+  borderRadius: `${KslRadii.sm}px`,
   overflow: "hidden",
   border: `1px solid ${KslColors.border}`,
   boxShadow: "0 4px 20px rgba(0,0,0,0.10)",
@@ -160,7 +160,7 @@ function ProfileLogoutBlock({
   return (
      <>
      <Tooltip title={logoutLabel} arrow placement="bottom">
-      <Stack  onClick={onLogoutClick} sx={{ border: `1.5px solid ${KslColors.border}`, borderRadius: "10px", px: 2, py: 0.5, my: 2, cursor: "pointer" }}>
+      <Stack  onClick={onLogoutClick} sx={{ border: `1.5px solid ${KslColors.border}`, borderRadius: `${KslRadii.md}px`, px: 2, py: 0.5, my: 2, cursor: "pointer" }}>
         <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", minWidth: 0 }}>
           <Avatar
                 src={picture ?? undefined}
@@ -235,7 +235,7 @@ function BrandLogo({ locale }: { locale: Locale }) {
         alt={t("BRAND.LOGO_ALT")}
         width={44}
         height={44}
-        style={{ borderRadius: 6, objectFit: "cover" }}
+        style={{ borderRadius: KslRadii.xs, objectFit: "cover" }}
       />
       <Stack spacing={0} sx={{ justifyContent: "center" }}>
         <Typography
@@ -252,7 +252,7 @@ function BrandLogo({ locale }: { locale: Locale }) {
         </Typography>
         <Typography
           sx={{
-            fontSize: { xs: "14px", md: "16px" },
+            fontSize: { xs: `${KslFontSizes.sm}px`, md: `${KslFontSizes.md}px` },
             fontWeight: 700,
             color: KslColors.textPrimary,
             lineHeight: 1.2,
@@ -610,7 +610,7 @@ export default function MainHeader() {
                         textTransform: "none",
                         px: 2,
                         py: 0.75,
-                        borderRadius: "8px",
+                        borderRadius: `${KslRadii.sm}px`,
                         "&:hover": { bgcolor: "rgba(0,0,0,0.04)" },
                       }}
                     >
@@ -680,7 +680,7 @@ export default function MainHeader() {
             size="small"
             onClick={() => setDrawerOpen(false)}
             aria-label={t("A11Y.CLOSE_MENU")}
-            sx={{ color: KslColors.textPrimary, borderRadius: "8px" }}
+            sx={{ color: KslColors.textPrimary, borderRadius: `${KslRadii.sm}px` }}
           >
             <Iconify icon="eva:close-fill" sx={{ width: 20, height: 20 }} />
           </IconButton>
@@ -700,7 +700,7 @@ export default function MainHeader() {
               selected={active}
               onClick={onClick}
               sx={{
-                borderRadius: "8px",
+                borderRadius: `${KslRadii.sm}px`,
                 mb: 0.25,
                 px: 1.5,
                 py: 1,
@@ -733,7 +733,7 @@ export default function MainHeader() {
                 selected={active}
                 onClick={() => { navigateToMode(mode.href); setDrawerOpen(false); }}
                 sx={{
-                  borderRadius: "8px",
+                  borderRadius: `${KslRadii.sm}px`,
                   mb: 0.25,
                   px: 1.5,
                   py: 1,
@@ -765,7 +765,7 @@ export default function MainHeader() {
             selected={isDictionaryActive}
             onClick={() => setDrawerOpen(false)}
             sx={{
-              borderRadius: "8px",
+              borderRadius: `${KslRadii.sm}px`,
               mb: 0.25,
               px: 1.5,
               py: 1,
@@ -819,7 +819,7 @@ export default function MainHeader() {
                   alignItems: "center",
                   px: 1.5,
                   py: 0.75,
-                  borderRadius: "8px",
+                  borderRadius: `${KslRadii.sm}px`,
                   border: "1px solid",
                   borderColor: loc === locale ? KslColors.primary : KslColors.border,
                   bgcolor: loc === locale ? KslColors.primaryLight : "transparent",
@@ -869,7 +869,7 @@ export default function MainHeader() {
         slotProps={{
           paper: {
             sx: {
-              borderRadius: "12px",
+              borderRadius: `${KslRadii.button}px`,
               mx: 2,
             },
           },
@@ -888,7 +888,7 @@ export default function MainHeader() {
             variant="outlined"
             color="inherit"
             onClick={() => setLogoutConfirmOpen(false)}
-            sx={{ borderRadius: "8px", minWidth: 88 }}
+            sx={{ borderRadius: `${KslRadii.sm}px`, minWidth: 88 }}
           >
             {t("BUTTON.CANCEL")}
           </Button>
@@ -896,7 +896,7 @@ export default function MainHeader() {
             variant="contained"
             color="error"
             onClick={confirmLogout}
-            sx={{ borderRadius: "8px", minWidth: 88 }}
+            sx={{ borderRadius: `${KslRadii.sm}px`, minWidth: 88 }}
           >
             {t("NAV.LOGOUT")}
           </Button>

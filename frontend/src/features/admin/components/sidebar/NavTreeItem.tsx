@@ -1,5 +1,6 @@
 "use client";
 
+import { KslFontSizes } from "@/theme/theme";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import {
@@ -208,7 +209,7 @@ export default function NavTreeItem({
                 color: "inherit",
               }}
             >
-              <Icon sx={{ fontSize: 20 }} />
+              <Icon sx={{ fontSize: KslFontSizes.lg }} />
             </ListItemIcon>
           )}
           <ListItemText
@@ -216,7 +217,7 @@ export default function NavTreeItem({
             slotProps={{
               primary: {
                 sx: {
-                  fontSize: "0.875rem",
+                  fontSize: KslFontSizes.sm,
                   fontWeight: isActive ? 700 : 500,
                 },
               },
@@ -225,9 +226,9 @@ export default function NavTreeItem({
           {isParent && (
             <Box component="span" sx={{ color: "text.disabled", display: "flex" }}>
               {isExpanded ? (
-                <ExpandMoreIcon sx={{ fontSize: 18 }} />
+                <ExpandMoreIcon sx={{ fontSize: KslFontSizes.mdPlus }} />
               ) : (
-                <ChevronRightIcon sx={{ fontSize: 18 }} />
+                <ChevronRightIcon sx={{ fontSize: KslFontSizes.mdPlus }} />
               )}
             </Box>
           )}

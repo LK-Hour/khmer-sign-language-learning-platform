@@ -74,7 +74,7 @@ export default function LandingPageLoading() {
                 height: { xs: 220, sm: 280, md: 320, lg: 380 },
                 borderRadius: `${KslRadii.card}px`,
                 overflow: "hidden",
-                bgcolor: "#0a1628",
+                bgcolor: KslColors.mediaHero,
               }}
             >
               <Skeleton

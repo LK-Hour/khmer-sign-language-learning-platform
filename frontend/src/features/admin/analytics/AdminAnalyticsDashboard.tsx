@@ -41,6 +41,7 @@ import BarListChart from "./BarListChart";
 import ProgressDonut from "./ProgressDonut";
 import type { BarListItem } from "./BarListChart";
 
+import { KslFontSizes, KslRadii } from "@/theme/theme";
 // ── Section-level loading/error state ────────────────────────────────────────
 
 interface SectionState<T> {
@@ -87,7 +88,7 @@ function ChartBodySkeleton({ height }: { height: number }) {
           key={i}
           variant="rounded"
           animation="wave"
-          sx={{ flex: 1, height: `${h}%`, borderRadius: "8px" }}
+          sx={{ flex: 1, height: `${h}%`, borderRadius: `${KslRadii.sm}px` }}
         />
       ))}
     </Box>
@@ -177,7 +178,7 @@ const accentGreen = (theme: Theme) =>
 const FOOTER_ACTION_SX = {
   p: 0,
   minWidth: 0,
-  fontSize: "0.8125rem",
+  fontSize: KslFontSizes.xsPlus,
   fontWeight: 700,
   color: accentGreen,
   "&:hover": { bgcolor: "transparent", textDecoration: "underline" },

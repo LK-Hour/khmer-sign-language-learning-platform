@@ -16,6 +16,7 @@ import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import { fieldLabelSx } from "./formStyles";
 import SearchableDropdown from "./SearchableDropdown";
 import { useTranslation } from "@/i18n/useTranslation";
+import { KslFontSizes, KslRadii } from "@/theme/theme";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -177,7 +178,7 @@ export default function JunctionFieldEditor<T>({
                       sx={{ p: 0.25 }}
                       aria-label={t("FORM.MOVE_ITEM_UP").replace("{name}", chipLabel)}
                     >
-                      <ArrowUpwardIcon sx={{ fontSize: 14 }} />
+                      <ArrowUpwardIcon sx={{ fontSize: KslFontSizes.sm }} />
                     </IconButton>
                     <IconButton
                       size="small"
@@ -189,14 +190,14 @@ export default function JunctionFieldEditor<T>({
                       sx={{ p: 0.25 }}
                       aria-label={t("FORM.MOVE_ITEM_DOWN").replace("{name}", chipLabel)}
                     >
-                      <ArrowDownwardIcon sx={{ fontSize: 14 }} />
+                      <ArrowDownwardIcon sx={{ fontSize: KslFontSizes.sm }} />
                     </IconButton>
                   </Stack>
                 }
                 onDelete={() => handleRemove(junctionItem.item)}
                 deleteIcon={<DeleteIcon fontSize="small" />}
                 variant="outlined"
-                sx={{ py: 2.25, borderRadius: "10px", fontWeight: 500, fontSize: "0.8125rem" }}
+                sx={{ py: 2.25, borderRadius: `${KslRadii.md}px`, fontWeight: 500, fontSize: KslFontSizes.xsPlus }}
               />
             );
 

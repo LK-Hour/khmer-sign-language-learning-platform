@@ -27,8 +27,8 @@ export default function DictionaryWordLoading() {
           <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center" }}>
             <Skeleton width={220} height={36} />
             <Stack direction="row" spacing={1}>
-              <Skeleton variant="rounded" width={64} height={34} sx={{ borderRadius: "999px" }} />
-              <Skeleton variant="rounded" width={64} height={34} sx={{ borderRadius: "999px" }} />
+              <Skeleton variant="rounded" width={64} height={34} sx={{ borderRadius: `${KslRadii.button}px` }} />
+              <Skeleton variant="rounded" width={64} height={34} sx={{ borderRadius: `${KslRadii.button}px` }} />
             </Stack>
           </Stack>
 

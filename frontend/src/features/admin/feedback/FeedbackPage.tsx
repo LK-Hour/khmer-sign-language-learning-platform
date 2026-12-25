@@ -28,6 +28,7 @@ import {
 } from "../api/feedbackAdminApi";
 import { useTranslation } from "@/i18n/useTranslation";
 import type { TranslationKey } from "@/i18n/translations";
+import { KslFontSizes, KslRadii } from "@/theme/theme";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -186,9 +187,9 @@ export default function FeedbackPage() {
               size="small"
               sx={(theme) => ({
                 ...statusTone(theme, tone),
-                borderRadius: "6px",
+                borderRadius: `${KslRadii.xs}px`,
                 fontWeight: 700,
-                fontSize: "0.75rem",
+                fontSize: KslFontSizes.xs,
                 height: 24,
               })}
             />
@@ -220,9 +221,9 @@ export default function FeedbackPage() {
               size="small"
               sx={(theme) => ({
                 ...statusTone(theme, tone),
-                borderRadius: "6px",
+                borderRadius: `${KslRadii.xs}px`,
                 fontWeight: 700,
-                fontSize: "0.75rem",
+                fontSize: KslFontSizes.xs,
                 height: 24,
               })}
             />

@@ -33,6 +33,7 @@ import {
   tableHeadRowSx,
 } from "./tableStyles";
 import { useTranslation } from "@/i18n/useTranslation";
+import { KslFontSizes } from "@/theme/theme";
 
 export interface DataTableColumn<T> {
   id: string;
@@ -324,12 +325,12 @@ export default function DataTable<T extends { id: number }>({
                         {col.label}
                         {isActive ? (
                           sortDirection === "asc" ? (
-                            <KeyboardArrowUpRoundedIcon sx={{ fontSize: 16 }} />
+                            <KeyboardArrowUpRoundedIcon sx={{ fontSize: KslFontSizes.md }} />
                           ) : (
-                            <KeyboardArrowDownRoundedIcon sx={{ fontSize: 16 }} />
+                            <KeyboardArrowDownRoundedIcon sx={{ fontSize: KslFontSizes.md }} />
                           )
                         ) : (
-                          <UnfoldMoreRoundedIcon sx={{ fontSize: 16, opacity: 0.4 }} />
+                          <UnfoldMoreRoundedIcon sx={{ fontSize: KslFontSizes.md, opacity: 0.4 }} />
                         )}
                       </Box>
                     ) : (

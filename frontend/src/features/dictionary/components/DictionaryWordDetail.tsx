@@ -54,7 +54,7 @@ function StepLink({
         gap: 0.5,
         px: 1.25,
         py: 0.75,
-        borderRadius: "999px",
+        borderRadius: `${KslRadii.button}px`,
         border: `1px solid ${KslColors.border}`,
         color: KslColors.textPrimary,
         opacity: word ? 1 : 0.4,

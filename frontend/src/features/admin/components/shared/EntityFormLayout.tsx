@@ -19,6 +19,7 @@ import NavigateNextIcon from "@mui/icons-material/NavigateNext";
 
 import { formCardSx, stackedFieldsSx } from "./formStyles";
 import { useTranslation } from "@/i18n/useTranslation";
+import { KslRadii, KslFontSizes } from "@/theme/theme";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -51,7 +52,7 @@ export interface EntityFormLayoutProps {
 
 const CARD_CONTENT_SX = { p: { xs: 2.5, sm: 3.5 }, "&:last-child": { pb: { xs: 2.5, sm: 3.5 } } };
 
-const ACTION_BUTTON_SX = { minHeight: 48, borderRadius: "12px", fontSize: "0.9375rem" };
+const ACTION_BUTTON_SX = { minHeight: 48, borderRadius: `${KslRadii.button}px`, fontSize: KslFontSizes.smPlus };
 
 // ── Loading Skeleton ─────────────────────────────────────────────────────────
 
@@ -156,7 +157,7 @@ export default function EntityFormLayout({
               href={crumb.href}
               underline="hover"
               color="text.secondary"
-              sx={{ fontSize: "0.875rem" }}
+              sx={{ fontSize: KslFontSizes.sm }}
             >
               {crumb.label}
             </Link>
@@ -164,7 +165,7 @@ export default function EntityFormLayout({
             <Typography
               key={index}
               color="text.primary"
-              sx={{ fontSize: "0.875rem" }}
+              sx={{ fontSize: KslFontSizes.sm }}
             >
               {crumb.label}
             </Typography>

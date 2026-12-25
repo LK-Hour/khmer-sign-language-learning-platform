@@ -7,6 +7,7 @@ import type { SxProps, Theme } from "@mui/material/styles";
 import type { ReactNode } from "react";
 
 import { statusTone } from "../../theme/tones";
+import { KslFontSizes, KslRadii } from "@/theme/theme";
 
 export interface StatsCardProps {
   title: string;
@@ -57,20 +58,20 @@ export default function StatsCard({
               <Chip
                 size="small"
                 label={newLabel}
-                sx={{ fontWeight: 700, fontSize: "0.75rem", borderRadius: "6px" }}
+                sx={{ fontWeight: 700, fontSize: KslFontSizes.xs, borderRadius: `${KslRadii.xs}px` }}
               />
             )}
 
             {change !== undefined && change !== null && (
               <Chip
                 size="small"
-                icon={change >= 0 ? <TrendingUpIcon sx={{ fontSize: 16 }} /> : <TrendingDownIcon sx={{ fontSize: 16 }} />}
+                icon={change >= 0 ? <TrendingUpIcon sx={{ fontSize: KslFontSizes.md }} /> : <TrendingDownIcon sx={{ fontSize: KslFontSizes.md }} />}
                 label={`${change >= 0 ? "+" : ""}${change}${unit}`}
                 sx={(theme) => ({
                   ...statusTone(theme, change >= 0 ? "success" : "error"),
                   fontWeight: 700,
-                  fontSize: "0.75rem",
-                  borderRadius: "6px",
+                  fontSize: KslFontSizes.xs,
+                  borderRadius: `${KslRadii.xs}px`,
                   "& .MuiChip-icon": {
                     color: "inherit",
                   },

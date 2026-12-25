@@ -202,8 +202,8 @@ function ExerciseUnitCard({
         icon: "solar:play-bold",
         iconBg: "rgba(243,184,63,0.18)",
         iconInnerBg: KslColors.inProgress,
-        iconColor: "#fff",
-        rowBg: "#fffbf0",
+        iconColor: KslColors.white,
+        rowBg: KslColors.warningLight,
         rowBorder: "rgba(243,184,63,0.55)",
       }
     : {

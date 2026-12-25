@@ -44,8 +44,8 @@ function VisualPanelSkeleton({ dark = false }: { dark?: boolean }) {
               justifyContent: "space-between",
             }}
           >
-            <Skeleton variant="rounded" width={144} height={28} sx={{ borderRadius: 999, bgcolor: "rgba(255,255,255,0.18)" }} />
-            <Skeleton variant="rounded" width={48} height={26} sx={{ borderRadius: 999, bgcolor: "rgba(255,255,255,0.22)" }} />
+            <Skeleton variant="rounded" width={144} height={28} sx={{ borderRadius: `${KslRadii.button}px`, bgcolor: "rgba(255,255,255,0.18)" }} />
+            <Skeleton variant="rounded" width={48} height={26} sx={{ borderRadius: `${KslRadii.button}px`, bgcolor: "rgba(255,255,255,0.22)" }} />
           </Stack>
         ) : null}
       </Paper>

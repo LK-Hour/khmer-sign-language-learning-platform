@@ -24,6 +24,7 @@ import SearchableDropdown from "../components/shared/SearchableDropdown";
 import { listMedia } from "../api/mediaAdminApi";
 import type { MediaResponse } from "../api/mediaAdminApi";
 import { useTranslation } from "@/i18n/useTranslation";
+import { KslFontSizes } from "@/theme/theme";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -166,7 +167,7 @@ export default function OptionsEditor({
               fontWeight: 700,
               textTransform: "uppercase",
               color: "text.secondary",
-              fontSize: "0.75rem",
+              fontSize: KslFontSizes.xs,
             }}
           >
             {t("EXERCISE_ADMIN.OPTIONS")} ({exerciseType.replace(/_/g, " ")})
@@ -325,7 +326,7 @@ export default function OptionsEditor({
                     }
                     label={t("EXERCISE_ADMIN.CORRECT")}
                     sx={{
-                      ".MuiFormControlLabel-label": { fontSize: "0.8125rem" },
+                      ".MuiFormControlLabel-label": { fontSize: KslFontSizes.xsPlus },
                     }}
                   />
                 </Box>
