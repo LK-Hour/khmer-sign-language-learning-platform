@@ -45,10 +45,9 @@ export const ROUTES = {
   admin: {
     root: "/admin",
     curriculum: "/admin/curriculum",
-    quiz: "/admin/learning/quiz",
+    exercise: "/admin/learning/exercise",
     users: "/admin/users",
     media: "/admin/media",
     analytics: "/admin/analytics",
-    contributions: "/admin/contributions",
   },
 } as const;

@@ -50,11 +50,11 @@ export const NAV_CONFIG: NavSectionConfig[] = [
             ],
           },
           {
-            id: "unit-quiz",
-            title: "ADMIN.NAV_UNIT_QUIZ",
+            id: "unit-exercise",
+            title: "ADMIN.NAV_UNIT_EXERCISE",
             children: [
-              { id: "quiz-fs", title: "ADMIN.NAV_FINGER_SPELLING", dynamic: "quiz-finger" },
-              { id: "quiz-wd", title: "ADMIN.NAV_WORD_DETECTION", dynamic: "quiz-word" },
+              { id: "exercise-fs", title: "ADMIN.NAV_FINGER_SPELLING", dynamic: "exercise-finger" },
+              { id: "exercise-wd", title: "ADMIN.NAV_WORD_DETECTION", dynamic: "exercise-word" },
             ],
           },
         ],

@@ -110,7 +110,7 @@ export default function ContributionCardGrid({ wordId }: ContributionCardGridPro
 
   const handleDetails = useCallback(
     (id: string) => {
-      router.push(`/${locale}/admin/learning/contributions/${id}/review`);
+      router.push(`/${locale}/admin/contributions/${id}/review`);
     },
     [router, locale],
   );

@@ -28,7 +28,7 @@ import {
   pillLeft,
   trunkX,
 } from "./treeGeometry";
-import DynamicQuizNav from "./DynamicQuizNav";
+import DynamicExerciseNav from "./DynamicExerciseNav";
 
 export interface NavTreeItemProps {
   node: NavTreeNodeConfig;
@@ -248,8 +248,8 @@ export default function NavTreeItem({
                 onToggle={onToggle}
                 onNavigate={onNavigate}
               />
-            ) : node.dynamic === "quiz-finger" ? (
-              <DynamicQuizNav
+            ) : node.dynamic === "exercise-finger" ? (
+              <DynamicExerciseNav
                 track="finger"
                 depth={depth + 1}
                 ancestorIds={childAncestorIds}
@@ -257,8 +257,8 @@ export default function NavTreeItem({
                 onToggle={onToggle}
                 onNavigate={onNavigate}
               />
-            ) : node.dynamic === "quiz-word" ? (
-              <DynamicQuizNav
+            ) : node.dynamic === "exercise-word" ? (
+              <DynamicExerciseNav
                 track="word_detection"
                 depth={depth + 1}
                 ancestorIds={childAncestorIds}

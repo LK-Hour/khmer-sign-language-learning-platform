@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Button, Skeleton, Stack } from "@mui/material";
 
 import { listUnits } from "../../api/adminApi";
@@ -9,7 +9,10 @@ import { ApiError } from "@/utils/api/client";
 import type { NavTreeNodeConfig } from "./navTypes";
 import NavTreeItem from "./NavTreeItem";
 import { pillLeft } from "./treeGeometry";
+import type { Locale } from "@/i18n/config";
+import { useLocale } from "@/i18n/locale-context";
 import { useTranslation } from "@/i18n/useTranslation";
+import { KslFontSizes } from "@/theme/theme";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -19,18 +22,22 @@ import { useTranslation } from "@/i18n/useTranslation";
 function transformUnits(
   units: AdminUnit[],
   track: "finger" | "word_detection",
+  locale: Locale,
 ): NavTreeNodeConfig[] {
   const pathSegment = track === "finger" ? "finger-spelling" : "word-detection";
   return units.map((unit) => ({
-    id: `quiz-${track}-unit-${unit.id}`,
-    title: unit.name_en || unit.name_kh,
-    path: `/admin/learning/quiz/${pathSegment}/${unit.id}`,
+    id: `exercise-${track}-unit-${unit.id}`,
+    title:
+      locale === "kh"
+        ? unit.name_kh || unit.name_en
+        : unit.name_en || unit.name_kh,
+    path: `/admin/learning/exercise/${pathSegment}/${unit.id}`,
   }));
 }
 
 // ── Props ────────────────────────────────────────────────────────────────────
 
-export interface DynamicQuizNavProps {
+export interface DynamicExerciseNavProps {
   track: "finger" | "word_detection";
   depth: number;
   /** IDs from the root down to the node that hosts this list */
@@ -42,25 +49,31 @@ export interface DynamicQuizNavProps {
 
 // ── Component ────────────────────────────────────────────────────────────────
 
-export default function DynamicQuizNav({
+export default function DynamicExerciseNav({
   track,
   depth,
   ancestorIds,
   expandedIds,
   onToggle,
   onNavigate,
-}: DynamicQuizNavProps) {
+}: DynamicExerciseNavProps) {
   const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [nodes, setNodes] = useState<NavTreeNodeConfig[] | null>(null);
+  const [units, setUnits] = useState<AdminUnit[] | null>(null);
+  const locale = useLocale();
 
-  // Cache the fetched result to avoid re-fetching on expand/collapse cycles
-  const cacheRef = useRef<NavTreeNodeConfig[] | null>(null);
+  // Cache the raw units; titles are derived per render so switching language needs no refetch.
+  const cacheRef = useRef<AdminUnit[] | null>(null);
+
+  const nodes = useMemo(
+    () => (units ? transformUnits(units, track, locale) : null),
+    [units, track, locale],
+  );
 
   const fetchUnits = useCallback(async () => {
     if (cacheRef.current) {
-      setNodes(cacheRef.current);
+      setUnits(cacheRef.current);
       return;
     }
 
@@ -68,9 +81,8 @@ export default function DynamicQuizNav({
     setError(null);
     try {
       const data = await listUnits(track);
-      const transformed = transformUnits(data, track);
-      cacheRef.current = transformed;
-      setNodes(transformed);
+      cacheRef.current = data;
+      setUnits(data);
     } catch (err) {
       setError(
         err instanceof ApiError ? err.message : t("ADMIN.LOAD_UNITS_FAILED"),
@@ -105,7 +117,7 @@ export default function DynamicQuizNav({
         <Alert
           severity="error"
           variant="outlined"
-          sx={{ fontSize: "0.75rem", py: 0.5 }}
+          sx={{ fontSize: KslFontSizes.xs, py: 0.5 }}
           action={
             <Button size="small" onClick={fetchUnits}>
               {t("BUTTON.RETRY")}

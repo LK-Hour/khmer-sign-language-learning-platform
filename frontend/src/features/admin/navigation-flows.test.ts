@@ -125,11 +125,11 @@ function getMediaListPath(): string {
 // ── Contribution navigation helpers ──────────────────────────────────────────
 
 function getContributionReviewPath(contributionId: number): string {
-  return `/admin/learning/contributions/${contributionId}/review`;
+  return `/admin/contributions/${contributionId}/review`;
 }
 
 function getContributionListPath(): string {
-  return "/admin/learning/contributions";
+  return "/admin/contributions";
 }
 
 // ── Practice navigation helpers ──────────────────────────────────────────────
@@ -321,12 +321,12 @@ describe("Navigation Flows", () => {
       expect(mockPush).toHaveBeenCalledWith("/admin/media/33/edit");
     });
 
-    it("Contributions-Review navigates to /admin/learning/contributions/:id/review", () => {
+    it("Contributions-Review navigates to /admin/contributions/:id/review", () => {
       const path = getContributionReviewPath(77);
       mockPush(path);
 
       expect(mockPush).toHaveBeenCalledWith(
-        "/admin/learning/contributions/77/review",
+        "/admin/contributions/77/review",
       );
     });
 
@@ -429,7 +429,7 @@ describe("Navigation Flows", () => {
       const listPath = getContributionListPath();
       mockPush(listPath);
 
-      expect(mockPush).toHaveBeenCalledWith("/admin/learning/contributions");
+      expect(mockPush).toHaveBeenCalledWith("/admin/contributions");
     });
 
     it("Practice form Cancel navigates to practices list (Finger Spelling)", () => {
@@ -555,7 +555,7 @@ describe("Navigation Flows", () => {
       mockPush(path);
 
       expect(mockPush).toHaveBeenCalledWith(
-        "/admin/learning/contributions?success=approved",
+        "/admin/contributions?success=approved",
       );
     });
 
@@ -564,7 +564,7 @@ describe("Navigation Flows", () => {
       mockPush(path);
 
       expect(mockPush).toHaveBeenCalledWith(
-        "/admin/learning/contributions?success=rejected",
+        "/admin/contributions?success=rejected",
       );
     });
   });

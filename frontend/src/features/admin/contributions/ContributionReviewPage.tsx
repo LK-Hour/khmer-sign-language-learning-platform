@@ -117,8 +117,13 @@ export default function ContributionReviewPage({
 
   // ── Handlers ─────────────────────────────────────────────────────────────
 
+  const wordListPath = contribution?.word_id
+    ? `/${locale}/admin/contributions/${contribution.word_id}`
+    : null;
+
   const handleBack = () => {
-    router.push(`/${locale}/admin/contributions`);
+    if (wordListPath) router.push(wordListPath);
+    else router.back();
   };
 
   const handleApprove = async () => {
@@ -126,7 +131,7 @@ export default function ContributionReviewPage({
     setActionError(null);
     try {
       await contributionsApi.approveContribution(contributionId);
-      router.push(`/${locale}/admin/contributions?success=approved`);
+      router.push(`${wordListPath ?? `/${locale}/admin`}?success=approved`);
     } catch (err) {
       setActionError(
         err instanceof ApiError
@@ -150,7 +155,7 @@ export default function ContributionReviewPage({
         contributionId,
         rejectionReason.trim(),
       );
-      router.push(`/${locale}/admin/contributions?success=rejected`);
+      router.push(`${wordListPath ?? `/${locale}/admin`}?success=rejected`);
     } catch (err) {
       setActionError(
         err instanceof ApiError

@@ -3,7 +3,7 @@
 import { Box, Typography } from "@mui/material";
 import { useTranslation } from "@/i18n/useTranslation";
 
-export default function QuizWordDetectionPage() {
+export default function ExerciseFingerSpellingPage() {
   const { t } = useTranslation();
   return (
     <Box sx={{ p: 4, textAlign: "center" }}>

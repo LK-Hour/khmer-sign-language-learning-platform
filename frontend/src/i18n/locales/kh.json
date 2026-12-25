@@ -64,7 +64,7 @@
     "NAV_CHAPTERS": "ជំពូក",
     "NAV_LESSONS": "មេរៀន",
     "NAV_DATA_CONTRIBUTION": "ទិន្នន័យរួមចំណែក (ពាក្យ)",
-    "NAV_UNIT_QUIZ": "សំណួរប្រចាំវគ្គ",
+    "NAV_UNIT_EXERCISE": "លំហាត់ប្រចាំវគ្គ",
     "NAV_DICTIONARY": "វចនានុក្រម",
     "NAV_CHARACTERS": "អក្សរ",
     "NAV_WORDS": "ពាក្យ",
@@ -186,7 +186,7 @@
     "EDIT_CHARACTER": "កែសម្រួលអក្សរ",
     "CREATE_WORD": "បង្កើតពាក្យ",
     "EDIT_WORD": "កែសម្រួលពាក្យ",
-    "UNIT_QUIZ": "សំណួរវគ្គ",
+    "UNIT_EXERCISE": "លំហាត់វគ្គ",
     "USER_MANAGEMENT": "ការគ្រប់គ្រងអ្នកប្រើ",
     "USERS": "អ្នកប្រើ",
     "ANALYTICS": "វិភាគទិន្នន័យ",
@@ -888,7 +888,7 @@
   "QUIZ_ADMIN": {
     "QUESTION": "សំណួរ",
     "OPTIONS_COUNT": "ចំនួនជម្រើស",
-    "TITLE": "សំណួរវគ្គ {id}",
+    "TITLE": "លំហាត់វគ្គ {id}",
     "UNIT_N": "វគ្គ {id}",
     "ADD_EXERCISE": "បន្ថែមលំហាត់",
     "DELETE_TITLE": "លុបលំហាត់?",
@@ -898,6 +898,8 @@
     "TYPE_IMAGE_SELECT": "ជ្រើសរើសរូបភាព",
     "TYPE_FREE_FORM": "បញ្ចូលអត្ថបទ",
     "TYPE_MATCHING": "ផ្គូផ្គង",
+    "TYPE_TRUE_FALSE": "ពិត / មិនពិត",
+    "TYPE_MULTIPLE_ANSWER": "ជ្រើសរើសច្រើនចម្លើយ",
     "SELECT_UNIT_HINT": "ជ្រើសរើសវគ្គមួយពីរបារចំហៀង ដើម្បីមើលលំហាត់សំណួររបស់វគ្គនោះ។"
   },
   "SENTENCE_ADMIN": {

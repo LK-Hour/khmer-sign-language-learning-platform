@@ -64,7 +64,7 @@
     "NAV_CHAPTERS": "Chapters",
     "NAV_LESSONS": "Lessons",
     "NAV_DATA_CONTRIBUTION": "Data Contribution (Word)",
-    "NAV_UNIT_QUIZ": "Unit Quiz",
+    "NAV_UNIT_EXERCISE": "Unit Exercise",
     "NAV_DICTIONARY": "Dictionary",
     "NAV_CHARACTERS": "Characters",
     "NAV_WORDS": "Words",
@@ -186,7 +186,7 @@
     "EDIT_CHARACTER": "Edit Character",
     "CREATE_WORD": "Create Word",
     "EDIT_WORD": "Edit Word",
-    "UNIT_QUIZ": "Unit Quiz",
+    "UNIT_EXERCISE": "Unit Exercise",
     "USER_MANAGEMENT": "User Management",
     "USERS": "Users",
     "ANALYTICS": "Analytics",
@@ -888,7 +888,7 @@
   "QUIZ_ADMIN": {
     "QUESTION": "Question",
     "OPTIONS_COUNT": "Options count",
-    "TITLE": "Unit {id} Quiz",
+    "TITLE": "Unit {id} Exercises",
     "UNIT_N": "Unit {id}",
     "ADD_EXERCISE": "Add Exercise",
     "DELETE_TITLE": "Delete Exercise?",
@@ -898,7 +898,9 @@
     "TYPE_IMAGE_SELECT": "Image Choice",
     "TYPE_FREE_FORM": "Text Input",
     "TYPE_MATCHING": "Matching",
-    "SELECT_UNIT_HINT": "Select a unit from the sidebar to view its quiz exercises."
+    "TYPE_TRUE_FALSE": "True / False",
+    "TYPE_MULTIPLE_ANSWER": "Multiple Answer",
+    "SELECT_UNIT_HINT": "Select a unit from the sidebar to view its exercises."
   },
   "SENTENCE_ADMIN": {
     "SENTENCE_KH": "Sentence (KH)",

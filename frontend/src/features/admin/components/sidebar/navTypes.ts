@@ -19,7 +19,7 @@ export interface NavTreeNodeConfig {
    * If set, children are loaded dynamically instead of from config.
    * The component renders a DynamicContributionNav or similar loader.
    */
-  dynamic?: "contribution-tree" | "quiz-finger" | "quiz-word";
+  dynamic?: "contribution-tree" | "exercise-finger" | "exercise-word";
 }
 
 /**

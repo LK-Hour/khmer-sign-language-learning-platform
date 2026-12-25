@@ -110,8 +110,8 @@ describe("toggleAccordionPath", () => {
     ).toEqual([]);
     expect(
       toggleAccordionPath(
-        ["learning-mgmt", "unit-quiz", "quiz-fs"],
-        "unit-quiz",
+        ["learning-mgmt", "unit-exercise", "exercise-fs"],
+        "unit-exercise",
         ["learning-mgmt"],
       ),
     ).toEqual(["learning-mgmt"]);

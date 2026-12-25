@@ -133,7 +133,7 @@ export default function ExerciseFormPage({ entityId, track }: ExerciseFormPagePr
   const { t } = useTranslation();
 
   const trackSegment = track === "finger" ? "finger-spelling" : "word-detection";
-  const backPath = `/${locale}/admin/learning/quiz/${trackSegment}`;
+  const backPath = `/${locale}/admin/learning/exercise/${trackSegment}`;
 
   const [loading, setLoading] = useState(isEdit);
   const [removedOptionIds, setRemovedOptionIds] = useState<number[]>([]);
@@ -386,7 +386,7 @@ export default function ExerciseFormPage({ entityId, track }: ExerciseFormPagePr
   // Breadcrumbs
   const trackLabel = track === "finger" ? t("ADMIN.TRACK_FINGER") : t("ADMIN.TRACK_WORD_DETECTION");
   const breadcrumbs = [
-    { label: t("PAGE.UNIT_QUIZ"), href: backPath },
+    { label: t("PAGE.UNIT_EXERCISE"), href: backPath },
     { label: trackLabel },
     { label: isEdit ? t("PAGE.EDIT_EXERCISE") : t("PAGE.CREATE_EXERCISE") },
   ];

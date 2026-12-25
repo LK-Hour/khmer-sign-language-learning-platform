@@ -337,7 +337,7 @@ export function LoginView() {
           is_guest: profile?.is_guest,
         },
       });
-      router.push(safeRedirectPath(localizedPath(ROUTES.admin.quiz)));
+      router.push(safeRedirectPath(localizedPath(ROUTES.admin.exercise)));
     } catch {
       setAuthError(t("LOGIN.INVALID_CREDENTIALS"));
     } finally {

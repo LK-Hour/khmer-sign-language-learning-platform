@@ -22,7 +22,7 @@ import { KslFontSizes } from "@/theme/theme";
  * Transform the API contribution tree into NavTreeNodeConfig[].
  * - unit nodes → parent with id: `contrib-unit-{id}`
  * - chapter nodes → parent with id: `contrib-chapter-{id}`
- * - lesson/word nodes → leaf with path: `/admin/learning/contributions/{id}`
+ * - lesson/word nodes → leaf with path: `/admin/contributions/{id}`
  */
 function localizedName(node: ContributionTreeNode, locale: Locale): string {
   return locale === "kh"
@@ -54,7 +54,7 @@ function transformTree(
         return {
           id: `contrib-lesson-${node.id}`,
           title,
-          path: `/admin/learning/contributions/${node.id}`,
+          path: `/admin/contributions/${node.id}`,
         };
     }
   });

@@ -36,7 +36,7 @@ export interface QuizExercise {
   status: PublishStatus;
 }
 
-export interface UnitQuizPageProps {
+export interface UnitExercisePageProps {
   unitId: number;
   track: AdminTrack;
 }
@@ -92,7 +92,7 @@ function mapExercises(data: AdminExercise[]): QuizExercise[] {
 // Component
 // ---------------------------------------------------------------------------
 
-export default function UnitQuizPage({ unitId, track }: UnitQuizPageProps) {
+export default function UnitExercisePage({ unitId, track }: UnitExercisePageProps) {
   const router = useRouter();
   const locale = useLocale();
   const { t } = useTranslation();
@@ -132,11 +132,11 @@ export default function UnitQuizPage({ unitId, track }: UnitQuizPageProps) {
   const trackSegment = track === "finger" ? "finger-spelling" : "word-detection";
 
   const handleCreate = useCallback(() => {
-    router.push(`/${locale}/admin/learning/quiz/${trackSegment}/exercises/create`);
+    router.push(`/${locale}/admin/learning/exercise/${trackSegment}/exercises/create`);
   }, [router, locale, trackSegment]);
 
   const handleEdit = useCallback((exerciseId: number) => {
-    router.push(`/${locale}/admin/learning/quiz/${trackSegment}/exercises/${exerciseId}/edit`);
+    router.push(`/${locale}/admin/learning/exercise/${trackSegment}/exercises/${exerciseId}/edit`);
   }, [router, locale, trackSegment]);
 
   const handleDelete = useCallback(async () => {
@@ -220,7 +220,7 @@ export default function UnitQuizPage({ unitId, track }: UnitQuizPageProps) {
           breadcrumbs={[
             { label: t("ADMIN.NAV_SECTION_LEARNING") },
             { label: trackLabel },
-            { label: t("PAGE.UNIT_QUIZ") },
+            { label: t("PAGE.UNIT_EXERCISE") },
             { label: t("QUIZ_ADMIN.UNIT_N").replace("{id}", String(unitId)) },
           ]}
         />
@@ -241,7 +241,7 @@ export default function UnitQuizPage({ unitId, track }: UnitQuizPageProps) {
           breadcrumbs={[
             { label: t("ADMIN.NAV_SECTION_LEARNING") },
             { label: trackLabel },
-            { label: t("PAGE.UNIT_QUIZ") },
+            { label: t("PAGE.UNIT_EXERCISE") },
             { label: t("QUIZ_ADMIN.UNIT_N").replace("{id}", String(unitId)) },
           ]}
         />
@@ -261,7 +261,7 @@ export default function UnitQuizPage({ unitId, track }: UnitQuizPageProps) {
         breadcrumbs={[
           { label: t("ADMIN.NAV_SECTION_LEARNING") },
           { label: trackLabel },
-          { label: t("PAGE.UNIT_QUIZ") },
+          { label: t("PAGE.UNIT_EXERCISE") },
           { label: t("QUIZ_ADMIN.UNIT_N").replace("{id}", String(unitId)) },
         ]}
         action={
