@@ -3,7 +3,7 @@
 This is the backend service for the Khmer Sign Language Platform, built with [FastAPI](https://fastapi.tiangolo.com/).
 
 ## Prerequisites
-- Python 3.10 or higher
+- Python 3.11 or higher
 - PostgreSQL running locally or via Docker Compose
 
 ## Setup Instructions

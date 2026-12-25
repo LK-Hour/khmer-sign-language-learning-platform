@@ -109,7 +109,7 @@ scripts/           # Repository helper scripts
 
 ### Backend
 
-- Python 3.10+
+- Python 3.11+
 - FastAPI
 - SQLAlchemy 2.x
 - Alembic

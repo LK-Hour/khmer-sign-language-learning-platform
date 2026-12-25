@@ -2,7 +2,8 @@
 venv/
 env/
 ENV/
-.venv
+venv
+venv-old
 
 # Python Cache & Compiled Files
 __pycache__/
