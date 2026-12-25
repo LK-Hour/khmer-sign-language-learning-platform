@@ -33,7 +33,7 @@ import {
 import Iconify from "@/components/iconify";
 import LocaleFlag from "@/components/ui/LocaleFlag";
 import { ROUTES } from "@/constants/routes";
-import { logout } from "@/features/auth/api/auth";
+import { performLogout } from "@/features/auth/performLogout";
 import {
   LOCALE_FULL_NAMES,
   SUPPORTED_LOCALES,
@@ -272,7 +272,6 @@ export default function MainHeader() {
   const router = useRouter();
   const locale = useLocale();
   const setLocale = useSetLocale();
-  const clearAuth = useAuthStore((state) => state.clear);
   const user = useAuthStore((state) => state.user);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
@@ -356,14 +355,7 @@ export default function MainHeader() {
   ];
 
   const handleLogout = async () => {
-    if (!user?.is_guest) {
-      try {
-        await logout();
-      } catch {
-        // Local logout should still complete when the network is unavailable.
-      }
-    }
-    clearAuth();
+    await performLogout();
     window.location.href = `/${locale}/login`;
   };
 

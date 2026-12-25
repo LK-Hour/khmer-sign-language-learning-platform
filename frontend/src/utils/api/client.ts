@@ -1,9 +1,7 @@
 import { useAuthStore } from "@/store/auth.store";
+import { API_BASE_URL, CSRF_HEADER_VALUE } from "./config";
+import { flushPendingLogout, isLogoutPending } from "./pendingLogout";
 
-const baseURL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ??
-  "http://localhost:8000";
-const CSRF_HEADER_VALUE = "KSL-Client";
 /** Give up on a silent backend instead of leaving the UI loading forever. */
 const REQUEST_TIMEOUT_MS = 30_000;
 
@@ -134,9 +132,17 @@ export async function refreshAuthSession(
     const user = store.user;
     if (!user || user?.is_guest) return null;
 
+    // The user logged out, perhaps in another tab, and the server may not know
+    // yet. Refreshing now would bring that session back to life.
+    if (isLogoutPending()) {
+      store.clear();
+      await flushPendingLogout();
+      return null;
+    }
+
     store.setRefreshing(true);
     try {
-      const res = await fetch(`${baseURL}/api/auth/refresh`, {
+      const res = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
         method: "POST",
         credentials: "include",
         headers: {
@@ -151,7 +157,7 @@ export async function refreshAuthSession(
           // Wait briefly for the browser cookie jar to settle, then retry
           // once before concluding the session is truly invalid.
           await new Promise((r) => setTimeout(r, 500));
-          const retryRes = await fetch(`${baseURL}/api/auth/refresh`, {
+          const retryRes = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
             method: "POST",
             credentials: "include",
             headers: {
@@ -244,7 +250,7 @@ export async function apiFetch<T>(
 
   let res: Response;
   try {
-    res = await fetch(`${baseURL}${path}`, {
+    res = await fetch(`${API_BASE_URL}${path}`, {
       // Uploads can legitimately take long, and callers may bring their own signal.
       ...(!requestInit.signal && !bodyIsFormData && typeof AbortSignal.timeout === "function"
         ? { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }

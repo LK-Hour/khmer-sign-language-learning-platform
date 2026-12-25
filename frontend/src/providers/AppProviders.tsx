@@ -1,7 +1,7 @@
 "use client";
 
 import SnackbarProvider from "@/components/snackbar/snackbar-provider";
-import { AuthProvider } from "@/features/auth/components";
+import { AuthProvider, PendingLogoutNotice } from "@/features/auth/components";
 import ThemeStylesProvider from "@/providers/ThemeStylesProvider";
 
 type AppProvidersProps = {
@@ -13,6 +13,7 @@ export default function AppProviders({ children }: AppProvidersProps) {
     <ThemeStylesProvider>
       <SnackbarProvider>
         <AuthProvider>{children}</AuthProvider>
+        <PendingLogoutNotice />
       </SnackbarProvider>
     </ThemeStylesProvider>
   );

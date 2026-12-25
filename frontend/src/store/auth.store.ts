@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { setLogoutPending } from '@/utils/api/pendingLogout';
 import { getOrCreateLocalGuestId } from '@/utils/localGuest';
 
 /** Matches backend `OAuthUserResponse`. */
@@ -108,13 +109,17 @@ export const useAuthStore = create<AuthState>()(
       hasHydrated: false,
       sessionCheckFailed: false,
 
-      setAuth: (response) =>
+      setAuth: (response) => {
+        // A new login replaced the old cookie. A logout still pending from
+        // before would now end the new session instead.
+        if (!response?.user?.is_guest) setLogoutPending(false);
         set({
           token: response?.access_token,
           tokenExpiresAt: resolveTokenExpiresAt(response),
           user: response?.user,
           isAuthenticated: true,
-        }),
+        });
+      },
 
       setGuestAuth: () =>
         set({

@@ -564,6 +564,8 @@
     "LOGOUT": "Logout",
     "LOGOUT_CONFIRM_MESSAGE": "Are you sure you want to log out?",
     "LOGOUT_CONFIRM_TITLE": "Log out?",
+    "LOGOUT_PENDING": "You are signed out here, but the server could not be reached. On a shared device, try again before you leave.",
+    "LOGOUT_RETRY": "Try again",
     "SENTENCE_SPELLING": "Character → Sentence Spelling",
     "WORD_DETECTION": "Word Detection",
     "WORD_TRANSLATION": "Khmer Sign Translation"

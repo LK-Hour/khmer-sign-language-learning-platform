@@ -1,4 +1,5 @@
 import { apiFetch } from '@/utils/api/client';
+import { flushPendingLogout } from '@/utils/api/pendingLogout';
 import { getOrCreateLocalGuestId } from '@/utils/localGuest';
 import type { AuthTokenResponse } from '@/store/auth.store';
 
@@ -14,15 +15,20 @@ export type CurrentUserResponse = {
   is_active: boolean;
 };
 
+async function login(path: string, init: RequestInit): Promise<AuthTokenResponse> {
+  // Finish an unsent logout while its cookie is still there; the login replaces it.
+  await flushPendingLogout();
+  return apiFetch<AuthTokenResponse>(path, { ...init, skipAuth: true });
+}
+
 export function loginWithEmail(
   email: string,
   password: string,
   rememberMe = false
 ): Promise<AuthTokenResponse> {
-  return apiFetch<AuthTokenResponse>('/api/auth/login/email', {
+  return login('/api/auth/login/email', {
     method: 'POST',
     body: JSON.stringify({ email, password, remember_me: rememberMe }),
-    skipAuth: true,
   });
 }
 
@@ -72,18 +78,16 @@ export function importGuestProgress(payload: GuestProgressImportPayload) {
 }
 
 export function loginWithGoogle(code: string): Promise<AuthTokenResponse> {
-  return apiFetch<AuthTokenResponse>('/api/auth/login/google', {
+  return login('/api/auth/login/google', {
     method: 'POST',
     body: JSON.stringify({ code }),
-    skipAuth: true,
   });
 }
 
 export function loginWithFacebook(code: string): Promise<AuthTokenResponse> {
-  return apiFetch<AuthTokenResponse>('/api/auth/login/facebook', {
+  return login('/api/auth/login/facebook', {
     method: 'POST',
     body: JSON.stringify({ code }),
-    skipAuth: true,
   });
 }
 
@@ -118,14 +122,4 @@ export function loginAsGuest(): Promise<AuthTokenResponse> {
 
 export function fetchCurrentUser(accessToken?: string): Promise<CurrentUserResponse> {
   return apiFetch<CurrentUserResponse>('/api/auth/login/me', { accessToken });
-}
-
-export function logout(): Promise<{ detail: string }> {
-  return apiFetch<{ detail: string }>('/api/auth/logout', {
-    method: 'POST',
-    headers: {
-      'X-Requested-With': 'KSL-Client',
-    },
-    skipAuth: true,
-  });
 }

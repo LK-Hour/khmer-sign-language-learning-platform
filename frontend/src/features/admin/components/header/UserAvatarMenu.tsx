@@ -5,6 +5,7 @@ import Avatar from "@mui/material/Avatar";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import IconButton from "@mui/material/IconButton";
+import { performLogout } from "@/features/auth/performLogout";
 import { useAuthStore } from "@/store/auth.store";
 import { useTranslation } from "@/i18n/useTranslation";
 
@@ -13,7 +14,6 @@ export default function UserAvatarMenu() {
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const open = Boolean(anchorEl);
   const user = useAuthStore((state) => state.user);
-  const clearAuth = useAuthStore((state) => state.clear);
 
   const handleOpen = (event: React.MouseEvent<HTMLElement>) => {
     setAnchorEl(event.currentTarget);
@@ -25,7 +25,7 @@ export default function UserAvatarMenu() {
 
   const handleLogout = () => {
     handleClose();
-    clearAuth();
+    void performLogout();
   };
 
   return (

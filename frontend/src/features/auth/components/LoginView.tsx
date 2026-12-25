@@ -38,6 +38,7 @@ import { useLocaleStore } from '@/store/locale.store';
 import { useTranslation } from '@/i18n/useTranslation';
 import { useAuthStore } from '@/store/auth.store';
 import { useGuestProgressStore } from '@/features/finger-spelling/store/guestProgress.store';
+import { sendLogout, setLogoutPending } from '@/utils/api/pendingLogout';
 import {
   KslColors,
   KslFontSizes,
@@ -325,6 +326,9 @@ export function LoginView() {
       const profile = await fetchCurrentUser(response.access_token);
 
       if (profile?.account_type !== 'admin') {
+        // The password was right, so the server did open a session. Close it.
+        setLogoutPending(true);
+        await sendLogout();
         setAuthError(t("LOGIN.NO_ADMIN_ACCESS"));
         return;
       }
