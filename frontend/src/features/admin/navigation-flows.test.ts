@@ -8,7 +8,7 @@
  * _Requirements: 1.1, 1.2, 1.4, 1.5_
  */
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 
 // ── Navigation helper functions (extracted from CurriculumTablePage) ─────────
 
@@ -149,7 +149,7 @@ function getPracticeListPath(track: AdminTrack): string {
 // ── Tests ────────────────────────────────────────────────────────────────────
 
 describe("Navigation Flows", () => {
-  let mockPush: ReturnType<typeof vi.fn>;
+  let mockPush: Mock<(path: string) => void>;
 
   beforeEach(() => {
     mockPush = vi.fn();

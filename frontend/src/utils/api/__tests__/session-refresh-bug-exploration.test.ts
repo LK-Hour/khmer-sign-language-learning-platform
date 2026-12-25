@@ -225,8 +225,8 @@ describe('Bug Condition Exploration: Page Reload Premature Clear', () => {
           let clearExpiredAuthCalled = false;
 
           const mockState = {
-            token: 'expired-access-token',
-            tokenExpiresAt: expiredAt,
+            token: 'expired-access-token' as string | null,
+            tokenExpiresAt: expiredAt as number | null,
             user: {
               id: 'user-1',
               is_guest: false,
