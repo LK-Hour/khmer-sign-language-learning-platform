@@ -5,14 +5,15 @@ import { Icon } from "@iconify/react";
 import { Button, Paper, Stack, Typography } from "@mui/material";
 import Link from "next/link";
 import { ROUTES } from "@/constants/routes";
+import EmptyState from "@/components/ui/EmptyState";
 import { useTranslation } from "@/i18n/useTranslation";
-import { fontFamilies } from "@/theme/fonts";
 import { KslColors, KslFontSizes, KslRadii, KslShadows } from "@/theme/theme";
 import { fetchWdUnits } from "../../api/curriculum";
 import type { WdUnit } from "../../types";
 import { formatOrderIndex, formatChapterBadge } from "@/features/shared/trackFormat";
 import { NumberBadge } from "@/components/track";
 import { WordDetectionTrackSkeleton } from "../WordDetectionPageLoading";
+import { PageEyebrow, PageTitle } from "@/components/ui/PageHeading";
 
 function getUnitTitle(unit: WdUnit, locale: "kh" | "en"): string {
   return locale === "kh" ? unit?.titleKh || unit?.title : unit?.title;
@@ -51,31 +52,8 @@ export default function WordDetectionExerciseListContainer() {
         }}
       >
         <Stack spacing={1.5}>
-          <Typography
-            sx={{
-              color: KslColors.primaryDark,
-              fontFamily: fontFamilies.english,
-              fontSize: KslFontSizes.md,
-              fontWeight: 700,
-              letterSpacing: "0.08em",
-              textTransform: "uppercase",
-            }}
-          >
-            {t("WORD_DETECTION.TRACK.EYEBROW")}
-          </Typography>
-          <Typography
-            component="h1"
-            sx={{
-              color: KslColors.textPrimary,
-              fontFamily: fontFamilies.english,
-              fontSize: { xs: 30, md: 42 },
-              fontWeight: 700,
-              letterSpacing: "-0.04em",
-              lineHeight: 1.05,
-            }}
-          >
-            {t("WORD_DETECTION.EXERCISE_LIST.EXERCISE_LABEL")}
-          </Typography>
+          <PageEyebrow>{t("WORD_DETECTION.TRACK.EYEBROW")}</PageEyebrow>
+          <PageTitle size="xl">{t("WORD_DETECTION.EXERCISE_LIST.EXERCISE_LABEL")}</PageTitle>
         </Stack>
 
         <Button
@@ -100,6 +78,14 @@ export default function WordDetectionExerciseListContainer() {
         unlockedCount={exerciseUnitsUnlocked}
         totalCount={exerciseUnitsTotal}
       />
+
+      {units.length === 0 && (
+        <EmptyState
+          size="lg"
+          title={t("TRACK_FILTER.NO_UNITS")}
+          description={t("TRACK_FILTER.NO_UNITS_HINT")}
+        />
+      )}
 
       <Stack spacing={1.5}>
         {units.map((unit) => (

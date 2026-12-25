@@ -352,6 +352,7 @@ export default function FeedbackPage() {
         <LostDatabaseConnectionView onRetry={fetchFeedback} />
       ) : (
         <DataTable<FeedbackItem>
+          entityLabel={t("ADMIN.NAV_FEEDBACK")}
           columns={columns}
           rows={data?.items ?? []}
           loading={loading}

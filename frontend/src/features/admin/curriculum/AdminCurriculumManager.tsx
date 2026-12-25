@@ -366,6 +366,7 @@ export default function AdminCurriculumManager() {
           <LostDatabaseConnectionView onRetry={loadAll} />
         ) : (
           <DataTable<AdminEntity>
+            entityLabel={entityLabel}
             columns={columns}
             rows={pagedRows}
             loading={loading}

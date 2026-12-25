@@ -1,20 +1,12 @@
 "use client";
 
-import { useState, useCallback, useRef, useMemo } from "react";
+import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import {
-  Box,
-  Button,
-  CircularProgress,
-  Divider,
-  Stack,
-  Typography,
-} from "@mui/material";
-import { AnimatePresence, motion } from "framer-motion";
-import { Icon } from "@iconify/react";
+import { Box, Stack, Typography } from "@mui/material";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ROUTES } from "@/constants/routes";
 import { MAIN_HEADER_HEIGHT } from "@/components/layout/header-nav";
-import { KslColors, KslFontSizes, KslRadii, KslShadows } from "@/theme/theme";
+import { KslColors, KslRadii, KslFontSizes } from "@/theme/theme";
 import { fontFamilies } from "@/theme/fonts";
 import { useTranslation } from "@/i18n/useTranslation";
 import ConfirmDialog from "@/features/admin/components/shared/ConfirmDialog";
@@ -25,6 +17,11 @@ import ExerciseTrueFalse from "./ExerciseTrueFalse";
 import ExerciseMultipleAnswer from "./ExerciseMultipleAnswer";
 import ExerciseMatching from "./ExerciseMatching";
 import ExerciseScoreSummary from "./ExerciseScoreSummary";
+import ExerciseActionButton from "./ExerciseActionButton";
+import ExerciseProgressBar from "./ExerciseProgressBar";
+import ExerciseAttemptSidebar from "./ExerciseAttemptSidebar";
+import ExerciseReviewPanel, { type ExerciseAnswerState } from "./ExerciseReviewPanel";
+import { ExerciseTypeBadge } from "./exerciseTypeMeta";
 
 type Props = {
   session: ExerciseSessionData;
@@ -32,12 +29,13 @@ type Props = {
   unitTitle: string;
   isGuest?: boolean;
   onGuestCompleted?: (result: ExerciseSessionData) => void;
+  onRetake?: () => void;
 };
 
-type AnswerState = {
-  selectedOptionIds: number[];
-  matchingPairs: Record<string, number>;
-};
+type AnswerState = ExerciseAnswerState;
+
+/** Approximate height of the sticky exercise header, for sticky offsets. */
+const EXERCISE_HEADER_HEIGHT = 112;
 
 const EMPTY_PAIRS: Record<string, number> = {};
 const EMPTY_IDS: number[] = [];
@@ -48,10 +46,14 @@ export default function ExerciseAttemptView({
   unitTitle,
   isGuest = false,
   onGuestCompleted,
+  onRetake,
 }: Props) {
   const router = useRouter();
   const { locale, t } = useTranslation();
-  const questionRefs = useRef<Map<number, HTMLElement>>(new Map());
+  const reduceMotion = useReducedMotion();
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [step, setStep] = useState<"question" | "review">("question");
 
   const [answers, setAnswers] = useState<Record<number, AnswerState>>(() => {
     const init: Record<number, AnswerState> = {};
@@ -185,11 +187,41 @@ export default function ExerciseAttemptView({
     return map;
   }, [questions, toggleOptionId]);
 
-  function scrollToQuestion(exerciseId: number) {
-    const el = questionRefs.current.get(exerciseId);
+  const answeredList = useMemo(
+    () => questions.map((q) => Boolean(answeredFlags[q.exercise_id])),
+    [answeredFlags, questions]
+  );
+
+  // Bring the top of the card back into view when the question changes.
+  const scrollKey = step === "review" ? "review" : currentIndex;
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    const el = contentRef.current;
     if (!el) return;
-    el.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
+    const target =
+      el.getBoundingClientRect().top +
+      window.scrollY -
+      MAIN_HEADER_HEIGHT -
+      EXERCISE_HEADER_HEIGHT -
+      16;
+    if (window.scrollY > target) {
+      window.scrollTo({ top: Math.max(target, 0), behavior: reduceMotion ? "auto" : "smooth" });
+    }
+  }, [scrollKey, reduceMotion]);
+
+  const goToQuestion = useCallback(
+    (index: number) => {
+      setCurrentIndex(Math.min(Math.max(index, 0), questions.length - 1));
+      setStep("question");
+    },
+    [questions.length]
+  );
+
+  const openReview = useCallback(() => setStep("review"), []);
 
   function requestExit() {
     setExitConfirmOpen(true);
@@ -229,6 +261,7 @@ export default function ExerciseAttemptView({
         onGuestCompleted?.(result);
       }
       setSubmittedSession(result);
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
       setSubmitError(t("FINGER_SPELLING.EXERCISE.SUBMIT_ERROR"));
     } finally {
@@ -243,12 +276,21 @@ export default function ExerciseAttemptView({
         unitId={unitId}
         unitTitle={unitTitle}
         onBackToList={() => router.push(ROUTES.fingerSpelling.exercises)}
+        onRetake={onRetake}
       />
     );
   }
 
+  const isReview = step === "review";
+  const question = questions[currentIndex];
+  const isLast = currentIndex === questions.length - 1;
+  const answer = question ? answers[question.exercise_id] : undefined;
+  const selectedIds = answer?.selectedOptionIds ?? EMPTY_IDS;
+  const pairs = answer?.matchingPairs ?? EMPTY_PAIRS;
+  const slide = reduceMotion ? 0 : 16;
+
   return (
-    <Stack spacing={0} sx={{ position: "relative", pb: allAnswered ? 12 : 4 }}>
+    <Box sx={{ position: "relative", pb: 4 }}>
       <ConfirmDialog
         open={exitConfirmOpen}
         onClose={() => setExitConfirmOpen(false)}
@@ -259,329 +301,319 @@ export default function ExerciseAttemptView({
         cancelLabel={t("FINGER_SPELLING.EXERCISE.EXIT_STAY")}
       />
 
-      {/* Sticky interactive progress header */}
+      {/* Sticky header: back, title, answered count, segmented progress */}
       <Box
-        component={motion.div}
+        component={motion.header}
         initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
         sx={{
           position: "sticky",
-          top: MAIN_HEADER_HEIGHT,
+          top: { xs: MAIN_HEADER_HEIGHT, md: MAIN_HEADER_HEIGHT + 8 },
           zIndex: 20,
-          mx: { xs: -1.5, sm: -2, md: 0 },
-          mb: 3,
-          px: { xs: 1.5, sm: 2, md: 2.5 },
-          pt: 1.25,
-          pb: 1.5,
+          mx: { xs: -2, md: 0 },
+          mb: { xs: 2, md: 3 },
+          px: { xs: 2, md: 2.5 },
+          pt: 1.5,
+          pb: 1,
           bgcolor: "rgba(255,255,255,0.96)",
           backdropFilter: "blur(16px)",
           WebkitBackdropFilter: "blur(16px)",
+          border: { xs: 0, md: `1px solid ${KslColors.border}` },
           borderBottom: `1px solid ${KslColors.border}`,
-          boxShadow: "0 8px 28px rgba(20, 40, 76, 0.08)",
+          borderRadius: { xs: 0, md: `${KslRadii.card + 4}px` },
+          boxShadow: "0 8px 28px rgba(20, 40, 76, 0.06)",
         }}
       >
-        <Stack
-          direction="row"
-          spacing={1}
-          sx={{ mb: 1.25, alignItems: "center" }}
-        >
-          <Button
-            variant="text"
-            aria-label={t("FINGER_SPELLING.EXERCISE.BACK")}
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", mb: 1 }}>
+          <ExerciseActionButton
+            icon="solar:arrow-left-linear"
+            ariaLabel={t("FINGER_SPELLING.EXERCISE.BACK")}
             onClick={requestExit}
-            sx={{
-              color: KslColors.textSecondary,
-              minWidth: 40,
-              width: 40,
-              height: 40,
-              p: 0,
-              borderRadius: "50%",
-              outline: "none",
-              "&:hover": { bgcolor: KslColors.primaryLighter },
-              "&:focus": { outline: "none" },
-            }}
-          >
-            <Icon icon="solar:arrow-left-linear" width={22} />
-          </Button>
+            size="sm"
+          />
 
-          <Typography
-            noWrap
-            sx={{
-              flex: 1,
-              minWidth: 0,
-              fontFamily: fontFamilies.english,
-              fontWeight: 700,
-              fontSize: { xs: KslFontSizes.md, sm: KslFontSizes.lg },
-              color: KslColors.textPrimary,
-              letterSpacing: "-0.02em",
-            }}
-          >
-            {unitTitle}
-          </Typography>
-        </Stack>
-
-        {/* Question chips + completed count */}
-        <Stack
-          direction="row"
-          spacing={1.25}
-          sx={{ alignItems: "center" }}
-        >
-          <Box
-            sx={{
-              display: "flex",
-              flex: 1,
-              minWidth: 0,
-              flexWrap: "nowrap",
-              gap: 0.75,
-              overflowX: "auto",
-              pb: 0.25,
-              scrollbarWidth: "none",
-              "&::-webkit-scrollbar": { display: "none" },
-            }}
-          >
-            {questions.map((q, index) => {
-              const done = answeredFlags[q.exercise_id];
-              return (
-                <Box
-                  key={q.exercise_id}
-                  component="button"
-                  type="button"
-                  onClick={() => scrollToQuestion(q.exercise_id)}
-                  aria-label={t(done ? "A11Y.QUESTION_N_DONE" : "A11Y.QUESTION_N").replace("{n}", String(index + 1))}
-                  sx={{
-                    flex: "0 0 auto",
-                    width: 32,
-                    height: 32,
-                    borderRadius: "50%",
-                    border: `1.5px solid ${
-                      done ? KslColors.primary : KslColors.border
-                    }`,
-                    bgcolor: done ? KslColors.primary : KslColors.surface,
-                    color: done ? "#fff" : KslColors.textSecondary,
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    cursor: "pointer",
-                    fontFamily: fontFamilies.english,
-                    fontWeight: 800,
-                    fontSize: 12,
-                    lineHeight: 1,
-                    boxShadow: done ? `0 4px 12px ${KslColors.primary}33` : "none",
-                    outline: "none",
-                    WebkitTapHighlightColor: "transparent",
-                    transition:
-                      "background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease, transform 0.08s ease",
-                    "@media (hover: hover) and (pointer: fine)": {
-                      "&:hover": {
-                        transform: "translateY(-2px) scale(1.06)",
-                      },
-                    },
-                    "&:active": {
-                      transform: "scale(0.94)",
-                    },
-                  }}
-                >
-                  {index + 1}
-                </Box>
-              );
-            })}
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography
+              component="h1"
+              noWrap
+              sx={{
+                fontFamily: fontFamilies.sans,
+                fontWeight: 800,
+                fontSize: { xs: KslFontSizes.md, sm: KslFontSizes.mdPlus },
+                color: KslColors.textPrimary,
+                letterSpacing: "-0.01em",
+                lineHeight: 1.3,
+              }}
+            >
+              {unitTitle}
+            </Typography>
+            <Typography noWrap sx={{ fontSize: KslFontSizes.xsPlus, color: KslColors.textSecondary, lineHeight: 1.3 }}>
+              {isReview
+                ? t("FINGER_SPELLING.EXERCISE.REVIEW_STEP")
+                : t("FINGER_SPELLING.EXERCISE.QUESTION_OF")
+                    .replace("{{n}}", String(currentIndex + 1))
+                    .replace("{{total}}", String(questions.length))}
+            </Typography>
           </Box>
 
+          {/* Answered count: plain number + label, no status dot */}
           <Box
-            component={motion.div}
-            key={totalAnswered}
-            initial={{ scale: 0.85, opacity: 0.6 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ type: "spring", stiffness: 420, damping: 22 }}
+            aria-live="polite"
             sx={{
               display: "flex",
               alignItems: "baseline",
-              gap: 0.35,
-              px: 1.35,
-              py: 0.65,
-              borderRadius: 999,
-              bgcolor: allAnswered
-                ? KslColors.primaryLight
-                : KslColors.secondaryLighter,
-              border: `1.5px solid ${
-                allAnswered ? KslColors.primary : KslColors.secondary
-              }`,
+              gap: 0.75,
               flexShrink: 0,
+              px: { xs: 1.5, sm: 2 },
+              py: { xs: 0.75, sm: 0.875 },
+              borderRadius: `${KslRadii.button}px`,
+              bgcolor: allAnswered ? KslColors.primaryLight : KslColors.primaryLighter,
+              transition: "background-color 0.2s ease",
             }}
           >
-            <Typography
+            <Box
+              component={motion.span}
+              key={totalAnswered}
+              initial={reduceMotion ? false : { scale: 0.85, opacity: 0.6 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: "spring", stiffness: 420, damping: 22 }}
               sx={{
+                display: "inline-block",
                 fontFamily: fontFamilies.english,
                 fontWeight: 800,
-                fontSize: { xs: 16, sm: 18 },
+                fontSize: { xs: KslFontSizes.mdPlus, sm: KslFontSizes.lg },
                 lineHeight: 1,
-                color: allAnswered ? KslColors.primary : KslColors.secondary,
+                color: KslColors.primaryDark,
+                fontVariantNumeric: "tabular-nums",
               }}
             >
-              {totalAnswered}
-            </Typography>
+              {totalAnswered}/{questions.length}
+            </Box>
             <Typography
+              component="span"
               sx={{
-                fontWeight: 700,
-                fontSize: KslFontSizes.sm,
-                color: KslColors.textSecondary,
+                fontWeight: 600,
+                fontSize: { xs: KslFontSizes.sm, sm: KslFontSizes.smPlus },
+                lineHeight: 1,
+                color: KslColors.primaryDark,
               }}
             >
-              / {questions.length}
+              {t("FINGER_SPELLING.EXERCISE.ANSWERED")}
             </Typography>
           </Box>
         </Stack>
+
+        <ExerciseProgressBar
+          answered={answeredList}
+          currentIndex={isReview ? null : currentIndex}
+          onSelect={goToQuestion}
+        />
       </Box>
 
-      <Stack spacing={0} divider={<Divider sx={{ borderStyle: "dashed", my: 4 }} />}>
-        {questions.map((q, index) => {
-          const ans = answers[q.exercise_id];
-          const selectedIds = ans?.selectedOptionIds ?? EMPTY_IDS;
-          const pairs = ans?.matchingPairs ?? EMPTY_PAIRS;
-          const done = answeredFlags[q.exercise_id];
-          return (
-            <Stack
-              key={q.exercise_id}
-              ref={(el: HTMLDivElement | null) => {
-                if (el) questionRefs.current.set(q.exercise_id, el);
-                else questionRefs.current.delete(q.exercise_id);
-              }}
-              spacing={2}
+      <Box
+        ref={contentRef}
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1fr) 320px" },
+          gap: 3,
+          alignItems: "start",
+          maxWidth: { xs: 760, lg: "none" },
+          mx: "auto",
+        }}
+      >
+        <AnimatePresence mode="wait" initial={false}>
+          {isReview ? (
+            <ExerciseReviewPanel
+              key="review"
+              questions={questions}
+              answers={answers}
+              answeredFlags={answeredFlags}
+              onEdit={goToQuestion}
+              onBack={() => goToQuestion(currentIndex)}
+              onSubmit={handleSubmit}
+              isSubmitting={isSubmitting}
+              submitError={submitError}
+            />
+          ) : question ? (
+            <Box
+              key={question.exercise_id}
+              component={motion.section}
+              aria-labelledby={`exercise-q-${question.exercise_id}`}
+              initial={{ opacity: 0, x: slide }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -slide }}
+              transition={{ duration: 0.18, ease: "easeOut" }}
               sx={{
-                scrollMarginTop: MAIN_HEADER_HEIGHT + 120,
+                position: "relative",
+                bgcolor: KslColors.surface,
+                border: `1px solid ${KslColors.border}`,
+                borderRadius: `${KslRadii.card + 4}px`,
+                px: { xs: 2, sm: 3, md: 10 },
+                pt: { xs: 2, sm: 3, md: 3.5 },
+                minWidth: 0,
               }}
             >
-              <Stack direction="row" spacing={2} sx={{ alignItems: "flex-start" }}>
-                <Box
-                  component="span"
+              {/* Desktop: Previous / Next sit on either side of the question */}
+              <ExerciseActionButton
+                icon="solar:arrow-left-linear"
+                ariaLabel={t("FINGER_SPELLING.EXERCISE.PREVIOUS")}
+                onClick={() => goToQuestion(currentIndex - 1)}
+                disabled={currentIndex === 0}
+                sx={{
+                  display: { xs: "none", md: "inline-flex" },
+                  position: "absolute",
+                  top: "50%",
+                  left: 16,
+                  zIndex: 2,
+                  width: 52,
+                  height: 52,
+                  borderRadius: "50%",
+                  transform: "translateY(-50%)",
+                  "&:active:not(:disabled)": { transform: "translateY(-50%) scale(0.96)" },
+                }}
+              />
+              {!isLast && (
+                <ExerciseActionButton
+                  variant="primary"
+                  icon="solar:arrow-right-linear"
+                  ariaLabel={t("FINGER_SPELLING.EXERCISE.NEXT")}
+                  onClick={() => goToQuestion(currentIndex + 1)}
                   sx={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    width: 28,
-                    height: 28,
+                    display: { xs: "none", md: "inline-flex" },
+                    position: "absolute",
+                    top: "50%",
+                    right: 16,
+                    zIndex: 2,
+                    width: 52,
+                    height: 52,
                     borderRadius: "50%",
-                    bgcolor: done ? KslColors.primary : KslColors.primaryLight,
-                    color: done ? KslColors.surface : KslColors.primary,
-                    fontFamily: fontFamilies.english,
-                    fontWeight: 700,
-                    fontSize: KslFontSizes.sm,
-                    lineHeight: 1,
-                    flexShrink: 0,
-                    transition: "background-color 0.12s ease, color 0.12s ease",
+                    transform: "translateY(-50%)",
+                    "&:active:not(:disabled)": { transform: "translateY(-50%) scale(0.96)" },
                   }}
-                >
-                  {index + 1}
-                </Box>
-                <Stack spacing={0.25}>
-                  <Typography
-                    sx={{
-                      fontWeight: 600,
-                      fontSize: KslFontSizes.md,
-                      color: KslColors.textPrimary,
-                    }}
-                  >
-                    {locale === "kh" ? q.question_kh : q.question_en}
-                  </Typography>
-                  <Typography
-                    sx={{
-                      fontSize: KslFontSizes.xs,
-                      color: KslColors.textSecondary,
-                      textTransform: "capitalize",
-                    }}
-                  >
-                    {q.exercise_type.replace("_", " ")}
-                  </Typography>
-                </Stack>
+                />
+              )}
+
+              <Stack
+                direction="row"
+                sx={{ alignItems: "center", justifyContent: "space-between", gap: 1, mb: 1.5 }}
+              >
+                <ExerciseTypeBadge type={question.exercise_type} />
+                <Typography sx={{ fontSize: KslFontSizes.xsPlus, fontWeight: 600, color: KslColors.textSecondary }}>
+                  {t("FINGER_SPELLING.EXERCISE.QUESTION_LABEL").replace(
+                    "{{n}}",
+                    String(currentIndex + 1)
+                  )}
+                </Typography>
               </Stack>
 
-              {q.exercise_type === "multiple_choice" && (
-                <ExerciseMultipleChoice
-                  question={q}
-                  selected={selectedIds[0] ?? null}
-                  onSelect={selectHandlers.get(q.exercise_id)!}
-                />
-              )}
-              {q.exercise_type === "true_false" && (
-                <ExerciseTrueFalse
-                  question={q}
-                  selected={selectedIds[0] ?? null}
-                  onSelect={selectHandlers.get(q.exercise_id)!}
-                />
-              )}
-              {q.exercise_type === "multiple_answer" && (
-                <ExerciseMultipleAnswer
-                  question={q}
-                  selected={selectedIds}
-                  onToggle={toggleHandlers.get(q.exercise_id)!}
-                />
-              )}
-              {q.exercise_type === "matching" && (
-                <ExerciseMatching
-                  question={q}
-                  pairs={pairs}
-                  onSetPairs={matchingHandlers.get(q.exercise_id)!}
-                />
-              )}
-            </Stack>
-          );
-        })}
-      </Stack>
-
-      <AnimatePresence>
-        {allAnswered && (
-          <Stack
-            component={motion.div}
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 16 }}
-            transition={{ duration: 0.28, ease: "easeOut" }}
-            spacing={1}
-            sx={{
-              position: "sticky",
-              bottom: 16,
-              mt: 5,
-              zIndex: 9,
-              alignItems: "center",
-            }}
-          >
-            {submitError && (
-              <Typography sx={{ fontSize: KslFontSizes.sm, color: KslColors.error }}>
-                {submitError}
+              <Typography
+                id={`exercise-q-${question.exercise_id}`}
+                component="h2"
+                sx={{
+                  fontFamily: locale === "kh" ? fontFamilies.khmer : fontFamilies.sans,
+                  fontWeight: 500,
+                  fontSize: { xs: KslFontSizes.lg, md: KslFontSizes.xl },
+                  lineHeight: 1.35,
+                  letterSpacing: locale === "kh" ? 0 : "-0.015em",
+                  color: KslColors.textPrimary,
+                  mb: { xs: 2, md: 2.5 },
+                }}
+              >
+                {locale === "kh" ? question.question_kh : question.question_en}
               </Typography>
-            )}
-            <Button
-              variant="contained"
-              size="large"
-              disabled={isSubmitting}
-              onClick={handleSubmit}
-              sx={{
-                bgcolor: KslColors.primary,
-                color: KslColors.surface,
-                fontWeight: 700,
-                fontSize: KslFontSizes.md,
-                px: 6,
-                py: 1.5,
-                borderRadius: `${KslRadii.button}px`,
-                boxShadow: KslShadows.button,
-                outline: "none",
-                "&:hover": { bgcolor: KslColors.primaryDark },
-                "&:disabled": {
-                  bgcolor: KslColors.border,
-                  color: KslColors.textSecondary,
-                },
-                "&:focus": { outline: "none" },
-              }}
-            >
-              {isSubmitting ? (
-                <CircularProgress size={20} sx={{ color: KslColors.surface }} />
-              ) : (
-                t("FINGER_SPELLING.EXERCISE.SUBMIT")
+
+              {question.exercise_type === "multiple_choice" && (
+                <ExerciseMultipleChoice
+                  question={question}
+                  selected={selectedIds[0] ?? null}
+                  onSelect={selectHandlers.get(question.exercise_id)!}
+                />
               )}
-            </Button>
-          </Stack>
-        )}
-      </AnimatePresence>
-    </Stack>
+              {question.exercise_type === "true_false" && (
+                <ExerciseTrueFalse
+                  question={question}
+                  selected={selectedIds[0] ?? null}
+                  onSelect={selectHandlers.get(question.exercise_id)!}
+                  keyboardShortcuts
+                />
+              )}
+              {question.exercise_type === "multiple_answer" && (
+                <ExerciseMultipleAnswer
+                  question={question}
+                  selected={selectedIds}
+                  onToggle={toggleHandlers.get(question.exercise_id)!}
+                />
+              )}
+              {question.exercise_type === "matching" && (
+                <ExerciseMatching
+                  question={question}
+                  pairs={pairs}
+                  onSetPairs={matchingHandlers.get(question.exercise_id)!}
+                />
+              )}
+
+              {/* Card footer (mobile/tablet): sticks to the bottom of the viewport.
+                  On desktop the arrows sit beside the question instead, so the
+                  footer only appears there for the final Review & submit step. */}
+              <Box
+                sx={{
+                  display: { xs: "flex", md: isLast ? "flex" : "none" },
+                  position: { xs: "sticky", md: "static" },
+                  bottom: 0,
+                  zIndex: 5,
+                  mt: { xs: 2.5, md: 3.5 },
+                  mx: { xs: -2, sm: -3, md: 0 },
+                  px: { xs: 2, sm: 3, md: 0 },
+                  py: 2,
+                  alignItems: "center",
+                  gap: 1.5,
+                  bgcolor: KslColors.surface,
+                  borderTop: `1px solid ${KslColors.border}`,
+                  borderBottomLeftRadius: `${KslRadii.card + 4}px`,
+                  borderBottomRightRadius: `${KslRadii.card + 4}px`,
+                }}
+              >
+                <ExerciseActionButton
+                  startIcon="solar:arrow-left-linear"
+                  onClick={() => goToQuestion(currentIndex - 1)}
+                  disabled={currentIndex === 0}
+                  sx={{ display: { md: "none" } }}
+                >
+                  {t("FINGER_SPELLING.EXERCISE.PREVIOUS")}
+                </ExerciseActionButton>
+                <Box sx={{ flex: 1, display: { xs: "none", md: "block" } }} />
+                <ExerciseActionButton
+                  variant="primary"
+                  endIcon={isLast ? "solar:clipboard-check-bold" : "solar:arrow-right-linear"}
+                  onClick={isLast ? openReview : () => goToQuestion(currentIndex + 1)}
+                  sx={{ flex: { xs: 1, md: "0 0 auto" }, minWidth: { md: 180 } }}
+                >
+                  {isLast
+                    ? t("FINGER_SPELLING.EXERCISE.REVIEW_AND_SUBMIT")
+                    : t("FINGER_SPELLING.EXERCISE.NEXT")}
+                </ExerciseActionButton>
+              </Box>
+            </Box>
+          ) : null}
+        </AnimatePresence>
+
+        <Box
+          component="aside"
+          sx={{
+            display: { xs: "none", lg: "block" },
+            position: "sticky",
+            top: MAIN_HEADER_HEIGHT + EXERCISE_HEADER_HEIGHT + 24,
+          }}
+        >
+          <ExerciseAttemptSidebar
+            questions={questions}
+            answeredFlags={answeredFlags}
+            currentIndex={isReview ? null : currentIndex}
+            onSelect={goToQuestion}
+            onReview={openReview}
+          />
+        </Box>
+      </Box>
+    </Box>
   );
 }

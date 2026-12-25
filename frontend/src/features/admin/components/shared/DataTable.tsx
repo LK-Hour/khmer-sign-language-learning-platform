@@ -14,7 +14,6 @@ import {
   TableHead,
   TablePagination,
   TableRow,
-  Typography,
   useMediaQuery,
 } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
@@ -22,6 +21,7 @@ import type { SxProps, Theme } from "@mui/material/styles";
 import KeyboardArrowUpRoundedIcon from "@mui/icons-material/KeyboardArrowUpRounded";
 import KeyboardArrowDownRoundedIcon from "@mui/icons-material/KeyboardArrowDownRounded";
 import UnfoldMoreRoundedIcon from "@mui/icons-material/UnfoldMoreRounded";
+import EmptyState from "@/components/ui/EmptyState";
 import SearchInput from "./SearchInput";
 import FilterTabs from "./FilterTabs";
 import Scrollbar from "./Scrollbar";
@@ -62,6 +62,8 @@ export interface DataTableProps<T> {
   onRowClick?: (row: T) => void;
   /** Text shown when there are no rows. */
   emptyMessage?: ReactNode;
+  /** Noun for what the table lists (e.g. "feedback"), so the empty state reads "No feedback data yet". */
+  entityLabel?: string;
   sx?: SxProps<Theme>;
 }
 
@@ -82,6 +84,7 @@ export default function DataTable<T extends { id: number }>({
   onFilterChange,
   onRowClick,
   emptyMessage,
+  entityLabel,
   sx,
 }: DataTableProps<T>) {
   const theme = useTheme();
@@ -176,6 +179,38 @@ export default function DataTable<T extends { id: number }>({
   };
 
   // ── Client-side sorting ────────────────────────────────────────────────────
+  // Empty-state copy reflects what the user is looking at: a search, a status tab ("No Draft data yet"), or nothing at all.
+  const emptyCopy = useMemo(() => {
+    if (typeof emptyMessage === "string") return { title: emptyMessage };
+    if (searchValue?.trim()) {
+      return {
+        title: t("ADMIN.NO_RESULTS"),
+        description: t("ADMIN.NO_SEARCH_DATA_HINT"),
+      };
+    }
+    const entity = entityLabel?.toLowerCase();
+    const filterLabel =
+      activeFilterIndex > 0 ? filterTabs?.[activeFilterIndex]?.label : undefined;
+    if (filterLabel) {
+      return {
+        title: entity
+          ? t("ADMIN.NO_FILTERED_ENTITY_DATA")
+              .replace("{filter}", filterLabel)
+              .replace("{entity}", entity)
+          : t("ADMIN.NO_FILTERED_DATA").replace("{filter}", filterLabel),
+        description: t("ADMIN.NO_FILTERED_DATA_HINT").replace(
+          "{filter}",
+          filterLabel,
+        ),
+      };
+    }
+    return {
+      title: entity
+        ? t("ADMIN.NO_ENTITY_DATA").replace("{entity}", entity)
+        : t("ANALYTICS.NO_DATA"),
+    };
+  }, [emptyMessage, entityLabel, searchValue, filterTabs, activeFilterIndex, t]);
+
   const sortedRows = useMemo(() => {
     if (!sortColumn) return rows;
     return [...rows].sort((a, b) => {
@@ -432,9 +467,11 @@ export default function DataTable<T extends { id: number }>({
                   colSpan={columns.length + (selectable ? 1 : 0)}
                   sx={{ py: 6, borderBottom: "none", textAlign: "center" }}
                 >
-                  <Typography variant="body2" color="text.secondary">
-                    {emptyMessage ?? t("ANALYTICS.NO_DATA")}
-                  </Typography>
+                  {emptyMessage != null && typeof emptyMessage !== "string" ? (
+                    emptyMessage
+                  ) : (
+                    <EmptyState bare {...emptyCopy} />
+                  )}
                 </TableCell>
               </TableRow>
             )}

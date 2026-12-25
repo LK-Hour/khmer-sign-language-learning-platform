@@ -1,6 +1,5 @@
 "use client";
 
-import InboxOutlinedIcon from "@mui/icons-material/InboxOutlined";
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
 import Tooltip from "@mui/material/Tooltip";
@@ -8,6 +7,7 @@ import Typography from "@mui/material/Typography";
 import { alpha, useTheme } from "@mui/material/styles";
 import { motion, useReducedMotion } from "framer-motion";
 
+import EmptyState from "@/components/ui/EmptyState";
 import { useTranslation } from "@/i18n/useTranslation";
 import { KslFontSizes, KslRadii } from "@/theme/theme";
 
@@ -110,61 +110,6 @@ function Bar({
   );
 }
 
-/** Dashed placeholder shown when a list has nothing to show yet. */
-function EmptyState({
-  title,
-  description,
-}: {
-  title: string;
-  description?: string;
-}) {
-  return (
-    <Stack
-      spacing={0.75}
-      sx={{
-        minHeight: 196,
-        px: 3,
-        py: 3,
-        alignItems: "center",
-        justifyContent: "center",
-        textAlign: "center",
-        borderRadius: "12px",
-        border: "1px dashed",
-        borderColor: "divider",
-        bgcolor: "background.neutral",
-      }}
-    >
-      <Box
-        sx={{
-          width: 44,
-          height: 44,
-          mb: 1,
-          display: "grid",
-          placeItems: "center",
-          borderRadius: "12px",
-          border: "1px solid",
-          borderColor: "divider",
-          bgcolor: "background.paper",
-          color: "text.disabled",
-        }}
-      >
-        <InboxOutlinedIcon sx={{ fontSize: 22 }} />
-      </Box>
-      <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-        {title}
-      </Typography>
-      {description && (
-        <Typography
-          variant="caption"
-          sx={{ color: "text.secondary", maxWidth: 300 }}
-        >
-          {description}
-        </Typography>
-      )}
-    </Stack>
-  );
-}
-
 /** Bar list: each row shows a label, its percentage, and a bar that fills in on mount. */
 export default function BarListChart({
   items,
@@ -185,6 +130,7 @@ export default function BarListChart({
   if (items.length === 0) {
     return (
       <EmptyState
+        size="sm"
         title={emptyTitle ?? t("ANALYTICS.NO_DATA")}
         description={emptyDescription}
       />

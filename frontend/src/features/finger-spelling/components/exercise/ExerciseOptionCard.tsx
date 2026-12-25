@@ -2,7 +2,9 @@
 
 import type { ReactNode } from "react";
 import { Box, type SxProps, type Theme } from "@mui/material";
-import { KslColors, KslRadii, KslShadows } from "@/theme/theme";
+import { KslColors, KslRadii } from "@/theme/theme";
+
+const OPTION_HOVER_SHADOW = "0 6px 16px rgba(20, 40, 76, 0.08)";
 
 export type ExerciseOptionVisualState =
   | "neutral"
@@ -83,6 +85,7 @@ export default function ExerciseOptionCard({
         alignItems: "center",
         justifyContent: "center",
         width: "100%",
+        minHeight: 56,
         py: 1.5,
         px: 2,
         borderRadius: `${KslRadii.card - 2}px`,
@@ -101,8 +104,8 @@ export default function ExerciseOptionCard({
         ...(canInteract && {
           "@media (hover: hover) and (pointer: fine)": {
             "&:hover": {
-              transform: "translateY(-2px)",
-              boxShadow: KslShadows.card,
+              transform: "translateY(-1px)",
+              boxShadow: OPTION_HOVER_SHADOW,
               borderColor:
                 state === "neutral" ? KslColors.primary : style.border,
               bgcolor:
@@ -113,6 +116,7 @@ export default function ExerciseOptionCard({
             transform: "scale(0.97)",
           },
         }),
+        "&:disabled": { cursor: "default" },
         "&:focus-visible": {
           outline: `2px solid ${KslColors.secondary}`,
           outlineOffset: 2,

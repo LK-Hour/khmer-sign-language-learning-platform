@@ -2,6 +2,7 @@
 
 import { KslFontSizes, KslRadii } from "@/theme/theme";
 import Search from "@mui/icons-material/Search";
+import EmptyState from "@/components/ui/EmptyState";
 import {
   Alert,
   Box,
@@ -363,9 +364,10 @@ export default function AdminUserManager({ roleFilter }: AdminUserManagerProps) 
                 {filteredUsers.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={7} align="center" sx={{ py: 6, borderBottom: "none" }}>
-                       <Typography color="text.secondary">
-                        {t("PAGE.NO_USERS_FOUND")}
-                      </Typography>
+                      <EmptyState
+                        bare
+                        title={t("PAGE.NO_USERS_FOUND")}
+                      />
                     </TableCell>
                   </TableRow>
                 ) : (

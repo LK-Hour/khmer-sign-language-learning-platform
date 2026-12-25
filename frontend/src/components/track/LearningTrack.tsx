@@ -14,14 +14,15 @@ import {
 } from "@/features/shared/trackProgress";
 import type { TrackProgressStatus } from "@/features/shared/trackState";
 import { useAuthStore } from "@/store/auth.store";
-import { fontFamilies } from "@/theme/fonts";
 import { KslColors, KslFontSizes, KslRadii } from "@/theme/theme";
 import StickyTrackHeader from "./StickyTrackHeader";
 import { NumberBadge, TrackSummaryCard } from "./TrackCards";
+import EmptyState from "@/components/ui/EmptyState";
 import TrackEmptyState from "./TrackEmptyState";
 import { TrackRow, type TrackRowProps } from "./TrackRow";
 import TrackToolbar from "./TrackToolbar";
 import { useTrackFilters, type TrackExpansionStore } from "./useTrackFilters";
+import { PageEyebrow, PageTitle } from "@/components/ui/PageHeading";
 
 /** Minimal lesson/chapter/unit shape a learning track can render. */
 export type LearningTrackLesson = {
@@ -170,32 +171,8 @@ export default function LearningTrack<
           }}
         >
           <Stack spacing={1.5}>
-            <Typography
-              sx={{
-                color: KslColors.primaryDark,
-                fontFamily: fontFamilies.english,
-                fontSize: KslFontSizes.md,
-                fontWeight: 700,
-                letterSpacing: "0.08em",
-                textTransform: "uppercase",
-              }}
-            >
-              {labels.eyebrow}
-            </Typography>
-            <Typography
-              component="h1"
-              sx={{
-                color: KslColors.textPrimary,
-                fontFamily: fontFamilies.english,
-                textTransform: "capitalize",
-                fontSize: { xs: 26, md: 32 },
-                fontWeight: 700,
-                letterSpacing: "-0.03em",
-                lineHeight: 1.05,
-              }}
-            >
-              {labels.title}
-            </Typography>
+            <PageEyebrow>{labels.eyebrow}</PageEyebrow>
+            <PageTitle>{labels.title}</PageTitle>
           </Stack>
 
           <Stack
@@ -286,7 +263,15 @@ export default function LearningTrack<
             />
           ))}
           {filters.visibleUnits.length === 0 ? (
-            <TrackEmptyState onClear={filters.clearAll} />
+            (units?.length ?? 0) === 0 ? (
+              <EmptyState
+                size="lg"
+                title={t("TRACK_FILTER.NO_UNITS")}
+                description={t("TRACK_FILTER.NO_UNITS_HINT")}
+              />
+            ) : (
+              <TrackEmptyState onClear={filters.clearAll} />
+            )
           ) : null}
         </Stack>
       )}

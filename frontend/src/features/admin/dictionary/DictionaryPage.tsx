@@ -166,6 +166,7 @@ export default function DictionaryPage({ type }: DictionaryPageProps) {
         <LostDatabaseConnectionView onRetry={loadData} />
       ) : (
         <DataTable<DictionaryItem>
+          entityLabel={title}
           columns={columns}
           rows={data?.items ?? []}
           loading={loading}

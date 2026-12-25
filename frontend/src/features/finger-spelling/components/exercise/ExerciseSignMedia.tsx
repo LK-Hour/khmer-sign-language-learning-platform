@@ -8,9 +8,13 @@ import { resolveApiAssetUrl } from "../../api/config";
 type ExerciseSignMediaProps = {
   url: string | null;
   alt?: string;
-  /** Width in px. Height follows landscape aspect ratio. */
-  size?: number;
+  /** Width in px, or "fluid" to fill the parent. Height follows a 4:3 ratio. */
+  size?: number | "fluid";
   reviewState?: "correct" | "incorrect" | "neutral";
+  /** Drop shadow around the frame (default true). */
+  elevated?: boolean;
+  /** Corner radius in px (default: KslRadii.wordCard). */
+  radius?: number;
 };
 
 export default function ExerciseSignMedia({
@@ -18,6 +22,8 @@ export default function ExerciseSignMedia({
   alt = "Sign",
   size = 200,
   reviewState = "neutral",
+  elevated = true,
+  radius = KslRadii.wordCard,
 }: ExerciseSignMediaProps) {
   const resolved = url ? resolveApiAssetUrl(url) ?? url : null;
 
@@ -32,12 +38,12 @@ export default function ExerciseSignMedia({
     <Box
       sx={{
         position: "relative",
-        width: size,
+        width: size === "fluid" ? "100%" : size,
         maxWidth: "100%",
         aspectRatio: "4 / 3",
-        borderRadius: `${KslRadii.wordCard}px`,
+        borderRadius: `${radius}px`,
         overflow: "hidden",
-        boxShadow: KslShadows.drop,
+        boxShadow: elevated ? KslShadows.drop : "none",
         border: `2px solid ${borderColor}`,
         bgcolor: KslColors.primaryLighter,
         flexShrink: 0,
@@ -48,7 +54,9 @@ export default function ExerciseSignMedia({
           src={resolved}
           alt={alt}
           fill
+          sizes={size === "fluid" ? "(max-width: 600px) 100vw, 520px" : `${size}px`}
           style={{ objectFit: "cover" }}
+          draggable={false}
           unoptimized
         />
       ) : (

@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import Iconify from "@/components/iconify";
+import EmptyState from "@/components/ui/EmptyState";
 import { ROUTES } from "@/constants/routes";
 import { useTranslation } from "@/i18n/useTranslation";
 import { fontFamilies } from "@/theme/fonts";
@@ -107,6 +108,14 @@ export default function SentenceSampleList({ sentences }: SentenceSampleListProp
         }}
       >
         <Stack spacing={2}>
+          {sentences.length === 0 && (
+            <EmptyState
+              size="lg"
+              bare
+              title={t("TRACK_FILTER.NO_SENTENCES")}
+              description={t("TRACK_FILTER.NO_SENTENCES_HINT")}
+            />
+          )}
           <Stack spacing={1}>
             {sentences.map((sentence) => {
               const isSelected = sentence.id === selectedId;

@@ -465,6 +465,7 @@ export default function CurriculumTablePage({
           <LostDatabaseConnectionView onRetry={loadAll} />
         ) : (
           <DataTable<AdminEntity>
+            entityLabel={entityLabel}
             columns={columns}
             rows={pagedRows}
             loading={loading}

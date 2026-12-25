@@ -22,6 +22,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import PageHeader from "@/features/admin/components/shared/PageHeader";
 import AreaChart from "@/features/admin/components/charts/AreaChart";
+import EmptyState from "@/components/ui/EmptyState";
 import { useTranslation } from "@/i18n/useTranslation";
 import { useLocale } from "@/i18n/locale-context";
 import { useAutoRefresh } from "@/features/admin/hooks/useAutoRefresh";
@@ -40,8 +41,8 @@ import type { KpiData, KpiKey } from "./StatCards";
 import BarListChart from "./BarListChart";
 import ProgressDonut from "./ProgressDonut";
 import type { BarListItem } from "./BarListChart";
-
 import { KslFontSizes, KslRadii } from "@/theme/theme";
+
 // ── Section-level loading/error state ────────────────────────────────────────
 
 interface SectionState<T> {
@@ -396,13 +397,24 @@ export default function AdminAnalyticsDashboard() {
             onRetry={fetchData}
             skeleton={<ChartBodySkeleton height={340} />}
           >
-            {() => (
-              <AreaChart
-                series={charts.data!.activeUsersSeries}
-                categories={charts.data!.activeUsersCategories}
-                height={340}
-              />
-            )}
+            {() =>
+              charts.data!.activeUsersSeries.every((serie) =>
+                serie.data.every((value) => !value),
+              ) ? (
+                <EmptyState
+                  bare
+                  title={t("ANALYTICS.NO_ACTIVE_USERS_TITLE")}
+                  description={t("ANALYTICS.NO_ACTIVE_USERS_DESCRIPTION")}
+                  sx={{ minHeight: 340 }}
+                />
+              ) : (
+                <AreaChart
+                  series={charts.data!.activeUsersSeries}
+                  categories={charts.data!.activeUsersCategories}
+                  height={340}
+                />
+              )
+            }
           </ChartSection>
         </Grid>
         <Grid size={{ xs: 12, md: 6 }}>
@@ -414,7 +426,15 @@ export default function AdminAnalyticsDashboard() {
             onRetry={fetchData}
             skeleton={<DonutBodySkeleton height={340} />}
           >
-            {() => (
+            {() =>
+              charts.data!.donutSeries.every((value) => !value) ? (
+                <EmptyState
+                  bare
+                  title={t("ANALYTICS.NO_PROGRESS_TITLE")}
+                  description={t("ANALYTICS.NO_PROGRESS_DESCRIPTION")}
+                  sx={{ minHeight: 340 }}
+                />
+              ) : (
               <ProgressDonut
                 completed={charts.data!.donutSeries[0]}
                 remaining={charts.data!.donutSeries[1]}
@@ -423,7 +443,8 @@ export default function AdminAnalyticsDashboard() {
                 remainingLabel={charts.data!.donutLabels[1]}
                 height={340}
               />
-            )}
+              )
+            }
           </ChartSection>
         </Grid>
       </Grid>
@@ -440,7 +461,11 @@ export default function AdminAnalyticsDashboard() {
           >
             {() => (
               <>
-                <BarListChart items={charts.data!.trackProgress} />
+                <BarListChart
+                  items={charts.data!.trackProgress}
+                  emptyTitle={t("ANALYTICS.NO_PROGRESS_TITLE")}
+                  emptyDescription={t("ANALYTICS.NO_PROGRESS_DESCRIPTION")}
+                />
                 <ChartFooter
                   dot
                   note={`${charts.data!.trackProgress.length} ${t("ANALYTICS.CURRICULUM_MODULES")}`}
@@ -469,7 +494,12 @@ export default function AdminAnalyticsDashboard() {
             skeleton={<BarListBodySkeleton />}
           >
             {() => (
-              <BarListChart items={charts.data!.mostPracticed} variant="ranked" />
+              <BarListChart
+                items={charts.data!.mostPracticed}
+                variant="ranked"
+                emptyTitle={t("ANALYTICS.NO_PRACTICE_TITLE")}
+                emptyDescription={t("ANALYTICS.NO_PRACTICE_DESCRIPTION")}
+              />
             )}
           </ChartSection>
         </Grid>
@@ -486,7 +516,13 @@ export default function AdminAnalyticsDashboard() {
             skeleton={<BarListBodySkeleton />}
           >
             {() => (
-              <BarListChart items={charts.data!.mostDifficult} variant="ranked" danger />
+              <BarListChart
+                items={charts.data!.mostDifficult}
+                variant="ranked"
+                danger
+                emptyTitle={t("ANALYTICS.NO_DIFFICULT_TITLE")}
+                emptyDescription={t("ANALYTICS.NO_DIFFICULT_DESCRIPTION")}
+              />
             )}
           </ChartSection>
         </Grid>

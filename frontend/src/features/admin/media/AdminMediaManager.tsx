@@ -271,6 +271,7 @@ export default function AdminMediaManager(props?: AdminMediaManagerProps) {
           <LostDatabaseConnectionView onRetry={loadMedia} />
         ) : (
           <DataTable<MediaResponse>
+            entityLabel={t("FORM.MEDIA")}
             columns={columns}
             rows={filteredItems}
             loading={loading}

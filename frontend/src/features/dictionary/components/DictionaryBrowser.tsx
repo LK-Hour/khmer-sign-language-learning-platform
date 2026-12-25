@@ -1,5 +1,6 @@
 "use client";
 
+import EmptyState from "@/components/ui/EmptyState";
 import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
@@ -326,57 +327,6 @@ function WordGrid({
   );
 }
 
-function EmptyState({
-  title,
-  hint,
-  action,
-}: {
-  title: string;
-  hint?: string;
-  action?: React.ReactNode;
-}) {
-  return (
-    <motion.div variants={fadeUp} initial="hidden" animate="show">
-      <Stack
-        spacing={1.5}
-        sx={{
-          alignItems: "center",
-          textAlign: "center",
-          py: 8,
-          px: 3,
-          borderRadius: `${KslRadii.card}px`,
-          border: `1px dashed ${KslColors.border}`,
-        }}
-      >
-        <SearchOffRoundedIcon
-          sx={{ fontSize: 40, color: KslColors.textSecondary }}
-        />
-        <Typography
-          sx={{
-            fontSize: KslFontSizes.lg,
-            fontWeight: 700,
-            color: KslColors.textPrimary,
-          }}
-        >
-          {title}
-        </Typography>
-        {hint ? (
-          <Typography
-            sx={{
-              maxWidth: 420,
-              fontSize: KslFontSizes.sm,
-              color: KslColors.textSecondary,
-            }}
-          >
-            {hint}
-          </Typography>
-        ) : null}
-        {action}
-      </Stack>
-    </motion.div>
-  );
-}
-
 export default function DictionaryBrowser({
   words,
   loadFailed,
@@ -484,8 +434,9 @@ export default function DictionaryBrowser({
     if (currentCount === 0) {
       return (
         <EmptyState
+          icon={<SearchOffRoundedIcon />}
           title={t("DICTIONARY.LIST.NO_RESULTS_TITLE")}
-          hint={t("DICTIONARY.LIST.NO_RESULTS_HINT")}
+          description={t("DICTIONARY.LIST.NO_RESULTS_HINT")}
           action={
             otherCount > 0 ? (
               <Button

@@ -20,6 +20,7 @@ import { ROUTES } from "@/constants/routes";
 import { MAIN_HEADER_HEIGHT } from "@/components/layout/header-nav";
 import { KslColors, KslFontSizes, KslRadii } from "@/theme/theme";
 import { fontFamilies } from "@/theme/fonts";
+import EmptyState from "@/components/ui/EmptyState";
 import { useTranslation } from "@/i18n/useTranslation";
 import { useAuthStore } from "@/store/auth.store";
 import PracticeCompleteCelebration from "@/features/shared/PracticeCompleteCelebration";
@@ -32,7 +33,7 @@ import type { WdUnit } from "../../types";
 import type { WdExerciseQuestionData } from "../../types/exercise";
 import WdExerciseMedia from "./WdExerciseMedia";
 
-type FetchState = "idle" | "loading" | "ready" | "error";
+type FetchState = "idle" | "loading" | "ready" | "empty" | "error";
 type QuestionResult = { optionId: number; isCorrect: boolean };
 
 type Props = {
@@ -72,8 +73,13 @@ export default function WordDetectionExerciseAttemptContainer({ unitId }: Props)
     void Promise.all([fetchWdUnit(unitId), fetchWdUnitExercises(unitId)])
       .then(([unitData, exerciseData]) => {
         if (ignore) return;
-        if (!unitData || exerciseData.length === 0) {
+        if (!unitData) {
           setFetchState("error");
+          return;
+        }
+        if (exerciseData.length === 0) {
+          setUnit(unitData);
+          setFetchState("empty");
           return;
         }
         setUnit(unitData);
@@ -138,6 +144,21 @@ export default function WordDetectionExerciseAttemptContainer({ unitId }: Props)
     return (
       <Stack sx={{ alignItems: "center", justifyContent: "center", minHeight: 320, py: 8 }}>
         <CircularProgress sx={{ color: KslColors.primary }} />
+      </Stack>
+    );
+  }
+
+  if (fetchState === "empty") {
+    return (
+      <Stack spacing={2} sx={{ alignItems: "center", py: 4 }}>
+        <EmptyState
+          size="lg"
+          title={t("TRACK_FILTER.NO_EXERCISES")}
+          description={t("TRACK_FILTER.NO_EXERCISES_HINT")}
+        />
+        <Button onClick={goBackToList} variant="contained" sx={{ fontWeight: 700 }}>
+          {t("WORD_DETECTION.EXERCISE_ATTEMPT.BACK")}
+        </Button>
       </Stack>
     );
   }

@@ -173,6 +173,7 @@ export default function SentenceSpellingPage() {
         <LostDatabaseConnectionView onRetry={loadData} />
       ) : (
         <DataTable<SentenceItem>
+          entityLabel={t("ADMIN.NAV_SENTENCE_SPELLING")}
           columns={columns}
           rows={data?.items ?? []}
           loading={loading}

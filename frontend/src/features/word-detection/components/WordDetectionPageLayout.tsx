@@ -6,6 +6,7 @@ import { useTranslation } from "@/i18n/useTranslation";
 import { getLocalizedPair } from "@/i18n/localizedText";
 import { formatChapterBadge } from "@/features/shared/trackFormat";
 import { KslColors, KslFontSizes, KslLineHeights, KslRadii } from "@/theme/theme";
+import { PageTitle } from "@/components/ui/PageHeading";
 
 type WordDetectionPageLayoutProps = {
   children: React.ReactNode;
@@ -59,17 +60,7 @@ export default function WordDetectionPageLayout({
             />
           ) : null}
 
-          <Typography
-            component="h1"
-            sx={{
-              color: KslColors.textPrimary,
-              fontSize: { xs: 28, md: 36 },
-              fontWeight: 700,
-              lineHeight: 1.15,
-            }}
-          >
-            {header.primary}
-          </Typography>
+          <PageTitle size="lg">{header.primary}</PageTitle>
 
           {header.secondary ? (
             <Typography

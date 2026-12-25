@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Box, Button, CircularProgress, Typography } from "@mui/material";
 import { Icon } from "@iconify/react";
+import EmptyState from "@/components/ui/EmptyState";
 import { ROUTES } from "@/constants/routes";
 import { KslColors, KslFontSizes } from "@/theme/theme";
 import { useTranslation } from "@/i18n/useTranslation";
@@ -31,6 +32,8 @@ export default function FingerSpellingExerciseAttemptContainer({ unitId }: Props
   const [unitTitle, setUnitTitle] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** Bumped by "Try again" to fetch a fresh, re-randomised attempt. */
+  const [attemptKey, setAttemptKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -91,7 +94,7 @@ export default function FingerSpellingExerciseAttemptContainer({ unitId }: Props
     return () => {
       cancelled = true;
     };
-  }, [unitId, locale, isGuest, t]);
+  }, [unitId, locale, isGuest, t, attemptKey]);
 
   if (loading) {
     return (
@@ -119,8 +122,29 @@ export default function FingerSpellingExerciseAttemptContainer({ unitId }: Props
     );
   }
 
+  if (session.questions.length === 0) {
+    return (
+      <Box sx={{ textAlign: "center", py: 4 }}>
+        <EmptyState
+          size="lg"
+          title={t("TRACK_FILTER.NO_EXERCISES")}
+          description={t("TRACK_FILTER.NO_EXERCISES_HINT")}
+        />
+        <Button
+          variant="outlined"
+          startIcon={<Icon icon="solar:arrow-left-linear" />}
+          onClick={() => router.push(ROUTES.fingerSpelling.exercises)}
+          sx={{ mt: 2, borderColor: KslColors.border, color: KslColors.textPrimary }}
+        >
+          {t("FINGER_SPELLING.EXERCISE.BACK_TO_EXERCISE_LIST")}
+        </Button>
+      </Box>
+    );
+  }
+
   return (
     <ExerciseAttemptView
+      key={session.attempt_id}
       session={session}
       unitId={unitId}
       unitTitle={unitTitle}
@@ -132,6 +156,12 @@ export default function FingerSpellingExerciseAttemptContainer({ unitId }: Props
           maxScore: result.max_score,
           questionIds: result.questions.map((q) => q.exercise_id),
         });
+      }}
+      onRetake={() => {
+        setLoading(true);
+        setSession(null);
+        setAttemptKey((k) => k + 1);
+        window.scrollTo({ top: 0 });
       }}
     />
   );

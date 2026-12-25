@@ -2,15 +2,17 @@
 
 import ChevronLeftRounded from "@mui/icons-material/ChevronLeftRounded";
 import ChevronRightRounded from "@mui/icons-material/ChevronRightRounded";
+import PermMediaOutlinedIcon from "@mui/icons-material/PermMediaOutlined";
 import { Box, IconButton, Stack, Typography } from "@mui/material";
 import { useState } from "react";
 
+import EmptyState from "@/components/ui/EmptyState";
 import { resolveApiAssetUrl } from "@/features/finger-spelling/api/config";
 import type { MediaResponse } from "../../api/mediaAdminApi";
 import { useTranslation } from "@/i18n/useTranslation";
+import { KslRadii, KslFontSizes } from "@/theme/theme";
 
 // ── Types ────────────────────────────────────────────────────────────────────
-import { KslRadii, KslFontSizes } from "@/theme/theme";
 
 export interface MediaCarouselProps {
   /** Array of media items to cycle through. */
@@ -44,22 +46,12 @@ export function MediaCarousel({
 
   if (count === 0) {
     return (
-      <Box
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          minHeight: 160,
-          borderRadius: "12px",
-          bgcolor: "background.neutral",
-          border: "1px dashed",
-          borderColor: "divider",
-        }}
-      >
-        <Typography variant="body2" color="text.secondary" sx={{ p: 3, textAlign: "center" }}>
-          {emptyLabel ?? t("FORM.NO_MEDIA_YET")}
-        </Typography>
-      </Box>
+      <EmptyState
+        size="sm"
+        icon={<PermMediaOutlinedIcon />}
+        title={emptyLabel ?? t("FORM.NO_MEDIA_YET")}
+        sx={{ minHeight: 160 }}
+      />
     );
   }
 
