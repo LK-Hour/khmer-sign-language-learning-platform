@@ -73,7 +73,7 @@ class SignWordPredictor:
             if self._network is not None:
                 return
             if not self.path.is_file():
-                raise FileNotFoundError(f"Sign word model not found: {self.path}")
+                raise FileNotFoundError(f"Sign word model not found: {self.path.name}")
             with np.load(self.path, allow_pickle=False) as data:
                 if META_KEY not in data:
                     raise ValueError(f"{self.path.name} is not an exported sign word model")

@@ -18,6 +18,7 @@ from .core.logging_config import configure_logging
 configure_logging()
 
 from .api.router import router as api_router
+from .core.body_limit import BodyLimitMiddleware
 from .core.config import settings
 from .core.errors import install_unhandled_error_middleware, register_exception_handlers
 from .db.session import check_database
@@ -75,6 +76,10 @@ async def timing_middleware(request: Request, call_next):
 # Turn unexpected exceptions into a JSON 500. Installed before CORS so the
 # response still carries CORS headers and the browser can read the message.
 install_unhandled_error_middleware(app)
+
+# Refuse oversized bodies before anything reads them. Outside the middleware
+# above so it wraps every reader, and inside CORS so the browser sees the 413.
+app.add_middleware(BodyLimitMiddleware)
 
 # Configure CORS-must be added before mounting static files so that
 # cross-origin requests to /data_set/... (video/image assets) also receive

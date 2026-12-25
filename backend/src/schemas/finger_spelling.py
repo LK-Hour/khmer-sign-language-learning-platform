@@ -1,9 +1,10 @@
 import uuid
 
-from pydantic import BaseModel
-from typing import Optional, List
+from pydantic import AfterValidator, BaseModel, Field, field_validator
+from typing import Annotated, Optional, List
 from datetime import datetime
 from .media import MediaResponse
+from .prediction_input import HandFeatures, ShortText
 
 
 class UnitBase(BaseModel):
@@ -193,10 +194,10 @@ class PracticeAttemptResponse(BaseModel):
 
 
 class HandPredictFeaturesRequest(BaseModel):
-    features: list[float]
-    handedness: str | None = None
-    category: str | None = None
-    target_label: str | None = None
+    features: HandFeatures
+    handedness: ShortText | None = None
+    category: ShortText | None = None
+    target_label: ShortText | None = None
 
 
 class HandPredictResponse(BaseModel):
@@ -334,24 +335,46 @@ class ExerciseSessionResponse(BaseModel):
     per_question_results: List[ExerciseSessionAnswerResultResponse] = []
 
 
+# A session has at most 25 questions (MAX_QUESTIONS in the attempt service) and
+# no question has more than a handful of options.
+MAX_SESSION_QUESTIONS = 25
+MAX_QUESTION_OPTIONS = 20
+
+
+def _require_unique(ids: list[int]) -> list[int]:
+    if len(set(ids)) != len(ids):
+        raise ValueError("Each question may appear only once")
+    return ids
+
+
+# Repeated ids are refused: grading copies a question's options once per id.
+QuestionIds = Annotated[
+    list[int], Field(max_length=MAX_SESSION_QUESTIONS), AfterValidator(_require_unique)
+]
+
+
 class ExerciseSessionAnswerSubmit(BaseModel):
     exercise_id: int
-    selected_option_ids: List[int] = []
-    matching_pairs: dict | None = None
+    selected_option_ids: List[int] = Field(default=[], max_length=MAX_QUESTION_OPTIONS)
+    matching_pairs: dict[int, int] | None = Field(default=None, max_length=MAX_QUESTION_OPTIONS)
 
 
 class ExerciseSessionSubmitRequest(BaseModel):
     attempt_id: uuid.UUID
-    question_ids: List[int]
-    answers: List[ExerciseSessionAnswerSubmit] = []
+    question_ids: QuestionIds
+    answers: List[ExerciseSessionAnswerSubmit] = Field(default=[], max_length=MAX_SESSION_QUESTIONS)
+
+    @field_validator("answers")
+    @classmethod
+    def _one_answer_per_question(
+        cls, answers: List[ExerciseSessionAnswerSubmit]
+    ) -> List[ExerciseSessionAnswerSubmit]:
+        _require_unique([answer.exercise_id for answer in answers])
+        return answers
 
 
-class GuestExerciseGradeRequest(BaseModel):
+class GuestExerciseGradeRequest(ExerciseSessionSubmitRequest):
     """Grade a guest exercise without persisting to the database."""
-
-    attempt_id: uuid.UUID
-    question_ids: List[int]
-    answers: List[ExerciseSessionAnswerSubmit] = []
 
 
 class UnitExerciseStatusResponse(BaseModel):

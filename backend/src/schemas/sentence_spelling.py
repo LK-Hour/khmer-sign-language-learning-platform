@@ -4,6 +4,8 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
+from .prediction_input import HandFeatures, ShortText
+
 
 class SentenceResponse(BaseModel):
     id: int
@@ -42,9 +44,9 @@ class CustomHistoryEntryResponse(BaseModel):
 
 
 class HandPredictFeaturesRequest(BaseModel):
-    features: list[float]
-    handedness: str | None = None
-    target_label: str | None = None
+    features: HandFeatures
+    handedness: ShortText | None = None
+    target_label: ShortText | None = None
 
 
 class HandPredictResponse(BaseModel):

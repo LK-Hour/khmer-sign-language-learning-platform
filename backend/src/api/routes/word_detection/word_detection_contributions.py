@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 import redis as redis_lib
 
-from src.api.deps import get_db, get_optional_user
+from src.api.deps import GUEST_ID_HEADER, get_db, get_optional_user, require_user_or_guest
 from src.core.cache import cache_invalidate
 from src.core.redis import get_redis
 from src.models.user import User
@@ -17,15 +17,6 @@ from src.services.word_detection.word_detection_contribution_service import (
 )
 
 router = APIRouter(prefix="/api/word_detection", tags=["word-detection"])
-GUEST_ID_HEADER = "X-KSL-Guest-Id"
-
-
-def _require_user_or_guest(user: User | None, guest_id: str | None) -> str | None:
-    if user is not None:
-        return None
-    if guest_id and guest_id.startswith("guest_"):
-        return guest_id
-    raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
 
 
 @router.post("/contributions", response_model=WdContributionUploadResponse)
@@ -41,7 +32,7 @@ def upload_contribution(
     rc: redis_lib.Redis = Depends(get_redis),
 ) -> WdContributionUploadResponse:
     del predicted_label, confidence
-    effective_guest_id = _require_user_or_guest(user, guest_id)
+    effective_guest_id = require_user_or_guest(user, guest_id)
 
     content_type = (video.content_type or "").lower()
     if not content_type.startswith("video/"):

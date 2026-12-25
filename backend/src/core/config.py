@@ -79,6 +79,12 @@ class Settings(BaseSettings):
         default=_SIGN_WORD_MODEL_DIR / "healthcare_lstm.npz",
         validation_alias="WORD_SIGN_HEALTHCARE_MODEL_PATH",
     )
+    # Open prediction WebSockets, per server process. A whole classroom can share
+    # one public IP, so the per-IP cap is generous.
+    ws_max_connections_per_ip: int = Field(
+        default=60, ge=1, validation_alias="WS_MAX_CONNECTIONS_PER_IP"
+    )
+    ws_max_connections: int = Field(default=200, ge=1, validation_alias="WS_MAX_CONNECTIONS")
     word_detection_contributions_dir: Path = Field(
         default=_DEFAULT_WORD_CONTRIBUTIONS_DIR,
         validation_alias="WORD_DETECTION_CONTRIBUTIONS_DIR",

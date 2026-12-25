@@ -9,7 +9,8 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 
-from src.api.deps import get_optional_user
+from src.api.deps import GUEST_ID_HEADER, get_optional_user, require_user_or_guest
+from src.core.inference_pool import BUSY_DETAIL, InferenceBusy, sign_inference_pool
 from src.models.user import User
 from src.schemas.word_detection import (
     WordSignCandidate,
@@ -26,15 +27,6 @@ from src.services.word_detection.word_sign_prediction_service import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-GUEST_ID_HEADER = "X-KSL-Guest-Id"
-
-
-def _require_user_or_guest(user: User | None, guest_id: str | None) -> None:
-    if user is not None:
-        return
-    if guest_id and guest_id.startswith("guest_"):
-        return
-    raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
 
 
 # ---------------------------------------------------------------------------
@@ -69,7 +61,7 @@ def word_sign_status(
     user: User | None = Depends(get_optional_user),
     guest_id: str | None = Header(default=None, alias=GUEST_ID_HEADER),
 ) -> WordSignStatusResponse:
-    _require_user_or_guest(user, guest_id)
+    require_user_or_guest(user, guest_id)
     service = get_word_sign_prediction_service()
     reason = service.unavailable_reason(domain)
     if reason:
@@ -89,11 +81,17 @@ def predict_sign(
     guest_id: str | None = Header(default=None, alias=GUEST_ID_HEADER),
 ) -> WordSignPredictResponse:
     """Classify one recorded sign (the browser segments the signs)."""
-    _require_user_or_guest(user, guest_id)
+    require_user_or_guest(user, guest_id)
     service = get_word_sign_prediction_service()
     started = perf_counter()
     try:
-        result = service.predict(body.frames, domain=body.domain, target_label=body.target_label)
+        result = sign_inference_pool.run_blocking(
+            service.predict, body.frames, domain=body.domain, target_label=body.target_label
+        )
+    except InferenceBusy as exc:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, BUSY_DETAIL, headers={"Retry-After": "2"}
+        ) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
     except ValueError as exc:

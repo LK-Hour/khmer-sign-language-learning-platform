@@ -15,6 +15,7 @@ import logging
 import uuid
 
 from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DataError, IntegrityError, InterfaceError, OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
@@ -123,6 +124,30 @@ async def _data_error_handler(request: Request, exc: Exception) -> JSONResponse:
     )
 
 
+MAX_VALIDATION_ERRORS = 5
+
+
+async def _validation_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    """FastAPI's 422 without the rejected input, and with a bounded size.
+
+    The default reply repeats every bad value, so a small request could produce
+    a huge response, and passwords or tokens could end up in it.
+    """
+    assert isinstance(exc, RequestValidationError)
+    detail = [
+        {
+            "type": error["type"],
+            # A location can contain a key chosen by the caller.
+            "loc": [part if isinstance(part, int) else str(part)[:100] for part in error["loc"][:10]],
+            "msg": str(error["msg"])[:300],
+        }
+        for error in exc.errors()[:MAX_VALIDATION_ERRORS]
+    ]
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, content={"detail": detail}
+    )
+
+
 def unhandled_error_response(request: Request, exc: Exception) -> JSONResponse:
     """Log an unexpected exception with its traceback and build the JSON 500."""
     error_id = uuid.uuid4().hex[:12]
@@ -150,6 +175,7 @@ def register_exception_handlers(app: FastAPI) -> None:
         app.add_exception_handler(exc_type, _database_unavailable_handler)
     app.add_exception_handler(IntegrityError, _integrity_error_handler)
     app.add_exception_handler(DataError, _data_error_handler)
+    app.add_exception_handler(RequestValidationError, _validation_error_handler)
 
 
 def install_unhandled_error_middleware(app: FastAPI) -> None:

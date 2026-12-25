@@ -6,7 +6,7 @@ import logging
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from src.core.errors import error_detail
-from src.api.deps import get_optional_user
+from src.api.deps import GUEST_ID_HEADER, get_optional_user, require_user_or_guest
 from src.models.user import User
 from src.schemas.finger_spelling import (
     HandPredictFeaturesRequest,
@@ -17,15 +17,6 @@ from src.schemas.finger_spelling import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-GUEST_ID_HEADER = "X-KSL-Guest-Id"
-
-
-def _require_user_or_guest(user: User | None, guest_id: str | None) -> None:
-    if user is not None:
-        return
-    if guest_id and guest_id.startswith("guest_"):
-        return
-    raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
 
 
 def _get_hand_prediction_service():
@@ -63,7 +54,7 @@ def hand_predict_status(
     user: User | None = Depends(get_optional_user),
     guest_id: str | None = Header(default=None, alias=GUEST_ID_HEADER),
 ) -> HandPredictStatusResponse:
-    _require_user_or_guest(user, guest_id)
+    require_user_or_guest(user, guest_id)
     service = _get_hand_prediction_service()
     model_ready = service.is_available
     metadata = service.get_metadata() if model_ready else {}
@@ -87,7 +78,7 @@ def predict_from_features(
     user: User | None = Depends(get_optional_user),
     guest_id: str | None = Header(default=None, alias=GUEST_ID_HEADER),
 ) -> HandPredictResponse:
-    _require_user_or_guest(user, guest_id)
+    require_user_or_guest(user, guest_id)
     service = (
         _get_hand_label_match_prediction_service()
         if body.target_label

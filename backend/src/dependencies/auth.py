@@ -16,24 +16,23 @@ from src.utils.jwt_utils import verify_token
 _bearer = HTTPBearer(auto_error=False)
 
 
+def user_from_access_token(db: Session, token: str) -> User | None:
+    """The active account behind a valid access token (REST and WebSockets)."""
+    try:
+        payload = verify_token(token)
+        uid = uuid.UUID(str(payload.get("sub")))
+    except (HTTPException, ValueError):
+        return None
+    return db.query(User).filter(User.id == uid, User.is_active.is_(True)).first()
+
+
 def get_optional_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     db: Annotated[Session, Depends(get_db)],
 ) -> User | None:
     if credentials is None or not credentials.credentials:
         return None
-    try:
-        payload = verify_token(credentials.credentials)
-    except HTTPException:
-        return None
-    user_id = payload.get("sub")
-    if not user_id:
-        return None
-    try:
-        uid = uuid.UUID(str(user_id))
-    except ValueError:
-        return None
-    return db.query(User).filter(User.id == uid, User.is_active.is_(True)).first()
+    return user_from_access_token(db, credentials.credentials)
 
 
 def get_current_user(

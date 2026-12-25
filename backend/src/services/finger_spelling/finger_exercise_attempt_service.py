@@ -210,6 +210,13 @@ class FingerExerciseAttemptService:
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail="No question_ids provided.",
             )
+        # The request schema checks this too; repeated here because every
+        # repeat would copy the question's whole option list again.
+        if len(question_ids) > MAX_QUESTIONS or len(set(question_ids)) != len(question_ids):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Send at most {MAX_QUESTIONS} question_ids, each only once.",
+            )
 
         unit_exercises = {
             ex.id for ex in self.attempt_repo.list_exercises_for_unit(unit_id)

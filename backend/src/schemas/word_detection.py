@@ -16,6 +16,7 @@ from typing import List, Literal, Optional
 from pydantic import BaseModel, Field
 
 from .media import MediaResponse
+from .prediction_input import ShortText, SignFrame
 
 
 # ── Internal / admin base schemas (snake_case) ────────────────────────────────
@@ -211,9 +212,9 @@ SIGN_MAX_FRAMES = 240  # the models use at most 180; a little slack for the brow
 class WordSignPredictRequest(BaseModel):
     """One recorded sign: raw (N, 258) landmark frames on a 30 fps grid."""
 
-    frames: list[list[float]] = Field(min_length=1, max_length=SIGN_MAX_FRAMES)
+    frames: list[SignFrame] = Field(min_length=1, max_length=SIGN_MAX_FRAMES)
     domain: Literal["education", "healthcare"] = "education"
-    target_label: str | None = None
+    target_label: ShortText | None = None
 
 
 class WordSignCandidate(BaseModel):

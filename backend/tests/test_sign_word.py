@@ -212,7 +212,7 @@ def test_rest_predict_sign(client):
     assert body["target_label"] == "ខ" and isinstance(body["label_matches"], bool)
     rejected = client.post(url, headers=GUEST, json={"frames": _frames(5).tolist()}).json()
     assert rejected["rejected"] == "too_short" and rejected["label"] is None
-    assert client.post(url, headers=GUEST, json={"frames": [[0.1] * 10] * 20}).status_code == 400
+    assert client.post(url, headers=GUEST, json={"frames": [[0.1] * 10] * 20}).status_code == 422
     assert client.post(url, headers=GUEST, json={"frames": _frames(241).tolist()}).status_code == 422
     assert client.post(url, headers=GUEST,
                        json={"frames": _frames().tolist(), "domain": "healthcare"}).status_code == 503
@@ -227,7 +227,7 @@ def test_rest_sign_status(client):
 
 def test_websocket_predict_sign(client):
     with client.websocket_connect("/ws") as ws:
-        ws.send_json({"type": "predict_sign", "frames": _frames().tolist(), "requestId": 1})
+        ws.send_json({"type": "predict_sign", "frames": [[0.1]], "requestId": 1})
         assert ws.receive_json()["type"] == "error"  # auth first
         ws.send_json({"type": "auth", "guestId": "guest_ws"})
         assert ws.receive_json() == {"type": "auth_ok"}
