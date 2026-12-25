@@ -18,22 +18,17 @@ WORKDIR /app
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:${PATH}"
 
-COPY backend/requirements.txt backend/requirements-ml.txt ./
-# --no-compile skips .pyc generation (~100 MB across tensorflow-cpu and its
-# deps). Modules are byte-compiled lazily on first import instead.
+COPY backend/requirements.txt ./
+# --no-compile skips .pyc generation; modules are byte-compiled lazily on first
+# import instead.
 RUN pip install --upgrade pip && \
-    pip install --no-compile -r requirements.txt -r requirements-ml.txt
+    pip install --no-compile -r requirements.txt
 
-# Strip artefacts that inference never reads (~246 MB), verified by loading all
-# three predictors and serving a request with them removed:
-#   tensorflow/include  172 MB of C++ headers, only used to compile custom ops
-#   clang                61 MB libclang.so; declared by tensorflow, never imported
-#   pip + wheel          13 MB of installer tooling with no runtime role
-# setuptools/pkg_resources stay: passlib/pwd.py imports pkg_resources at module
-# level, so dropping them would be a latent ImportError for 11 MB.
-RUN rm -rf /opt/venv/lib/python*/site-packages/tensorflow/include \
-           /opt/venv/lib/python*/site-packages/clang \
-           /opt/venv/lib/python*/site-packages/pip \
+# No ML framework is installed: every model runs on NumPy (finger/sentence
+# spelling via h5py, word detection from .npz exports). pip + wheel (13 MB of
+# installer tooling) have no runtime role. setuptools/pkg_resources stay:
+# passlib/pwd.py imports pkg_resources at module level.
+RUN rm -rf /opt/venv/lib/python*/site-packages/pip \
            /opt/venv/lib/python*/site-packages/wheel
 
 FROM base AS runner
@@ -62,7 +57,9 @@ COPY backend/seed_data ./seed_data
 # build context entirely.
 COPY backend/ml/models/finger_spelling ./ml/models/finger_spelling
 COPY backend/ml/models/sentence_spelling ./ml/models/sentence_spelling
-COPY backend/ml/models/word_detection ./ml/models/word_detection
+# Word detection: only the NumPy exports (sign/*.npz); the retired Keras
+# BiLSTM/GRU weights next to them are not needed.
+COPY backend/ml/models/word_detection/sign ./ml/models/word_detection/sign
 
 # Runtime write targets also default under /data_set, which the app user
 # cannot create. Bind-mount or volume-mount /app/data in production so

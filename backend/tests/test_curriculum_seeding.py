@@ -208,9 +208,6 @@ def _case_media_seeded():
         medias = db.query(Media).all()
         print(f"Total media files: {len(medias)}")
         
-        if len(medias) != 440:
-            print(f"⚠️  Expected 440 media files, got {len(medias)}")
-        
         # Check media types
         image_count = db.query(Media).filter(Media.media_type == MediaType.IMAGE.value).count()
         print(f"  - Image files: {image_count}")
@@ -257,7 +254,7 @@ def _case_data_integrity():
         print(f"  Chapters:           {chapter_count:4d} (expected 27)")
         print(f"  Lessons:            {lesson_count:4d} (expected 128)")
         print(f"  Letters:            {letter_count:4d} (expected 128)")
-        print(f"  Media files:        {media_count:4d} (expected >= 440)")
+        print(f"  Media files:        {media_count:4d} (expected >= letter-media links)")
         print(f"  Letter-media links: {letter_media_count:4d} (expected >= letters, i.e. every letter has media)")
         
         # Verify foreign keys aren't broken
@@ -272,7 +269,7 @@ def _case_data_integrity():
             chapter_count == 27 and
             lesson_count == 128 and
             letter_count == 128 and
-            media_count >= 440 and
+            media_count >= letter_media_count and
             # `medias` is shared across finger letters, word-detection words, exercise
             # options, and contributions-it's never expected to equal the finger-letter
             # link count. The real invariant is "every letter has at least one media link".

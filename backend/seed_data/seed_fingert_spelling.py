@@ -3,17 +3,19 @@
 Seed the Khmer Sign Language finger spelling curriculum.
 
 Run from the backend directory:
-    python seed_data/seed_curriculum.py
-    python seed_data/seed_curriculum.py --wipe   # clear curriculum tables first
+    python seed_data/seed_fingert_spelling.py            # upsert curriculum + sync images
+    python seed_data/seed_fingert_spelling.py --dry-run  # summary only
+    python seed_data/seed_fingert_spelling.py --wipe     # clear curriculum tables first
 
 Structure rules (1 lesson = 1 letter, 5 lessons per chapter):
   - Remainder <  4  → merge into last chapter
   - Remainder >= 4  → create a new smaller chapter
 
 Media linking:
-- This script now discovers and links images to letters automatically.
-- Images are loaded from: data_set/Fingerspelling data for development/
-  (Consonants, Vowels, Diacritics, Independent vowels, Number)
+- Images are loaded from dataset/finger_spelling/refreshed_dataset/
+  (consonants, vowels, diatrices, independent_vowels, numbers) and served at /dataset/.
+- Re-seeding replaces each letter's images without wiping anything: exercises that
+  showed an old image are re-pointed to the new one, and unused old rows are deleted.
 """
 
 from __future__ import annotations
@@ -339,200 +341,107 @@ def group_into_chapters(letters: list, size: int = CHAPTER_SIZE) -> list[list]:
     return groups
 
 
-# ── Media Discovery & Mapping ────────────────────────────────────────────────
+# ── Media discovery ───────────────────────────────────────────────────────────
+#
+# Images come from dataset/finger_spelling/refreshed_dataset/ (one PNG per sign):
+#     consonants/{letter}/Main/*.png       -> letter
+#     consonants/{letter}/Sub/*.png        -> ្ + letter (sub-consonant)
+#     vowels/{letter}/*.png
+#     diatrices/{sign}/*.png               (folder name as spelled in the dataset)
+#     independent_vowels/{folder}/*.png
+#     numbers/{digit}/*.png
+# Folder names equal letter_kh except for the maps below.
 
-# Mapping of folder names in data_set to Khmer letters
-# Used for discovering and linking images to letters
-
-# Consonants can be found directly by their letter (ក, ខ, etc.)
-# These are already defined in MAIN_CONSONANTS and SUB_CONSONANTS
-
-# Independent vowels folder -> letter mapping (special cases for ឣ and ឤ)
 INDEPENDENT_VOWELS_FOLDER_MAP = {
-    "អ": "ឣ",      # dataset folder: "អ" -> letter: ឣ
-    "អា": "ឤ",     # dataset folder: "អា" -> letter: ឤ
-    "ឥ": "ឥ",
-    "ឦ": "ឦ",
-    "ឧ": "ឧ",
-    "ឩ": "ឩ",
-    "ឪ": "ឪ",
-    "ឪ": "ឪ",
-    "ឫ": "ឫ",
-    "ឬ": "ឬ",
-    "ឭ": "ឭ",
-    "ឮ": "ឮ",
-    "ឯ": "ឯ",
-    "ឰ": "ឰ",
-    "ឱ": "ឱ",
-    "ឳ": "ឳ",
+    "អ": "ឣ",      # dataset folder "អ"  -> letter ឣ (U+17A3)
+    "អា": "ឤ",     # dataset folder "អា" -> letter ឤ (U+17A4)
 }
-
-# Numbers folder -> letter mapping
-NUMBERS_FOLDER_MAP = {
-    "០": "០",
-    "១": "១",
-    "២": "២",
-    "៣": "៣",
-    "៤": "៤",
-    "៥": "៥",
-    "៦": "៦",
-    "៧": "៧",
-    "៨": "៨",
-    "៩": "៩",
-}
-
-# Diacritics folder -> letter mapping (folder names that differ from curriculum letters)
 DIACRITICS_FOLDER_MAP = {
     "question": "?",
 }
 
-# Data directory paths
-DATASET_DIR = Path(__file__).resolve().parents[2] / "data_set" / "finger_spelling_no_bg"
-CONSONANTS_DIR = DATASET_DIR / "Consonants"
-VOWELS_DIR = DATASET_DIR / "Vowels"
-DIACRITICS_DIR = DATASET_DIR / "Diacritics"
-INDEPENDENT_VOWELS_DIR = DATASET_DIR / "Independent vowels"
-NUMBERS_DIR = DATASET_DIR / "Number"
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DATASET_DIR = PROJECT_ROOT / "dataset" / "finger_spelling" / "refreshed_dataset"
+CONSONANTS_DIR = DATASET_DIR / "consonants"
+VOWELS_DIR = DATASET_DIR / "vowels"
+DIACRITICS_DIR = DATASET_DIR / "diatrices"
+INDEPENDENT_VOWELS_DIR = DATASET_DIR / "independent_vowels"
+NUMBERS_DIR = DATASET_DIR / "numbers"
+
+# Earlier image sets. Their rows are replaced on re-seed and deleted once nothing points at them.
+LEGACY_LETTER_MEDIA_PREFIXES = (
+    "data_set/finger_spelling_no_bg/",
+    "data_set/Fingerspelling data for development/",
+)
+
+
+def _pngs(folder: Path) -> list[Path]:
+    return sorted(p for p in folder.glob("*.png") if p.is_file())
+
+
+def _subfolders(folder: Path) -> list[Path]:
+    return sorted(p for p in folder.iterdir() if p.is_dir()) if folder.is_dir() else []
 
 
 def _discover_media_files() -> dict[str, list[Path]]:
-    """
-    Scan the data_set directory and discover all media (image) files.
-    
-    Returns:
-        dict[str, list[Path]]: Maps letter_kh -> list of image file paths
-        
-    Directory structure:
-        Consonants/{letter}/Main/*.png
-        Consonants/{letter}/Sub/*.png
-        Vowels/{letter}/*.png
-        Diacritics/{folder}/*.png
-        Independent vowels/{folder}/*.png
-        Number/{digit}/*.png
-    """
+    """Map letter_kh -> image paths found in the dataset."""
     media_by_letter: dict[str, list[Path]] = defaultdict(list)
-    
-    if not DATASET_DIR.exists():
+    if not DATASET_DIR.is_dir():
         print(f"⚠️  Data directory not found: {DATASET_DIR}")
         return media_by_letter
-    
-    # Scan Consonants (Main + Sub)
-    if CONSONANTS_DIR.exists():
-        for consonant_folder in sorted(CONSONANTS_DIR.iterdir()):
-            if not consonant_folder.is_dir():
-                continue
-            letter_kh = consonant_folder.name
-            
-            # Main consonants
-            main_dir = consonant_folder / "Main"
-            if main_dir.exists():
-                images = sorted(main_dir.glob("*.png"))
-                media_by_letter[letter_kh].extend(images)
-            
-            # Sub consonants (letter with ្ prefix)
-            sub_dir = consonant_folder / "Sub"
-            if sub_dir.exists():
-                images = sorted(sub_dir.glob("*.png"))
-                sub_letter = "្" + letter_kh
-                media_by_letter[sub_letter].extend(images)
-    
-    # Scan Dependent Vowels (folder name matches letter_kh)
-    if VOWELS_DIR.exists():
-        for vowel_folder in sorted(VOWELS_DIR.iterdir()):
-            if not vowel_folder.is_dir():
-                continue
-            letter_kh = vowel_folder.name
-            images = sorted(vowel_folder.glob("*.png"))
-            media_by_letter[letter_kh].extend(images)
-    
-    # Scan Diacritics
-    if DIACRITICS_DIR.exists():
-        for diacritic_folder in sorted(DIACRITICS_DIR.iterdir()):
-            if not diacritic_folder.is_dir():
-                continue
-            folder_name = diacritic_folder.name
-            letter_kh = DIACRITICS_FOLDER_MAP.get(folder_name, folder_name)
-            images = sorted(diacritic_folder.glob("*.png"))
-            media_by_letter[letter_kh].extend(images)
-    
-    # Scan Independent Vowels
-    if INDEPENDENT_VOWELS_DIR.exists():
-        for vowel_folder in sorted(INDEPENDENT_VOWELS_DIR.iterdir()):
-            if not vowel_folder.is_dir():
-                continue
-            folder_name = vowel_folder.name
-            letter_kh = INDEPENDENT_VOWELS_FOLDER_MAP.get(folder_name)
-            if letter_kh:
-                images = sorted(vowel_folder.glob("*.png"))
-                media_by_letter[letter_kh].extend(images)
-    
-    # Scan Numbers
-    if NUMBERS_DIR.exists():
-        for number_folder in sorted(NUMBERS_DIR.iterdir()):
-            if not number_folder.is_dir():
-                continue
-            folder_name = number_folder.name
-            letter_kh = NUMBERS_FOLDER_MAP.get(folder_name)
-            if letter_kh:
-                images = sorted(number_folder.glob("*.png"))
-                media_by_letter[letter_kh].extend(images)
-    
-    return media_by_letter
+
+    for folder in _subfolders(CONSONANTS_DIR):
+        media_by_letter[folder.name].extend(_pngs(folder / "Main"))
+        if (folder / "Sub").is_dir():
+            media_by_letter["្" + folder.name].extend(_pngs(folder / "Sub"))
+    for folder in _subfolders(VOWELS_DIR):
+        media_by_letter[folder.name].extend(_pngs(folder))
+    for folder in _subfolders(DIACRITICS_DIR):
+        media_by_letter[DIACRITICS_FOLDER_MAP.get(folder.name, folder.name)].extend(_pngs(folder))
+    for folder in _subfolders(INDEPENDENT_VOWELS_DIR):
+        media_by_letter[INDEPENDENT_VOWELS_FOLDER_MAP.get(folder.name, folder.name)].extend(_pngs(folder))
+    for folder in _subfolders(NUMBERS_DIR):
+        media_by_letter[folder.name].extend(_pngs(folder))
+
+    return {k: v for k, v in media_by_letter.items() if v}
 
 
-def _build_media_records(media_by_letter: dict[str, list[Path]], letter_id_map: dict[str, int]) -> tuple[list[dict], list[dict]]:
-    """
-    Build Media and FingerLetterMedia records from discovered images.
-    
-    Args:
-        media_by_letter: dict mapping letter_kh -> list of image file paths
-        letter_id_map: dict mapping letter_kh -> letter_id (from _build_curriculum)
-        
-    Returns:
-        (all_medias, all_letter_medias): Lists of dicts for Media and FingerLetterMedia tables
-    """
-    all_medias: list[dict] = []
-    all_letter_medias: list[dict] = []
-    
-    media_id = 1
-    letter_media_id = 1
-    
-    for letter_kh in sorted(media_by_letter.keys()):
-        image_paths = media_by_letter[letter_kh]
-        letter_id = letter_id_map.get(letter_kh)
-        
-        if letter_id is None:
-            print(f"⚠️  Letter '{letter_kh}' not found in curriculum (skipping {len(image_paths)} images)")
-            continue
-        
-        for image_path in image_paths:
-            # Store relative path from project root for file_url
-            try:
-                relative_path = image_path.relative_to(Path(__file__).resolve().parents[2])
-                file_url = str(relative_path)
-            except ValueError:
-                # Fallback to absolute path
-                file_url = str(image_path)
-            
-            all_medias.append({
-                "id": media_id,
-                "media_type": "image",
-                "file_url": file_url,
-            })
-            
-            all_letter_medias.append({
-                "id": letter_media_id,
-                "letter_id": letter_id,
-                "media_id": media_id,
-            })
-            
-            media_id += 1
-            letter_media_id += 1
-    
-    return all_medias, all_letter_medias
+def _file_url(path: Path) -> str:
+    """Path relative to the project root, as served at /dataset/... by the backend."""
+    try:
+        return path.relative_to(PROJECT_ROOT).as_posix()
+    except ValueError:
+        return path.as_posix()
 
 
 # ── Database helpers ──────────────────────────────────────────────────────────
+
+# Every column that points at medias.id; a media row is only deleted when none of them use it.
+MEDIA_REFERENCES = (
+    ("finger_letter_medias", "media_id"),
+    ("finger_practice_medias", "media_id"),
+    ("finger_exercises", "media_id"),
+    ("finger_exercise_options", "media_id"),
+    ("word_detection_word_medias", "media_id"),
+    ("word_detection_practice_medias", "media_id"),
+    ("word_detection_exercises", "media_id"),
+    ("word_detection_exercise_options", "media_id"),
+)
+
+
+def delete_unreferenced_medias(db, media_ids) -> int:
+    """Delete the given media rows that nothing references any more."""
+    ids = sorted(set(media_ids))
+    if not ids:
+        return 0
+    referenced = " OR ".join(
+        f"EXISTS (SELECT 1 FROM {table} r WHERE r.{column} = m.id)" for table, column in MEDIA_REFERENCES
+    )
+    result = db.execute(
+        text(f"DELETE FROM medias m WHERE m.id = ANY(:ids) AND NOT ({referenced})"), {"ids": ids}
+    )
+    return result.rowcount
+
 
 def _upsert(db, table, rows: list[dict]) -> None:
     if not rows:
@@ -550,51 +459,111 @@ def _upsert(db, table, rows: list[dict]) -> None:
 
 def _wipe_curriculum(db, wipe_media: bool = False) -> None:
     """
-    Truncate curriculum tables (preserves user accounts and progress).
-    
-    Args:
-        db: Database session
-        wipe_media: If True, also wipe medias and finger_letter_medias tables
+    Truncate curriculum tables (CASCADE also clears user progress and exercises).
+
+    With wipe_media, the letter images are removed too. The shared medias table is
+    never truncated: word detection and practice media live there as well.
     """
+    letter_media_ids: list[int] = []
     if wipe_media:
-        db.execute(
-            text(
-                "TRUNCATE TABLE "
-                "finger_letter_medias, finger_lesson_letters, finger_lessons, finger_chapters, "
-                "finger_units, finger_letters, medias "
-                "RESTART IDENTITY CASCADE"
-            )
+        letter_media_ids = list(db.execute(text("SELECT media_id FROM finger_letter_medias")).scalars())
+    db.execute(
+        text(
+            "TRUNCATE TABLE "
+            "finger_letter_medias, finger_lesson_letters, finger_lessons, finger_chapters, "
+            "finger_units, finger_letters "
+            "RESTART IDENTITY CASCADE"
         )
-        print("Wiped curriculum tables and media.")
+    )
+    if wipe_media:
+        removed = delete_unreferenced_medias(db, letter_media_ids)
+        print(f"Wiped curriculum tables and {removed} letter images.")
     else:
-        db.execute(
-            text(
-                "TRUNCATE TABLE "
-                "finger_letter_medias, finger_lesson_letters, finger_lessons, finger_chapters, "
-                "finger_units, finger_letters "
-                "RESTART IDENTITY CASCADE"
-            )
+        print("Wiped curriculum tables (media rows kept).")
+
+
+def _sync_letter_media(db, media_by_letter: dict[str, list[Path]]) -> dict[str, int]:
+    """
+    Make each letter's images exactly the dataset's, without touching other media.
+
+    New files get new media rows. Exercises and options that showed a replaced image
+    are re-pointed to the letter's new first image, then the replaced rows are deleted
+    if nothing else uses them. Running it again changes nothing.
+    """
+    letter_ids = dict(db.execute(text("SELECT letter_kh, id FROM finger_letters")).all())
+    links = db.execute(
+        text(
+            "SELECT flm.id, flm.letter_id, m.id, m.file_url FROM finger_letter_medias flm "
+            "JOIN medias m ON m.id = flm.media_id ORDER BY flm.id"
         )
-        print("Wiped curriculum tables (media preserved).")
+    ).all()
+    linked: dict[int, dict[str, int]] = defaultdict(dict)  # letter_id -> file_url -> media_id
+    for _link_id, letter_id, media_id, file_url in links:
+        linked[letter_id][file_url] = media_id
+
+    stats = {"added": 0, "kept": 0, "unlinked": 0, "remapped": 0, "deleted": 0, "unknown_letters": 0}
+    replacement: dict[int, int] = {}  # old media_id -> new media_id
+    stale_links: list[tuple[int, int]] = []  # (letter_id, media_id)
+    medias = Base.metadata.tables["medias"]
+
+    for letter_kh, paths in sorted(media_by_letter.items()):
+        letter_id = letter_ids.get(letter_kh)
+        if letter_id is None:
+            print(f"⚠️  Letter {letter_kh!r} not in finger_letters (skipping {len(paths)} images)")
+            stats["unknown_letters"] += 1
+            continue
+        current = linked.get(letter_id, {})
+        wanted = [_file_url(p) for p in paths]
+        wanted_ids: list[int] = []
+        for url in wanted:
+            if url in current:
+                wanted_ids.append(current[url])
+                stats["kept"] += 1
+                continue
+            media_id = db.execute(
+                pg_insert(medias).values(media_type="image", file_url=url).returning(medias.c.id)
+            ).scalar_one()
+            db.execute(
+                text("INSERT INTO finger_letter_medias (letter_id, media_id) VALUES (:l, :m)"),
+                {"l": letter_id, "m": media_id},
+            )
+            wanted_ids.append(media_id)
+            stats["added"] += 1
+        for url, media_id in current.items():
+            if url not in wanted:
+                stale_links.append((letter_id, media_id))
+                replacement[media_id] = wanted_ids[0]
+
+    for old_id, new_id in replacement.items():
+        for table in ("finger_exercises", "finger_exercise_options"):
+            stats["remapped"] += db.execute(
+                text(f"UPDATE {table} SET media_id = :new WHERE media_id = :old"), {"new": new_id, "old": old_id}
+            ).rowcount
+    for letter_id, media_id in stale_links:
+        stats["unlinked"] += db.execute(
+            text("DELETE FROM finger_letter_medias WHERE letter_id = :l AND media_id = :m"),
+            {"l": letter_id, "m": media_id},
+        ).rowcount
+
+    # Old image rows: the ones just unlinked, plus any leftovers from earlier image sets.
+    legacy = db.execute(
+        text("SELECT id FROM medias WHERE media_type = 'image' AND (" +
+             " OR ".join(f"file_url LIKE :p{i}" for i in range(len(LEGACY_LETTER_MEDIA_PREFIXES))) + ")"),
+        {f"p{i}": prefix + "%" for i, prefix in enumerate(LEGACY_LETTER_MEDIA_PREFIXES)},
+    ).scalars()
+    stats["deleted"] = delete_unreferenced_medias(db, [m for _, m in stale_links] + list(legacy))
+    return stats
 
 
 # ── Seed builder ──────────────────────────────────────────────────────────────
 
 def _build_curriculum() -> dict[str, list[dict]]:
-    """
-    Walk UNITS_META and produce flat row lists for every curriculum table.
-    Additionally discovers and links media files to letters.
-    
-    Returns a dict keyed by table name.
-    """
+    """Walk UNITS_META and produce flat row lists for every curriculum table."""
     all_letters: list[dict] = []
     all_units: list[dict] = []
     all_chapters: list[dict] = []
     all_lessons: list[dict] = []
     all_lesson_letters: list[dict] = []
-    
-    # Build letter_id_map for media linking
-    letter_id_map: dict[str, int] = {}
 
     letter_id = 1
     chapter_id = 1
@@ -614,21 +583,16 @@ def _build_curriculum() -> dict[str, list[dict]]:
             }
         )
 
-        letter_tuples = unit_meta["letters"]
-        chapter_groups = group_into_chapters(letter_tuples)
-
-        for ch_idx, group in enumerate(chapter_groups):
+        for ch_idx, group in enumerate(group_into_chapters(unit_meta["letters"])):
             ch_num = ch_idx + 1
-            ch_num_kh = _to_khmer_numeral(ch_num)
             first_kh = group[0][0]
             last_kh = group[-1][0]
-
             all_chapters.append(
                 {
                     "id": chapter_id,
                     "unit_id": unit_meta["id"],
                     "name_en": f"{unit_meta['chapter_name_en']} {ch_num}",
-                    "name_kh": f"{unit_meta['chapter_name_kh']} ទី {ch_num_kh}",
+                    "name_kh": f"{unit_meta['chapter_name_kh']} ទី {_to_khmer_numeral(ch_num)}",
                     "description_en": f"{unit_meta['chapter_name_en'].rstrip('s')} {first_kh} - {last_kh}",
                     "description_kh": f"{unit_meta['chapter_name_kh']} {first_kh} - {last_kh}",
                     "order_index": ch_num,
@@ -647,10 +611,6 @@ def _build_curriculum() -> dict[str, list[dict]]:
                         "is_active": True,
                     }
                 )
-                
-                # Store letter_id for media linking
-                letter_id_map[letter_kh] = letter_id
-
                 all_lessons.append(
                     {
                         "id": lesson_id,
@@ -663,28 +623,14 @@ def _build_curriculum() -> dict[str, list[dict]]:
                         "is_active": True,
                     }
                 )
-
                 all_lesson_letters.append(
-                    {
-                        "id": lesson_letter_id,
-                        "lesson_id": lesson_id,
-                        "letter_id": letter_id,
-                        "order_index": 1,
-                    }
+                    {"id": lesson_letter_id, "lesson_id": lesson_id, "letter_id": letter_id, "order_index": 1}
                 )
-
                 letter_id += 1
                 lesson_id += 1
                 lesson_letter_id += 1
 
             chapter_id += 1
-    
-    # Discover and build media records
-    print("\n📁 Discovering media files...")
-    media_by_letter = _discover_media_files()
-    all_medias, all_letter_medias = _build_media_records(media_by_letter, letter_id_map)
-    
-    print(f"✓ Found {len(all_medias)} media files")
 
     return {
         "finger_letters": all_letters,
@@ -692,47 +638,43 @@ def _build_curriculum() -> dict[str, list[dict]]:
         "finger_chapters": all_chapters,
         "finger_lessons": all_lessons,
         "finger_lesson_letters": all_lesson_letters,
-        "medias": all_medias,
-        "finger_letter_medias": all_letter_medias,
     }
 
 
-def _print_summary(data: dict[str, list[dict]]) -> None:
+def _print_summary(data: dict[str, list[dict]], media_by_letter: dict[str, list[Path]]) -> None:
     print("\nCurriculum summary:")
     for table_name, rows in data.items():
-        if rows:  # Only show tables with data
-            print(f"  {table_name}: {len(rows)} rows")
+        print(f"  {table_name}: {len(rows)} rows")
 
     print("\nChapter breakdown:")
-    chapters = data["finger_chapters"]
-    lessons = data["finger_lessons"]
-    units = data["finger_units"]
-
-    unit_map = {u["id"]: u["name_en"] for u in units}
-    lesson_count: dict[int, int] = {}
-    for lesson in lessons:
-        lesson_count[lesson["chapter_id"]] = lesson_count.get(lesson["chapter_id"], 0) + 1
-
+    unit_map = {u["id"]: u["name_en"] for u in data["finger_units"]}
+    lesson_count: dict[int, int] = defaultdict(int)
+    for lesson in data["finger_lessons"]:
+        lesson_count[lesson["chapter_id"]] += 1
     current_unit_id = None
-    for ch in chapters:
+    for ch in data["finger_chapters"]:
         if ch["unit_id"] != current_unit_id:
             current_unit_id = ch["unit_id"]
             print(f"\n  Unit {current_unit_id}: {unit_map[current_unit_id]}")
-        n = lesson_count.get(ch["id"], 0)
-        print(f"    Chapter {ch['order_index']:>2}: {ch['name_en']:<30}  {n} lessons  ({ch['description_en']})")
-    
-    # Media summary
-    medias = data.get("medias", [])
-    letter_medias = data.get("finger_letter_medias", [])
-    if medias or letter_medias:
-        print(f"\nMedia summary:")
-        print(f"  Total media files: {len(medias)}")
-        print(f"  Total letter-media links: {len(letter_medias)}")
+        print(f"    Chapter {ch['order_index']:>2}: {ch['name_en']:<30}  {lesson_count[ch['id']]} lessons  ({ch['description_en']})")
+
+    letters = {row["letter_kh"] for row in data["finger_letters"]}
+    print(f"\nMedia ({DATASET_DIR.relative_to(PROJECT_ROOT)}):")
+    print(f"  {sum(len(v) for v in media_by_letter.values())} images for {len(media_by_letter)} letters")
+    missing = sorted(letters - set(media_by_letter))
+    unknown = sorted(set(media_by_letter) - letters)
+    if missing:
+        print(f"  ⚠️  Letters without images: {' '.join(missing)}")
+    if unknown:
+        print(f"  ⚠️  Folders that match no letter: {' '.join(map(repr, unknown))}")
 
 
 def seed_curriculum(wipe: bool = False, wipe_media: bool = False) -> None:
     data = _build_curriculum()
-    _print_summary(data)
+    media_by_letter = _discover_media_files()
+    _print_summary(data, media_by_letter)
+    if not media_by_letter:
+        raise SystemExit(f"Aborting: no images found under {DATASET_DIR}")
 
     tables = Base.metadata.tables
 
@@ -740,35 +682,24 @@ def seed_curriculum(wipe: bool = False, wipe_media: bool = False) -> None:
         if wipe:
             _wipe_curriculum(db, wipe_media=wipe_media)
 
-        # Upsert in foreign-key dependency order:
-        #   medias:                  no FK deps
-        #   finger_letters:          no FK deps
-        #   finger_units:            no FK deps
-        #   finger_chapters:         FK -> finger_units.id
-        #   finger_lessons:          FK -> finger_chapters.id
-        #   finger_lesson_letters:   FK -> finger_lessons.id, finger_letters.id
-        #   finger_letter_medias:    FK -> finger_letters.id, medias.id
-        
-        _upsert(db, tables["medias"], data["medias"])
+        # Upsert in foreign-key dependency order.
         _upsert(db, tables["finger_letters"], data["finger_letters"])
         _upsert(db, tables["finger_units"], data["finger_units"])
         _upsert(db, tables["finger_chapters"], data["finger_chapters"])
         _upsert(db, tables["finger_lessons"], data["finger_lessons"])
         _upsert(db, tables["finger_lesson_letters"], data["finger_lesson_letters"])
-        _upsert(db, tables["finger_letter_medias"], data["finger_letter_medias"])
+        stats = _sync_letter_media(db, media_by_letter)
 
-    total_letters = len(data["finger_letters"])
-    total_lessons = len(data["finger_lessons"])
-    total_medias = len(data["medias"])
-    total_letter_medias = len(data["finger_letter_medias"])
-    
     print(
         f"\n✓ Seeded {len(data['finger_units'])} units, "
         f"{len(data['finger_chapters'])} chapters, "
-        f"{total_lessons} lessons, "
-        f"{total_letters} letters, "
-        f"{total_medias} media files, "
-        f"{total_letter_medias} letter-media links successfully."
+        f"{len(data['finger_lessons'])} lessons, "
+        f"{len(data['finger_letters'])} letters."
+    )
+    print(
+        f"✓ Letter images: {stats['added']} added, {stats['kept']} unchanged, "
+        f"{stats['unlinked']} old links removed, {stats['remapped']} exercise/option images re-pointed, "
+        f"{stats['deleted']} old media rows deleted."
     )
 
     # Reset sequences after inserting with explicit IDs
@@ -795,10 +726,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--wipe-media",
         action="store_true",
-        help=(
-            "Also wipe media tables when using --wipe. "
-            "By default, --wipe only clears curriculum tables, preserving media."
-        ),
+        help="With --wipe, also delete the letter images' media rows (other media is kept).",
     )
     parser.add_argument(
         "--dry-run",
@@ -813,8 +741,7 @@ def main() -> None:
     args = _build_parser().parse_args()
 
     if args.dry_run:
-        data = _build_curriculum()
-        _print_summary(data)
+        _print_summary(_build_curriculum(), _discover_media_files())
         print("\nDry run complete-no changes written.")
         return
 

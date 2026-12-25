@@ -20,12 +20,8 @@ _DEFAULT_ML_MODEL = (
 _DEFAULT_ML_CLASS_MAPPING = (
     _BACKEND_ROOT / "ml" / "models" / "finger_spelling" / "class_mapping.json"
 )
-_DEFAULT_WORD_ML_MODEL = (
-    _BACKEND_ROOT / "ml" / "models" / "word_detection" / "blstm_best_model_v1.h5"
-)
-_DEFAULT_WORD_LABEL_MAP = (
-    _BACKEND_ROOT / "ml" / "models" / "word_detection" / "label_map_blstm.json"
-)
+# Per-sign models (NumPy runtime, src/ml/sign_word), exported by scripts/export_sign_word_model.py.
+_SIGN_WORD_MODEL_DIR = _BACKEND_ROOT / "ml" / "models" / "word_detection" / "sign"
 _DEFAULT_WORD_CONTRIBUTIONS_DIR = (
     _REPO_ROOT / "data_set" / "word_detection_contributions"
 )
@@ -64,18 +60,28 @@ class Settings(BaseSettings):
         default=_DEFAULT_ML_CLASS_MAPPING,
         validation_alias="ML_CLASS_MAPPING_PATH",
     )
-    word_ml_enabled: bool = Field(default=True, validation_alias="WORD_ML_ENABLED")
-    word_ml_model_path: Path = Field(
-        default=_DEFAULT_WORD_ML_MODEL,
-        validation_alias="WORD_ML_MODEL_PATH",
+    # Per-sign word models: lessons/practice use education, translation either domain.
+    word_sign_enabled: bool = Field(default=True, validation_alias="WORD_SIGN_ENABLED")
+    word_sign_education_model_path: Path = Field(
+        default=_SIGN_WORD_MODEL_DIR / "education_deep_lstm.npz",
+        validation_alias="WORD_SIGN_EDUCATION_MODEL_PATH",
     )
-    word_ml_label_map_path: Path = Field(
-        default=_DEFAULT_WORD_LABEL_MAP,
-        validation_alias="WORD_ML_LABEL_MAP_PATH",
+    word_sign_healthcare_model_path: Path = Field(
+        default=_SIGN_WORD_MODEL_DIR / "healthcare_lstm.npz",
+        validation_alias="WORD_SIGN_HEALTHCARE_MODEL_PATH",
     )
     word_detection_contributions_dir: Path = Field(
         default=_DEFAULT_WORD_CONTRIBUTIONS_DIR,
         validation_alias="WORD_DETECTION_CONTRIBUTIONS_DIR",
+    )
+    contribution_trash_retention_days: int = Field(
+        default=30, ge=1, validation_alias="CONTRIBUTION_TRASH_RETENTION_DAYS"
+    )
+    contribution_trash_purge_enabled: bool = Field(
+        default=True, validation_alias="CONTRIBUTION_TRASH_PURGE_ENABLED"
+    )
+    contribution_trash_purge_interval_seconds: int = Field(
+        default=3600, ge=60, validation_alias="CONTRIBUTION_TRASH_PURGE_INTERVAL_SECONDS"
     )
     media_upload_dir: Path = Field(
         default=_DEFAULT_MEDIA_UPLOAD_DIR,
@@ -110,8 +116,8 @@ class Settings(BaseSettings):
     @field_validator(
         "ml_model_path",
         "ml_class_mapping_path",
-        "word_ml_model_path",
-        "word_ml_label_map_path",
+        "word_sign_education_model_path",
+        "word_sign_healthcare_model_path",
         "word_detection_contributions_dir",
         "media_upload_dir",
         "sentence_ml_model_path",

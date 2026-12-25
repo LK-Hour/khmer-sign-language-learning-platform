@@ -11,9 +11,9 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Literal, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .media import MediaResponse
 
@@ -205,30 +205,44 @@ class WdChapterPracticeResultResponse(BaseModel):
     attempts: int
 
 
-class WordPredictFeaturesRequest(BaseModel):
-    features: list[float]
+SIGN_MAX_FRAMES = 240  # the models use at most 180; a little slack for the browser's tail
+
+
+class WordSignPredictRequest(BaseModel):
+    """One recorded sign: raw (N, 258) landmark frames on a 30 fps grid."""
+
+    frames: list[list[float]] = Field(min_length=1, max_length=SIGN_MAX_FRAMES)
+    domain: Literal["education", "healthcare"] = "education"
     target_label: str | None = None
 
 
-class WordPredictResponse(BaseModel):
-    match_confidence: float
-    predicted_class_index: int
-    predicted_label: str | None = None
-    probabilities: list[float]
+class WordSignCandidate(BaseModel):
+    label: str
+    confidence: float
+
+
+class WordSignPredictResponse(BaseModel):
+    """``rejected`` ("too_short" / "no_hands") means no prediction was made."""
+
+    domain: Literal["education", "healthcare"]
+    label: str | None = None
+    confidence: float = 0.0
+    class_index: int | None = None
+    top: list[WordSignCandidate] = []
+    rejected: str | None = None
+    message: str | None = None
+    frames_used: int = 0
     target_label: str | None = None
     label_matches: bool | None = None
+    processing_ms: float | None = None
 
 
-class WordPredictStatusResponse(BaseModel):
-    model_config = {"protected_namespaces": ()}
-
+class WordSignStatusResponse(BaseModel):
+    domain: Literal["education", "healthcare"]
     available: bool
-    model_loaded: bool = False
-    label_map_loaded: bool = False
+    reason: str | None = None
     label_count: int = 0
-    output_class_count: int | None = None
-    input_feature_count: int | None = None
-    label_map_matches_model: bool = False
+    labels: list[str] = []
 
 
 class WdContributionUploadResponse(BaseModel):

@@ -384,6 +384,10 @@ class WordDetectionContribution(Base):
     reviewed_by: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
     reviewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
     rejection_reason: Mapped[Optional[str]] = mapped_column(Text)
+    # Set when the contribution is rejected (moved to trash). Trashed rows are
+    # hard-deleted — together with their video file — once they have been in the
+    # trash longer than `settings.contribution_trash_retention_days`.
+    trashed_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     consent_version: Mapped[str] = mapped_column(String(50), nullable=False)
     consent_given: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
@@ -411,6 +415,7 @@ class WordDetectionContribution(Base):
         Index("ix_word_detection_contributions_contribution_media_id", "contribution_media_id"),
         Index("ix_word_detection_contributions_status", "status"),
         Index("ix_word_detection_contributions_guest_id", "guest_id"),
+        Index("ix_word_detection_contributions_trashed_at", "trashed_at"),
     )
 
 

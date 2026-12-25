@@ -157,15 +157,10 @@ def build_curriculum_items() -> list[CurriculumItem]:
     for link in data["finger_lesson_letters"]:
         lesson_to_letter[link["lesson_id"]] = link["letter_id"]
 
-    letter_primary_media: dict[int, int | None] = {}
-    for link in sorted(data["finger_letter_medias"], key=lambda row: row["id"]):
-        letter_primary_media.setdefault(link["letter_id"], link["media_id"])
-
-    # Disk discovery can miss the dataset folder; DB links are the source of truth.
-    db_media = _load_letter_primary_media_from_db()
-    if db_media:
-        letter_primary_media = {**letter_primary_media, **db_media}
-        print(f"✓ Using {len(db_media)} letter→media links from database")
+    # Letter images are seeded by seed_fingert_spelling.py; the DB links are the source of truth.
+    letter_primary_media: dict[int, int | None] = dict(_load_letter_primary_media_from_db())
+    if letter_primary_media:
+        print(f"✓ Using {len(letter_primary_media)} letter→media links from database")
 
     unit_letter_order: dict[int, list[int]] = {unit["id"]: [] for unit in UNITS_META}
 

@@ -1,3 +1,6 @@
+import asyncio
+from contextlib import asynccontextmanager, suppress
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -18,14 +21,34 @@ from .api.router import router as api_router
 from .core.config import settings
 from .core.errors import install_unhandled_error_middleware, register_exception_handlers
 from .db.session import check_database
+from .services.word_detection.contribution_trash_service import run_trash_purge_loop
 
 logger = logging.getLogger("ksl.timing")
 
 # Disable interactive API docs (Swagger UI, ReDoc, OpenAPI schema) in production
 # to avoid exposing the full API surface to unauthenticated visitors.
 _is_prod = settings.environment.lower() in {"production", "prod"}
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Background job: hard-delete rejected contributions that have been in
+    # the trash longer than the retention window.
+    purge_task = (
+        asyncio.create_task(run_trash_purge_loop())
+        if settings.contribution_trash_purge_enabled
+        else None
+    )
+    yield
+    if purge_task is not None:
+        purge_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await purge_task
+
+
 app = FastAPI(
     title=settings.app_title,
+    lifespan=lifespan,
     docs_url=None if _is_prod else "/docs",
     redoc_url=None if _is_prod else "/redoc",
     openapi_url=None if _is_prod else "/openapi.json",
@@ -62,6 +85,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # Let the admin UI read download metadata (contribution ZIP export).
+    expose_headers=["Content-Disposition", "X-Export-Video-Count", "X-Export-Missing-Count"],
 )
 
 register_exception_handlers(app)
@@ -75,6 +100,10 @@ _REPO_ROOT_DIR = os.path.dirname(_BACKEND_DIR)
 _DATASET_DIR = os.path.join(_REPO_ROOT_DIR, "data_set")
 if os.path.isdir(_DATASET_DIR):
     app.mount("/data_set", StaticFiles(directory=_DATASET_DIR), name="data_set")
+# Curated lesson media (finger spelling images, word videos) seeded from dataset/.
+_CURATED_DATASET_DIR = os.path.join(_REPO_ROOT_DIR, "dataset")
+if os.path.isdir(_CURATED_DATASET_DIR):
+    app.mount("/dataset", StaticFiles(directory=_CURATED_DATASET_DIR), name="dataset")
 
 
 @app.get("/")

@@ -4,6 +4,7 @@
 ._*
 .Spotlight-V100
 .Trashes
+.claude/
 ehthumbs.db
 Thumbs.db
 
@@ -65,6 +66,7 @@ localhost-key.pem
 ngrok.log
 sign language figma/
 data_set/
+dataset/
 postman/
 docs.local/
 
@@ -81,6 +83,9 @@ backend/ml/models/*.task
 backend/ml/models/**/*.h5
 backend/ml/models/**/*.keras
 backend/ml/models/**/*.task
+
+# Dev-only models: trainer checkpoints and scripts, retired weights
+backend/ml/local/
 
 # Graphify knowledge graph
 graphify-out/

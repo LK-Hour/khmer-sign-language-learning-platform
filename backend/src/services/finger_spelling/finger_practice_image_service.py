@@ -143,8 +143,10 @@ def resolve_practice_image_url(letter_kh: str) -> str | None:
 
 
 def media_file_url_to_serve_url(file_url: str) -> str:
-    """Convert a stored media file_url to a /data_set/... browser URL."""
+    """Convert a stored media file_url to a /data_set/... or /dataset/... browser URL."""
     normalized = file_url.replace("\\", "/").lstrip("./")
+    if normalized.startswith(("dataset/", "/dataset/")):
+        return "/" + normalized.lstrip("/")
     if normalized.startswith("/data_set/"):
         return normalized
     if normalized.startswith("data_set/"):

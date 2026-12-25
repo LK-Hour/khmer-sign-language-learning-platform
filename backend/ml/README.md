@@ -1,8 +1,11 @@
-# Khmer finger-spelling ML assets
+# ML assets
 
 This folder holds **model files and training notebooks**. Production Python code lives in `backend/src/ml/`.
 
-**No TensorFlow required**-the finger-spelling model (`finger_spelling/best_mlp_model.keras`, a Keras 3 export) is read with **h5py + NumPy** for inference only.
+**No TensorFlow or PyTorch at runtime**: every model runs on NumPy.
+
+- Finger and sentence spelling: `finger_spelling/best_mlp_model.keras` (a Keras 3 export) is read with **h5py + NumPy**.
+- Word detection: `word_detection/sign/education_deep_lstm.npz` (63 education words) and `healthcare_lstm.npz` (50 healthcare words), run by `src/ml/sign_word`. They are exported from the trainers' PyTorch checkpoints with `python scripts/export_sign_word_model.py` (needs `pip install -r requirements-torch.txt`, dev only).
 
 ## Layout
 
@@ -12,7 +15,9 @@ backend/ml/
 │   ├── finger_spelling/
 │   │   ├── best_mlp_model.keras   # Pre-trained MLP (Keras 3 export, NumPy inference)
 │   │   └── class_mapping.json     # Output index -> Khmer label (128 classes)
-│   └── sentence_spelling/         # Same model export, used by sentence spelling
+│   ├── sentence_spelling/         # Same model export, used by sentence spelling
+│   └── word_detection/sign/       # Word models as NumPy .npz exports
+├── local/                         # NOT in git: trainer checkpoints/scripts, retired models (export script input)
 └── notebooks/
     └── extract_keypoints_handedness.ipynb
 ```
@@ -22,10 +27,10 @@ backend/ml/
 From the `backend/` directory:
 
 ```bash
-pip install -r requirements.txt -r requirements-ml.txt
+pip install -r requirements.txt
 ```
 
-`requirements-ml.txt` includes **h5py**, **mediapipe**, and **Pillow** only-not TensorFlow.
+`requirements.txt` already includes **h5py** and **NumPy**; nothing else is needed for inference.
 
 Optional env overrides (in `backend/.env`):
 

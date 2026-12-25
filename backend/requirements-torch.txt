@@ -1,0 +1,8 @@
+# Dev only: scripts/export_sign_word_model.py turns a PyTorch checkpoint (.pth)
+# into the .npz that production runs with NumPy. Never installed in the Docker image.
+# CPU-only build (~200 MB instead of ~2 GB with CUDA).
+#
+#   pip install -r requirements-torch.txt
+
+--index-url https://download.pytorch.org/whl/cpu
+torch>=2.4,<3

@@ -6,17 +6,25 @@ pending contribution counts per node.
 
     /api/admin/contributions/tree          GET
     /api/admin/contributions               GET
+    /api/admin/contributions/export        GET   (approved videos as ZIP)
     /api/admin/contributions/{id}          GET
-    /api/admin/contributions/{id}/approve  PUT
-    /api/admin/contributions/{id}/reject   PUT
+    /api/admin/contributions/{id}/approve  PUT   (from pending)
+    /api/admin/contributions/{id}/reject   PUT   (from pending or approved)
+    /api/admin/contributions/{id}/restore  PUT   (trash -> pending)
+
+Rejected contributions live in the trash (``status == "rejected"``, list with
+``?status=rejected``) and are hard-deleted after the retention window by
+``contribution_trash_service.run_trash_purge_loop``.
 """
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
@@ -32,6 +40,12 @@ from src.models.word_detection import (
     WordDetectionLesson,
     WordDetectionUnit,
 )
+from src.services.word_detection.contribution_export_service import (
+    ExportScope,
+    ScopeNotFoundError,
+    build_contribution_export,
+)
+from src.services.word_detection.contribution_trash_service import purge_at
 from src.schemas.admin.contributions import (
     ContributionDetail,
     ContributionListItem,
@@ -79,6 +93,8 @@ def _build_contribution_detail(contribution: WordDetectionContribution) -> Contr
         word_en=contribution.word.word_en if contribution.word else None,
         status=contribution.status,
         created_at=contribution.created_at,
+        trashed_at=contribution.trashed_at,
+        purge_at=purge_at(contribution.trashed_at),
         video_url=_get_video_url(contribution),
         word_id=contribution.word_id,
         user_id=contribution.user_id,
@@ -243,9 +259,54 @@ def list_contributions(
             word_en=c.word.word_en if c.word else None,
             status=c.status,
             created_at=c.created_at,
+            trashed_at=c.trashed_at,
+            purge_at=purge_at(c.trashed_at),
         )
         for c in contributions
     ]
+
+
+@router.get("/export", response_class=FileResponse)
+def export_contributions(
+    scope: ExportScope = Query(ExportScope.ALL),
+    scope_id: int | None = Query(None, ge=1),
+    db: Session = Depends(get_db),
+):
+    """Download approved contribution videos in scope as a ZIP (one folder per word).
+
+    ``scope`` is ``all``, ``unit``, ``chapter`` (level) or ``lesson`` (class);
+    every scope but ``all`` needs ``scope_id``.
+    """
+    if scope is not ExportScope.ALL and scope_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="scope_id is required for this scope",
+        )
+    try:
+        export = build_contribution_export(db, scope, scope_id)
+    except ScopeNotFoundError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"{scope.value.capitalize()} not found",
+        )
+    if export is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No approved contributions to export",
+        )
+
+    suffix = scope.value if scope_id is None else f"{scope.value}-{scope_id}"
+    filename = f"contributions-approved-{suffix}-{date.today().isoformat()}.zip"
+    return FileResponse(
+        export.path,
+        media_type="application/zip",
+        filename=filename,
+        headers={
+            "X-Export-Video-Count": str(export.video_count),
+            "X-Export-Missing-Count": str(export.missing_count),
+        },
+        background=BackgroundTask(export.path.unlink, missing_ok=True),
+    )
 
 
 @router.get("/{contribution_id}", response_model=ContributionDetail)
@@ -285,7 +346,7 @@ def approve_contribution(
     admin: User = Depends(get_admin_user),
     rc: redis_lib.Redis = Depends(get_redis),
 ):
-    """Set contribution status to approved with reviewer info."""
+    """Approve a pending contribution."""
     contribution = (
         db.execute(
             select(WordDetectionContribution)
@@ -307,15 +368,62 @@ def approve_contribution(
             detail="Contribution not found",
         )
 
+    # Rejected contributions go back through /restore (-> pending) first.
     if contribution.status != "pending":
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Contribution is not in pending status",
+            detail="Only pending contributions can be approved",
         )
 
     contribution.status = "approved"
     contribution.reviewed_by = admin.id
     contribution.reviewed_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(contribution)
+
+    cache_invalidate(rc, "ksl:cache:contributions:tree")
+    return _build_contribution_detail(contribution)
+
+
+@router.put("/{contribution_id}/restore", response_model=ContributionDetail)
+def restore_contribution(
+    contribution_id: UUID,
+    db: Session = Depends(get_db),
+    rc: redis_lib.Redis = Depends(get_redis),
+):
+    """Restore a trashed (rejected) contribution back to pending review."""
+    contribution = (
+        db.execute(
+            select(WordDetectionContribution)
+            .options(
+                joinedload(WordDetectionContribution.user),
+                joinedload(WordDetectionContribution.word),
+                joinedload(WordDetectionContribution.contribution_media),
+                joinedload(WordDetectionContribution.reviewer),
+            )
+            .where(WordDetectionContribution.id == contribution_id)
+        )
+        .unique()
+        .scalar_one_or_none()
+    )
+
+    if contribution is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Contribution not found",
+        )
+
+    if contribution.status != "rejected":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Only contributions in the trash can be restored",
+        )
+
+    contribution.status = "pending"
+    contribution.rejection_reason = None
+    contribution.reviewed_by = None
+    contribution.reviewed_at = None
+    contribution.trashed_at = None
     db.commit()
     db.refresh(contribution)
 
@@ -331,7 +439,7 @@ def reject_contribution(
     admin: User = Depends(get_admin_user),
     rc: redis_lib.Redis = Depends(get_redis),
 ):
-    """Set contribution status to rejected with rejection reason."""
+    """Reject a pending or previously approved contribution (starts auto-delete countdown)."""
     contribution = (
         db.execute(
             select(WordDetectionContribution)
@@ -353,16 +461,18 @@ def reject_contribution(
             detail="Contribution not found",
         )
 
-    if contribution.status != "pending":
+    # Admins may change their decision: pending or approved -> rejected.
+    if contribution.status == "rejected":
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Contribution is not in pending status",
+            detail="Contribution is already rejected",
         )
 
     contribution.status = "rejected"
     contribution.rejection_reason = body.rejection_reason
     contribution.reviewed_by = admin.id
     contribution.reviewed_at = datetime.now(timezone.utc)
+    contribution.trashed_at = func.now()  # starts the auto-delete countdown
     db.commit()
     db.refresh(contribution)
 

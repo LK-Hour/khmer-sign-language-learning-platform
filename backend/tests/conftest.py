@@ -3,6 +3,10 @@ Pytest configuration and fixtures for testing
 """
 import os
 import uuid
+
+# Tests share the dev database; never let the app's background trash purge
+# run against it. Must be set before `src.main` (and settings) are imported.
+os.environ.setdefault("CONTRIBUTION_TRASH_PURGE_ENABLED", "false")
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text

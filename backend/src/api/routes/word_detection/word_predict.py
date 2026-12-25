@@ -1,18 +1,26 @@
-"""Word prediction endpoints for word-detection practice."""
+"""Word prediction endpoints: one recorded sign in, one word out (NumPy models, src/ml/sign_word)."""
 
 from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from time import perf_counter
+from typing import Literal
 
-from src.core.errors import error_detail
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
+
 from src.api.deps import get_optional_user
 from src.models.user import User
 from src.schemas.word_detection import (
-    WordPredictFeaturesRequest,
-    WordPredictResponse,
-    WordPredictStatusResponse,
+    WordSignCandidate,
+    WordSignPredictRequest,
+    WordSignPredictResponse,
+    WordSignStatusResponse,
+)
+from src.services.word_detection.word_sign_prediction_service import (
+    SignDomain,
+    WordSignPredictionResponse,
+    get_word_sign_prediction_service,
 )
 
 logger = logging.getLogger(__name__)
@@ -29,110 +37,65 @@ def _require_user_or_guest(user: User | None, guest_id: str | None) -> None:
     raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
 
 
-def _get_word_prediction_service():
-    try:
-        from src.services.word_detection.word_prediction_service import (
-            get_word_prediction_service,
+# ---------------------------------------------------------------------------
+# Lessons, chapter practice and word translation
+# ---------------------------------------------------------------------------
+def build_sign_response(
+    result: WordSignPredictionResponse, domain: SignDomain, processing_ms: float | None = None
+) -> WordSignPredictResponse:
+    """Shared by the REST endpoint and the WebSocket ``predict_sign`` message."""
+    prediction = result.prediction
+    if prediction is None:
+        return WordSignPredictResponse(
+            domain=domain, rejected=result.rejected, message=result.rejected_message,
+            frames_used=result.frame_count, processing_ms=processing_ms,
         )
-    except ImportError as exc:
-        logger.error("Prediction service import failed: %s", exc)
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Word prediction service is unavailable",
-        ) from exc
-
-    return get_word_prediction_service()
-
-
-def _get_word_label_match_prediction_service():
-    try:
-        from src.services.word_detection.word_prediction_service_label_match import (
-            get_word_label_match_prediction_service,
-        )
-    except ImportError as exc:
-        logger.error("Prediction service import failed: %s", exc)
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Word label-match prediction service is unavailable",
-        ) from exc
-
-    return get_word_label_match_prediction_service()
-
-
-@router.get("/predict/status", response_model=WordPredictStatusResponse)
-def word_predict_status(
-    user: User | None = Depends(get_optional_user),
-    guest_id: str | None = Header(default=None, alias=GUEST_ID_HEADER),
-) -> WordPredictStatusResponse:
-    _require_user_or_guest(user, guest_id)
-    service = _get_word_prediction_service()
-    model_ready = service.is_available
-    metadata = service.get_metadata() if model_ready else {}
-    label_count = int(metadata.get("label_count") or 0)
-    output_class_count = metadata.get("output_class_count")
-    return WordPredictStatusResponse(
-        available=model_ready,
-        model_loaded=model_ready,
-        label_map_loaded=bool(label_count),
-        label_count=label_count,
-        output_class_count=output_class_count,
-        input_feature_count=metadata.get("input_feature_count"),
-        label_map_matches_model=bool(label_count and output_class_count == label_count),
+    return WordSignPredictResponse(
+        domain=domain,
+        label=prediction.result.predicted_label,
+        confidence=prediction.result.confidence,
+        class_index=prediction.result.predicted_class_index,
+        top=[WordSignCandidate(label=label, confidence=conf) for label, conf in prediction.top],
+        frames_used=prediction.frames_used,
+        target_label=result.label_match.target_label if result.label_match else None,
+        label_matches=result.label_match.label_matches if result.label_match else None,
+        processing_ms=processing_ms,
     )
 
 
-@router.post("/predict/features", response_model=WordPredictResponse)
-def predict_from_features(
-    body: WordPredictFeaturesRequest,
+@router.get("/predict/sign/status", response_model=WordSignStatusResponse)
+def word_sign_status(
+    domain: Literal["education", "healthcare"] = Query("education"),
     user: User | None = Depends(get_optional_user),
     guest_id: str | None = Header(default=None, alias=GUEST_ID_HEADER),
-) -> WordPredictResponse:
+) -> WordSignStatusResponse:
     _require_user_or_guest(user, guest_id)
-    service = (
-        _get_word_label_match_prediction_service()
-        if body.target_label
-        else _get_word_prediction_service()
-    )
-    if not service.is_available:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=service.unavailable_reason or "Word prediction model is not configured",
-        )
-
+    service = get_word_sign_prediction_service()
+    reason = service.unavailable_reason(domain)
+    if reason:
+        return WordSignStatusResponse(domain=domain, available=False, reason=reason)
     try:
-        if body.target_label:
-            result = service.predict_from_features_with_target(
-                body.features,
-                target_label=body.target_label,
-            )
-            base_result = result.base
-            label_match = result.label_match
-        else:
-            base_result = service.predict_from_features(body.features)
-            label_match = None
+        labels = service.labels(domain)
+    except (OSError, ValueError) as exc:
+        logger.error("Sign model failed to load: %s", exc)
+        return WordSignStatusResponse(domain=domain, available=False, reason="Sign model failed to load")
+    return WordSignStatusResponse(domain=domain, available=True, label_count=len(labels), labels=labels)
+
+
+@router.post("/predict/sign", response_model=WordSignPredictResponse)
+def predict_sign(
+    body: WordSignPredictRequest,
+    user: User | None = Depends(get_optional_user),
+    guest_id: str | None = Header(default=None, alias=GUEST_ID_HEADER),
+) -> WordSignPredictResponse:
+    """Classify one recorded sign (the browser segments the signs)."""
+    _require_user_or_guest(user, guest_id)
+    service = get_word_sign_prediction_service()
+    started = perf_counter()
+    try:
+        result = service.predict(body.frames, domain=body.domain, target_label=body.target_label)
     except FileNotFoundError as exc:
-        logger.error("Prediction model file missing: %s", exc)
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Prediction model is not available",
-        ) from exc
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
     except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(exc),
-        ) from exc
-    except Exception as exc:
-        logger.exception("Prediction failed")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=error_detail(exc, "Prediction failed"),
-        ) from exc
-
-    return WordPredictResponse(
-        match_confidence=base_result.match_confidence,
-        predicted_class_index=base_result.prediction.predicted_class_index,
-        predicted_label=base_result.prediction.predicted_label,
-        probabilities=base_result.prediction.probabilities,
-        target_label=label_match.target_label if label_match else None,
-        label_matches=label_match.label_matches if label_match else None,
-    )
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    return build_sign_response(result, result.domain, round((perf_counter() - started) * 1000, 2))

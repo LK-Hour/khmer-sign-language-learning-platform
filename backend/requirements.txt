@@ -17,5 +17,9 @@ email-validator==2.1.0
 psycopg2-binary==2.9.9
 uuid7==0.1.0
 numpy>=1.26.0,<2.2
+# Every model runs on NumPy alone: finger- and sentence-spelling read their Keras
+# weights with h5py (src/ml/predictor.py), and the word models are NumPy LSTMs
+# loaded from .npz exports (src/ml/sign_word). TensorFlow/Keras are not needed;
+# PyTorch is only for the export script (requirements-torch.txt).
 h5py>=3.10.0
 redis[hiredis]>=5.0.0

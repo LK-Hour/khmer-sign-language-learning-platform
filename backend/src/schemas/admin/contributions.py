@@ -41,6 +41,10 @@ class ContributionListItem(BaseModel):
     word_en: str | None = None
     status: str
     created_at: datetime
+    # Set while the contribution is in the trash (i.e. rejected).
+    trashed_at: datetime | None = None
+    # When a trashed contribution will be permanently deleted.
+    purge_at: datetime | None = None
 
     model_config = {"from_attributes": True}
 
