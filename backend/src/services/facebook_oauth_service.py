@@ -52,8 +52,12 @@ class FacebookOAuthService:
             debug_response.raise_for_status()
             debug_data = debug_response.json()
             
-            if not debug_data.get("data", {}).get("is_valid"):
+            token_data = debug_data.get("data", {})
+            if not token_data.get("is_valid"):
                 raise ValueError("Token is not valid")
+            # A token the user gave to some other app must not log them in here.
+            if str(token_data.get("app_id")) != FACEBOOK_APP_ID:
+                raise ValueError("Token was issued for a different app")
             
             # Get user info from Graph API
             user_info_url = f"https://graph.facebook.com/{FACEBOOK_API_VERSION}/me"
@@ -64,8 +68,12 @@ class FacebookOAuthService:
             
             response = requests.get(user_info_url, params=params, timeout=5)
             response.raise_for_status()
-            
-            return response.json()
+
+            profile = response.json()
+            profile_id = profile.get("id")
+            if not profile_id or str(token_data.get("user_id")) != str(profile_id):
+                raise ValueError("Token does not match the profile")
+            return profile
             
         except requests.RequestException as e:
             # Never echo str(e): it embeds the request URL, whose query string
@@ -99,6 +107,8 @@ class FacebookOAuthService:
         return {
             "provider_id": user_data.get("id"),
             "email": user_data.get("email"),
+            # Facebook does not say whether the address was confirmed.
+            "email_verified": False,
             "first_name": name_parts[0] if name_parts else "User",
             "last_name": name_parts[1] if len(name_parts) > 1 else None,
             "picture": picture_url,

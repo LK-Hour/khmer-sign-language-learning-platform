@@ -9,11 +9,18 @@ from __future__ import annotations
 import uuid
 from typing import Optional
 
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from src.models.user import User
 from src.utils.password import hash_password
+
+# Prefixes the app itself uses for generated usernames.
+RESERVED_USERNAME_PREFIXES = ("google_", "facebook_", "telegram_", "guest_")
+
+
+def is_reserved_username(username: str) -> bool:
+    return username.strip().lower().startswith(RESERVED_USERNAME_PREFIXES)
 
 
 class UserService:
@@ -32,7 +39,7 @@ class UserService:
 
     def get_by_email(self, email: str, active_only: bool = False) -> Optional[User]:
         """Fetch a user by email, optionally filtering to active users only."""
-        query = self.db.query(User).filter(User.email == email)
+        query = self.db.query(User).filter(func.lower(User.email) == email.strip().lower())
         if active_only:
             query = query.filter(User.is_active.is_(True))
         return query.first()
@@ -112,8 +119,11 @@ class UserService:
         account_type: Optional[str] = None,
     ) -> User:
         """Update user fields. Handles password hashing separately."""
+        previous_email = user.email
         for field, value in update_data.items():
             setattr(user, field, value)
+        if user.email != previous_email:
+            user.email_verified = False
         if account_type is not None:
             user.account_type = account_type
         if password:

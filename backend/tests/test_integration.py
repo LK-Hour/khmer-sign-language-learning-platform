@@ -99,7 +99,7 @@ class TestIntegration:
         assert lessons_response.status_code == 200
         assert any(l["id"] == lesson["id"] for l in lessons_response.json())
 
-        update_data = {**test_user_data, "display_name": "Updated Integration User"}
+        update_data = {"display_name": "Updated Integration User"}
         update_response = client.put(f"/api/users/{user_id}", json=update_data, headers=headers)
         assert update_response.status_code == 200
         assert update_response.json()["display_name"] == "Updated Integration User"

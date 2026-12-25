@@ -8,6 +8,8 @@ from typing import Optional
 from datetime import datetime
 from uuid import uuid4
 
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..models.user import User
@@ -34,6 +36,66 @@ def _naive_datetime(value: datetime | None) -> datetime | None:
     return value.replace(tzinfo=None)
 
 
+def _find_user_by_email(db: Session, email: str) -> User | None:
+    return db.query(User).filter(func.lower(User.email) == email.strip().lower()).first()
+
+
+def _may_link_by_email(db: Session, user: User, provider: str) -> bool:
+    """Whether a confirmed email is enough to attach ``provider`` to ``user``.
+
+    Admin, password and guest accounts are never linked automatically: a wrong
+    link there hands over an account, while a missed one only creates a second.
+    """
+    if not user.email_verified or user.is_guest or user.password_hash:
+        return False
+    if user.account_type == "admin":
+        return False
+    # A second identity at the same provider is a different person (for example
+    # a reassigned work address).
+    return (
+        db.query(UserOAuthProvider.id)
+        .filter(UserOAuthProvider.user_id == user.id, UserOAuthProvider.provider == provider)
+        .first()
+        is None
+    )
+
+
+def _create_oauth_user(
+    db: Session,
+    *,
+    provider: str,
+    email: Optional[str],
+    email_verified: bool,
+    display_name: str,
+    picture: Optional[str],
+) -> User:
+    """Insert a new account; without the email when another account holds it."""
+
+    def insert(address: Optional[str]) -> User:
+        user = User(
+            # Random on purpose: a name built from the provider id is guessable,
+            # so someone else could take it first and block the sign-up.
+            username=f"{provider}_{uuid4().hex}",
+            email=address,
+            email_verified=bool(address) and email_verified,
+            display_name=display_name,
+            avatar_url=picture,
+            account_type="student",
+            auth_provider=provider,
+        )
+        with db.begin_nested():
+            db.add(user)
+        return user
+
+    if not email or _find_user_by_email(db, email) is not None:
+        return insert(None)
+    try:
+        return insert(email)
+    except IntegrityError:
+        # A concurrent sign-up took the address after the check above.
+        return insert(None)
+
+
 def find_or_create_oauth_user(
     db: Session,
     provider: str,
@@ -42,10 +104,14 @@ def find_or_create_oauth_user(
     first_name: str,
     last_name: Optional[str],
     picture: Optional[str],
+    email_verified: bool = False,
 ) -> User:
     """
     Find existing user by OAuth provider+id, or create a new one.
     Also links the OAuth provider record to the user.
+
+    ``email_verified`` must be True only when the provider itself confirmed the
+    address. An existing account is reused by email only if both are confirmed.
     """
     # Check if this OAuth provider account is already linked
     oauth_link = (
@@ -62,33 +128,25 @@ def find_or_create_oauth_user(
         # Update avatar/email if changed
         if picture:
             user.avatar_url = picture
-        if email and not user.email:
+        if email and not user.email and _find_user_by_email(db, email) is None:
             user.email = email
+            user.email_verified = email_verified
         oauth_link.provider_email = email
         oauth_link.provider_avatar_url = picture
         db.commit()
         db.refresh(user)
         return user
 
-    # No existing link-check if user exists by email
-    user = None
-    if email:
-        user = db.query(User).filter(User.email == email).first()
-
-    # Create new user if not found
-    if not user:
-        display_name = f"{first_name} {last_name}".strip() if last_name else first_name
-        username = f"{provider}_{provider_id}"
-        user = User(
-            username=username,
+    user = _find_user_by_email(db, email) if email and email_verified else None
+    if user is None or not _may_link_by_email(db, user, provider):
+        user = _create_oauth_user(
+            db,
+            provider=provider,
             email=email,
-            display_name=display_name,
-            avatar_url=picture,
-            account_type="student",
-            auth_provider=provider,
+            email_verified=email_verified,
+            display_name=f"{first_name} {last_name}".strip() if last_name else first_name,
+            picture=picture,
         )
-        db.add(user)
-        db.flush()
 
     # Create OAuth provider link
     oauth_link = UserOAuthProvider(

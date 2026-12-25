@@ -1,8 +1,8 @@
 import uuid
 from uuid_extensions import uuid7
-from sqlalchemy import Index, String, Boolean, Text, func
+from sqlalchemy import Index, String, Boolean, Text, false, func
 from sqlalchemy.dialects.postgresql import UUID, TIMESTAMP
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from ..db.session import Base
 
@@ -13,6 +13,11 @@ class User(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid7)
     username: Mapped[str] = mapped_column(String, unique=True, nullable=False)
     email: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    # True only when an identity provider confirmed the address. Accounts are
+    # linked by email only when both sides are confirmed.
+    email_verified: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     password_hash: Mapped[str | None] = mapped_column(String, nullable=True)
     display_name: Mapped[str] = mapped_column(String, nullable=False)
     avatar_url: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -27,7 +32,12 @@ class User(Base):
     __table_args__ = (
         Index("ix_users_last_login_at", "last_login_at"),
         Index("ix_users_is_guest_is_active", "is_guest", "is_active"),
+        Index("uq_users_email_lower", func.lower(email), unique=True),
     )
+
+    @validates("email")
+    def _normalize_email(self, _key: str, value: str | None) -> str | None:
+        return value.strip().lower() or None if value else None
 
     # Relationships
     oauth_providers = relationship("UserOAuthProvider", back_populates="user", cascade="all, delete-orphan")

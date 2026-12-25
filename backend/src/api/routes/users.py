@@ -7,8 +7,8 @@ from src.api.deps import get_db
 from src.api.deps import get_admin_user, get_current_user
 from src.core.config import settings
 from src.models.user import User
-from src.schemas.user import UserCreate, UserResponse, UserUpdate
-from src.services.user_service import UserService
+from src.schemas.user import SELF_EDITABLE_FIELDS, UserCreate, UserResponse, UserUpdate
+from src.services.user_service import UserService, is_reserved_username
 
 router = APIRouter(prefix="/api/users", tags=["Users"])
 
@@ -20,6 +20,9 @@ def create_user(
     _: User = Depends(get_admin_user),
 ):
     svc = UserService(db)
+
+    if is_reserved_username(user_data.username):
+        raise HTTPException(status_code=400, detail="This username is reserved")
 
     if svc.get_by_username(user_data.username):
         raise HTTPException(status_code=400, detail="Username already taken")
@@ -90,30 +93,45 @@ def update_user(
 
     update_data = user_data.model_dump(exclude_unset=True)
 
+    if current_user.account_type != "admin":
+        forbidden = sorted(set(update_data) - SELF_EDITABLE_FIELDS)
+        if forbidden:
+            raise HTTPException(
+                status_code=403,
+                detail=f"You cannot change these fields: {', '.join(forbidden)}",
+            )
+
     # Self-action prevention: admin cannot change their own account_type
-    if (
-        user_id == current_user.id
-        and current_user.account_type == "admin"
-        and "account_type" in update_data
-    ):
+    if user_id == current_user.id and "account_type" in update_data:
         raise HTTPException(status_code=403, detail="Cannot change your own role")
+    if user_id == current_user.id and update_data.get("is_active") is False:
+        raise HTTPException(status_code=403, detail="Cannot deactivate your own account")
 
     svc = UserService(db)
     user = svc.get_by_id(user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
-    password = update_data.pop("password", None)
-    account_type = update_data.pop("account_type", None) if current_user.account_type == "admin" else update_data.pop("account_type", None)
+    username = update_data.get("username")
+    if username and username != user.username:
+        if is_reserved_username(username):
+            raise HTTPException(status_code=400, detail="This username is reserved")
+        if svc.get_by_username(username):
+            raise HTTPException(status_code=409, detail="Username already taken")
 
-    # Only admins can actually change account_type
-    effective_account_type = account_type if current_user.account_type == "admin" else None
+    if update_data.get("email"):
+        owner = svc.get_by_email(update_data["email"])
+        if owner is not None and owner.id != user.id:
+            raise HTTPException(status_code=409, detail="Email already registered")
+
+    password = update_data.pop("password", None)
+    account_type = update_data.pop("account_type", None)
 
     user = svc.update(
         user,
         update_data=update_data,
         password=password,
-        account_type=effective_account_type,
+        account_type=account_type,
     )
     return user
 

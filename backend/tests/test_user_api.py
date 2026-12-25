@@ -147,7 +147,7 @@ class TestUserAPI:
 
         update_data = {
             "display_name": "Updated Name",
-            "email": "updated_self@example.com",
+            "avatar_url": "https://example.com/me.png",
         }
         response = client.put(
             f"/api/users/{user_id}",
@@ -158,7 +158,8 @@ class TestUserAPI:
 
         data = response.json()
         assert data["display_name"] == "Updated Name"
-        assert data["email"] == "updated_self@example.com"
+        assert data["avatar_url"] == "https://example.com/me.png"
+        assert data["email"] == test_user_data["email"]
 
     def test_update_user_as_admin(self, client, test_user_data, seed_user, admin_headers):
         user = seed_user(test_user_data)

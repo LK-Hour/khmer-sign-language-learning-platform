@@ -109,6 +109,7 @@ class TelegramOAuthService:
         return {
             "provider_id": str(claims.get("sub", claims.get("id"))),
             "email": None,
+            "email_verified": False,
             "first_name": first_name,
             "last_name": last_name,
             "picture": claims.get("picture", claims.get("photo_url")),

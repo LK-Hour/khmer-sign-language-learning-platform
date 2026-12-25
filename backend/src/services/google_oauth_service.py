@@ -65,6 +65,7 @@ class GoogleOAuthService:
         return {
             "provider_id": token_info.get("sub"),
             "email": token_info.get("email"),
+            "email_verified": token_info.get("email_verified") in (True, "true"),
             "first_name": name_parts[0] if name_parts else "User",
             "last_name": name_parts[1] if len(name_parts) > 1 else None,
             "picture": token_info.get("picture"),
