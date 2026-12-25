@@ -1,18 +1,28 @@
 "use client";
 
 import { cameraErrorKey } from "@/features/shared/cameraError";
+import FaceCoverOverlay, { type FaceCoverStatus } from "@/features/face-cover/FaceCoverOverlay";
+import FaceMaskLayers from "@/features/face-cover/FaceMaskLayers";
+import FaceMaskPicker from "@/features/face-cover/FaceMaskPicker";
+import { toFaceCoverAppearance, useFaceMaskPreference } from "@/features/face-cover/useFaceMaskPreference";
 import { DrawingUtils, HandLandmarker } from "@mediapipe/tasks-vision";
 import { Stack, Typography } from "@mui/material";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { RawHandDetection } from "@/features/finger-spelling/ml/useHandLandmarker";
 import { useTranslation } from "@/i18n/useTranslation";
 import { KslColors, KslFontSizes, KslRadii } from "@/theme/theme";
+import {
+  HAND_CONNECTOR_STYLE,
+  HAND_POINT_STYLE,
+} from "@/features/shared/landmarkStyles";
 
 type FingerSpellingCameraPanelProps = {
   videoRef?: RefObject<HTMLVideoElement | null>;
   detectLandmarks: (video: HTMLVideoElement) => RawHandDetection;
   isLandmarkerReady: boolean;
   onDetection?: (detection: RawHandDetection) => void;
+  /** Show the privacy menu (top-right) and apply the learner's choice. Display only. */
+  showFaceMask?: boolean;
 };
 
 const EMPTY_DETECTION: RawHandDetection = { landmarks: [], handednesses: [] };
@@ -27,6 +37,7 @@ export default function FingerSpellingCameraPanel({
   detectLandmarks,
   isLandmarkerReady,
   onDetection,
+  showFaceMask = false,
 }: FingerSpellingCameraPanelProps) {
   const { t } = useTranslation();
   const internalVideoRef = useRef<HTMLVideoElement>(null);
@@ -34,6 +45,9 @@ export default function FingerSpellingCameraPanel({
   const lastDetectionRef = useRef<RawHandDetection>({ landmarks: [], handednesses: [] });
   const streamRef = useRef<MediaStream | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [faceMask] = useFaceMaskPreference();
+  const [faceMaskStatus, setFaceMaskStatus] = useState<FaceCoverStatus>("disabled");
+  const faceCoverAppearance = showFaceMask ? toFaceCoverAppearance(faceMask) : null;
 
   const setVideoRef = useCallback(
     (node: HTMLVideoElement | null) => {
@@ -131,16 +145,8 @@ export default function FingerSpellingCameraPanel({
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
         for (const landmarks of lm) {
-          drawingUtils.drawConnectors(landmarks, HandLandmarker.HAND_CONNECTIONS, {
-            color: "#21d07a",
-            lineWidth: 1.5,
-          });
-          drawingUtils.drawLandmarks(landmarks, {
-            color: "#ffffff",
-            fillColor: "#21d07a",
-            lineWidth: 1,
-            radius: 2,
-          });
+          drawingUtils.drawConnectors(landmarks, HandLandmarker.HAND_CONNECTIONS, HAND_CONNECTOR_STYLE);
+          drawingUtils.drawLandmarks(landmarks, HAND_POINT_STYLE);
         }
       }
 
@@ -195,8 +201,20 @@ export default function FingerSpellingCameraPanel({
               height: "100%",
               objectFit: "cover",
               pointerEvents: "none",
+              zIndex: 2,
             }}
           />
+          {showFaceMask ? (
+            <>
+              <FaceCoverOverlay
+                videoRef={internalVideoRef}
+                enabled={faceCoverAppearance !== null}
+                appearance={faceCoverAppearance ?? undefined}
+                onStatusChange={setFaceMaskStatus}
+              />
+              <FaceMaskLayers value={faceMask} status={faceMaskStatus} />
+            </>
+          ) : null}
         </>
       ) : (
         <Stack
@@ -217,6 +235,8 @@ export default function FingerSpellingCameraPanel({
           </Typography>
         </Stack>
       )}
+      {/* Outside the camera branch so the choice can be set before a camera exists. */}
+      {showFaceMask ? <FaceMaskPicker /> : null}
     </Stack>
   );
 }

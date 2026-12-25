@@ -36,10 +36,8 @@ type ChapterPracticeStepProps = {
   onDetection?: (detection: WordDetectionLandmarks) => void;
   capturedLabel?: string | null;
   capturedConfidence?: number | null;
-  liveLabel?: string | null;
-  liveConfidence?: number;
-  liveLabelMatches?: boolean | null;
-  predictorReady?: boolean;
+  /** Sign-by-sign status (recording, not sure, ...) shown in the camera badge. */
+  signHint?: string | null;
 };
 
 export default function ChapterPracticeStep({
@@ -48,7 +46,6 @@ export default function ChapterPracticeStep({
   currentIndex,
   totalItems,
   continueEnabled = false,
-  retryWaiting = false,
   displayLabel = null,
   displayConfidence = null,
   isLandmarkerReady = false,
@@ -58,15 +55,11 @@ export default function ChapterPracticeStep({
   onDetection,
   capturedLabel,
   capturedConfidence = null,
-  liveLabel,
-  liveConfidence = 0,
-  liveLabelMatches = null,
-  predictorReady = false,
+  signHint = null,
 }: ChapterPracticeStepProps) {
   const { t } = useTranslation();
 
   const hasCapturedPrediction = !!capturedLabel && capturedConfidence != null;
-  const hasFinalResult = retryWaiting || hasCapturedPrediction || continueEnabled;
   const capturedMatchesTarget = labelsMatch(capturedLabel, word);
   const capturedIsNoAction = capturedLabel === "No Action";
   const capturedDisplayLabel = hasCapturedPrediction
@@ -82,33 +75,13 @@ export default function ChapterPracticeStep({
       : 0
     : null;
 
-  const showLivePrediction = !!(
-    !hasFinalResult &&
-    predictorReady &&
-    liveLabel &&
-    liveLabelMatches !== null
-  );
-  const liveIsNoAction = liveLabel === "No Action";
-  const liveDisplayLabel = liveLabelMatches
-    ? word
-    : liveIsNoAction
-      ? t("PREDICTION.NO_ACTION")
-      : t("PREDICTION.ANALYZING");
-  const liveDisplayConfidence = liveLabelMatches ? Math.round(liveConfidence) : 0;
-
-  const cardConfidence = showLivePrediction
-    ? liveDisplayConfidence
-    : displayConfidence ?? capturedDisplayConfidence;
-  const cardLabel = showLivePrediction
-    ? liveDisplayLabel
-    : displayLabel ?? capturedDisplayLabel;
+  const cardConfidence = displayConfidence ?? capturedDisplayConfidence;
+  const cardLabel = displayLabel ?? capturedDisplayLabel;
 
   const tipText = t("WORD_DETECTION.PRACTICE.DEFAULT_TIP");
   const statusText = continueEnabled
     ? t("WORD_DETECTION.PRACTICE.PASSED")
-    : liveLabelMatches
-      ? t("WORD_DETECTION.PRACTICE.LOOKING_GOOD")
-      : t("WORD_DETECTION.PRACTICE.HOLD_STILL");
+    : signHint || t("WORD_DETECTION.PRACTICE.HOLD_STILL");
 
   return (
     <Stack
@@ -208,7 +181,7 @@ export default function ChapterPracticeStep({
                 borderRadius: `${KslRadii.wordCard}px`,
                 bgcolor: KslColors.surface,
                 color:
-                  continueEnabled || liveLabelMatches
+                  continueEnabled
                     ? KslColors.success
                     : KslColors.textPrimary,
                 fontSize: KslFontSizes.sm,

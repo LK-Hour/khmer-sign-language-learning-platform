@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import Add from "@mui/icons-material/Add";
 import { Alert, Box, Button } from "@mui/material";
 import LostDatabaseConnectionView from "@/components/LostDatabaseConnectionView";
-import PageHeader from "../components/shared/PageHeader";
+import BilingualCell from "../components/shared/BilingualCell";
+import { navPathTo } from "../components/sidebar/navConfig";
+import BilingualPageHeader from "../components/shared/BilingualPageHeader";
 import SearchInput from "../components/shared/SearchInput";
 import DataTable, { type DataTableColumn } from "../components/shared/DataTable";
 import StatusChip from "../components/shared/StatusChip";
@@ -47,7 +49,8 @@ export default function DictionaryPage({ type }: DictionaryPageProps) {
   const [error, setError] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
 
-  const title = type === "characters" ? t("FORM.CHARACTERS") : t("FORM.WORDS");
+  const titleKey = type === "characters" ? "FORM.CHARACTERS" : "FORM.WORDS";
+  const title = t(titleKey);
   const basePath = `/${locale}/admin/dictionary/${type}`;
 
   // Debounce search input
@@ -91,8 +94,11 @@ export default function DictionaryPage({ type }: DictionaryPageProps) {
   // Table columns
   const columns: DataTableColumn<DictionaryItem>[] = [
     { id: "id", label: "ID", width: 80 },
-    { id: "name_kh", label: t("ADMIN.NAME_KH") },
-    { id: "name_en", label: t("ADMIN.NAME_EN") },
+    {
+      id: "name_kh",
+      label: t("ADMIN.NAME_KH"),
+      render: (row) => <BilingualCell kh={row.name_kh} en={row.name_en} />,
+    },
     { id: "media_count", label: t("DICT_ADMIN.MEDIA_COUNT"), width: 120 },
     {
       id: "is_active",
@@ -126,11 +132,11 @@ export default function DictionaryPage({ type }: DictionaryPageProps) {
 
   return (
     <Box>
-      <PageHeader
-        title={title}
+      <BilingualPageHeader
+        title={titleKey}
         breadcrumbs={[
-          { label: t("FORM.DICTIONARY") },
-          { label: title },
+          { label: "FORM.DICTIONARY", navPath: navPathTo("dictionary") },
+          { label: titleKey },
         ]}
         action={
           <Button

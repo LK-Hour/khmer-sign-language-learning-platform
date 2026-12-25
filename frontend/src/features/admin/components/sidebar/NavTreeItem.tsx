@@ -1,7 +1,7 @@
 "use client";
 
-import { KslFontSizes } from "@/theme/theme";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Box,
@@ -14,7 +14,7 @@ import {
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import type { NavTreeNodeConfig } from "./navTypes";
-import type { Theme } from "@mui/material/styles";
+import { alpha, keyframes, type Theme } from "@mui/material/styles";
 import { primaryTint } from "../../theme/tones";
 import { useTranslation } from "@/i18n/useTranslation";
 import { useLocale } from "@/i18n/locale-context";
@@ -29,6 +29,18 @@ import {
   trunkX,
 } from "./treeGeometry";
 import DynamicExerciseNav from "./DynamicExerciseNav";
+import { useAdminUiStore } from "../../store/adminUi.store";
+import { KslFontSizes } from "@/theme/theme";
+
+/** Wait for the parent's Collapse to finish opening before scrolling to the row. */
+const REVEAL_DELAY_MS = 300;
+const FLASH_MS = 1400;
+
+// Brief glow on a row revealed from elsewhere (e.g. a breadcrumb), so the eye finds it.
+const revealFlash = keyframes`
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  25%, 60% { box-shadow: 0 0 0 2px var(--reveal-color); }
+`;
 
 export interface NavTreeItemProps {
   node: NavTreeNodeConfig;
@@ -91,6 +103,32 @@ export default function NavTreeItem({
   const pathname = usePathname();
   const { t } = useTranslation();
   const locale = useLocale();
+  const buttonRef = useRef<HTMLDivElement>(null);
+  const [flashing, setFlashing] = useState(false);
+  const focusRequest = useAdminUiStore((state) =>
+    state.navFocusRequest?.id === node.id ? state.navFocusRequest : null,
+  );
+  const clearNavFocusRequest = useAdminUiStore((state) => state.clearNavFocusRequest);
+
+  // Asked to reveal this row (from a breadcrumb): scroll to it, focus it and flash it.
+  useEffect(() => {
+    if (!focusRequest) return;
+    const timer = window.setTimeout(() => {
+      const button = buttonRef.current;
+      if (!button) return;
+      button.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      button.focus({ preventScroll: true });
+      setFlashing(true);
+      clearNavFocusRequest();
+    }, REVEAL_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [focusRequest, clearNavFocusRequest]);
+
+  useEffect(() => {
+    if (!flashing) return;
+    const timer = window.setTimeout(() => setFlashing(false), FLASH_MS);
+    return () => window.clearTimeout(timer);
+  }, [flashing]);
 
   const isLeaf = Boolean(node.path) && !node.children && !node.dynamic;
   const isParent = Boolean(node.children) || Boolean(node.dynamic);
@@ -191,6 +229,7 @@ export default function NavTreeItem({
         )}
         <ListItemButton
           {...linkProps}
+          ref={buttonRef}
           onClick={handleClick}
           sx={{
             minHeight: ROW_HEIGHT,
@@ -199,6 +238,11 @@ export default function NavTreeItem({
             py: 0.25,
             pl: showConnector ? 1.25 : 1.5,
             ...(isActive ? activeStyles : isParent && isExpanded ? expandedStyles : inactiveStyles),
+            ...(flashing && {
+              "--reveal-color": (theme: Theme) => alpha(theme.palette.primary.main, 0.55),
+              animation: `${revealFlash} ${FLASH_MS}ms ease-in-out`,
+              "@media (prefers-reduced-motion: reduce)": { animation: "none" },
+            }),
           }}
         >
           {Icon && (
@@ -223,6 +267,31 @@ export default function NavTreeItem({
               },
             }}
           />
+          {node.badge != null && node.badge > 0 && (
+            <Box
+              component="span"
+              sx={(theme) => {
+                const dark = theme.palette.mode === "dark";
+                return {
+                  mx: 1,
+                  px: 0.875,
+                  minWidth: 22,
+                  height: 20,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderRadius: 10,
+                  fontSize: KslFontSizes["2xs"],
+                  fontWeight: 600,
+                  lineHeight: 1,
+                  bgcolor: alpha(theme.palette.warning.main, dark ? 0.16 : 0.12),
+                  color: dark ? theme.palette.warning.light : theme.palette.warning.dark,
+                };
+              }}
+            >
+              {node.badge > 99 ? "99+" : node.badge}
+            </Box>
+          )}
           {isParent && (
             <Box component="span" sx={{ color: "text.disabled", display: "flex" }}>
               {isExpanded ? (

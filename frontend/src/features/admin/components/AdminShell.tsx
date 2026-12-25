@@ -2,9 +2,10 @@
 
 import { Box, Drawer, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Sidebar from "./sidebar/Sidebar";
 import Header from "./header/Header";
+import { useAdminUiStore } from "../store/adminUi.store";
 
 const SIDEBAR_WIDTH = 280;
 const SIDEBAR_COLLAPSED_WIDTH = 72;
@@ -16,6 +17,17 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const [collapsed, setCollapsed] = useState(false);
 
   const sidebarWidth = collapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_WIDTH;
+
+  // A breadcrumb asked to reveal a sidebar row: make sure the full sidebar is visible.
+  useEffect(
+    () =>
+      useAdminUiStore.subscribe((state, prev) => {
+        if (!state.navFocusRequest || state.navFocusRequest === prev.navFocusRequest) return;
+        if (isDesktop) setCollapsed(false);
+        else setMobileOpen(true);
+      }),
+    [isDesktop],
+  );
 
   return (
     // color is set explicitly: globals.css sets a navy body color that otherwise wins over

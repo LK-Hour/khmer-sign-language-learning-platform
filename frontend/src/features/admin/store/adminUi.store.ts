@@ -20,6 +20,16 @@ interface AdminUiState {
   toggleNavNode: (id: string, ancestorIds?: string[]) => void;
   /** Replace the expanded set (used to reveal the active route's branch) */
   expandNavNodes: (ids: string[]) => void;
+  /**
+   * A one-off request to bring a sidebar row into view and focus it, e.g. from a
+   * breadcrumb whose section has no page of its own. `nonce` lets the same row be
+   * requested twice in a row. Not persisted.
+   */
+  navFocusRequest: { id: string; nonce: number } | null;
+  /** Open the branch `path` (root → node, inclusive) and ask the sidebar to focus its last node. */
+  revealNavNode: (path: string[]) => void;
+  /** Called by the sidebar row once it has handled the request. */
+  clearNavFocusRequest: () => void;
 }
 
 /** Branches open the first time the sidebar is shown: Learning Management. */
@@ -41,10 +51,26 @@ export const useAdminUiStore = create<AdminUiState>()(
         set(() => ({
           expandedNavIds: [...new Set(ids)],
         })),
+      navFocusRequest: null,
+      revealNavNode: (path) => {
+        const id = path[path.length - 1];
+        if (!id) return;
+        set({
+          expandedNavIds: [...new Set(path)],
+          navFocusRequest: { id, nonce: Date.now() },
+        });
+      },
+      clearNavFocusRequest: () => set({ navFocusRequest: null }),
     }),
     {
       name: "admin-ui-storage",
       version: 1,
+      // The focus request is a transient UI signal; only layout preferences are kept.
+      partialize: ({ track, curriculumTab, expandedNavIds }) => ({
+        track,
+        curriculumTab,
+        expandedNavIds,
+      }),
       // v0 defaulted to everything collapsed. Give browsers that stored that empty state the
       // new default once; a sidebar the admin had already arranged is left as it was.
       migrate: (persisted) => {

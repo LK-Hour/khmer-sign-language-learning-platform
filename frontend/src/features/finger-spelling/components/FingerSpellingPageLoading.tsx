@@ -1,3 +1,5 @@
+"use client";
+
 import { createTrackLoaders } from "@/features/shared/TrackPageSkeleton";
 
 const { TrackLoadingSkeleton, TrackLoadingPage } = createTrackLoaders({

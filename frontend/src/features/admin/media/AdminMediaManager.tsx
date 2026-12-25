@@ -1,6 +1,5 @@
 "use client";
 
-import { KslFontSizes } from "@/theme/theme";
 import Add from "@mui/icons-material/Add";
 import SearchRounded from "@mui/icons-material/SearchRounded";
 import {
@@ -22,12 +21,16 @@ import { ApiError, isServiceUnavailable } from "@/utils/api/client";
 import * as mediaApi from "../api/mediaAdminApi";
 import type { MediaResponse, PaginatedMediaResponse } from "../api/mediaAdminApi";
 import DataTable, { type DataTableColumn } from "../components/shared/DataTable";
-import PageHeader from "../components/shared/PageHeader";
+import { navPathTo } from "../components/sidebar/navConfig";
+import BilingualPageHeader, {
+  type BilingualText,
+} from "../components/shared/BilingualPageHeader";
 import RowActionsMenu from "../components/shared/RowActionsMenu";
 import ConfirmDialog from "../components/shared/ConfirmDialog";
 
 import { filterMediaByType } from "./mediaFilterUtils";
 import SuccessSnackbar from "../components/shared/SuccessSnackbar";
+import { KslFontSizes } from "@/theme/theme";
 
 export interface AdminMediaManagerProps {
   /** Optional type filter to restrict displayed assets to a specific media type */
@@ -206,15 +209,19 @@ export default function AdminMediaManager(props?: AdminMediaManagerProps) {
   );
 
   // ── Page title based on typeFilter ─────────────────────────────────────────
-  const pageTitle = typeFilter
-    ? `${t("ADMIN.MEDIA_LIBRARY")} – ${typeFilter === "image" ? t("ADMIN.NAV_IMAGES") : t("ADMIN.NAV_VIDEOS")}`
-    : t("ADMIN.MEDIA_LIBRARY");
+  const typeKey = typeFilter === "image" ? ("ADMIN.NAV_IMAGES" as const) : ("ADMIN.NAV_VIDEOS" as const);
+  const pageTitle: BilingualText = typeFilter
+    ? (tr) => `${tr("ADMIN.MEDIA_LIBRARY")} – ${tr(typeKey)}`
+    : "ADMIN.MEDIA_LIBRARY";
 
   return (
     <>
-      <PageHeader
+      <BilingualPageHeader
         title={pageTitle}
-        subtitle={`${t("ADMIN.MANAGEMENT")} / ${t("FORM.MEDIA")}`}
+        breadcrumbs={[
+          { label: "ADMIN.NAV_MEDIA_LIBRARY", navPath: navPathTo("media-library") },
+          ...(typeFilter ? [{ label: typeKey }] : []),
+        ]}
         action={
           <Button
             variant="contained"

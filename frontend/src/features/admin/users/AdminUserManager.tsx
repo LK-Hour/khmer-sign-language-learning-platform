@@ -1,6 +1,5 @@
 "use client";
 
-import { KslFontSizes, KslRadii } from "@/theme/theme";
 import Search from "@mui/icons-material/Search";
 import EmptyState from "@/components/ui/EmptyState";
 import {
@@ -39,7 +38,10 @@ import {
 } from "../api/userAdminApi";
 import LostDatabaseConnectionView from "@/components/LostDatabaseConnectionView";
 import { ApiError, isServiceUnavailable } from "@/utils/api/client";
-import PageHeader from "../components/shared/PageHeader";
+import { navPathTo } from "../components/sidebar/navConfig";
+import BilingualPageHeader, {
+  type BilingualText,
+} from "../components/shared/BilingualPageHeader";
 import Scrollbar from "../components/shared/Scrollbar";
 import StatusChip from "../components/shared/StatusChip";
 import RowActionsMenu from "../components/shared/RowActionsMenu";
@@ -55,6 +57,7 @@ import { useTranslation } from "@/i18n/useTranslation";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 
 import UserDetailPanel from "./UserDetailPanel";
+import { KslFontSizes, KslRadii } from "@/theme/theme";
 
 // ── Exported helper functions ────────────────────────────────────────────────
 
@@ -268,9 +271,11 @@ export default function AdminUserManager({ roleFilter }: AdminUserManagerProps) 
   };
 
   // ── Derive page title ────────────────────────────────────────────────────
-  const pageTitle = roleFilter
-    ? `${roleFilter === "admin" ? t("PAGE.FILTER_ADMIN") : t("PAGE.FILTER_STUDENT")} ${t("PAGE.USERS")}`
-    : t("PAGE.USER_MANAGEMENT");
+  const roleKey = roleFilter === "admin" ? ("ADMIN.NAV_ADMIN" as const) : ("ADMIN.NAV_STUDENT" as const);
+  const pageTitle: BilingualText = roleFilter
+    ? (tr) =>
+        `${tr(roleFilter === "admin" ? "PAGE.FILTER_ADMIN" : "PAGE.FILTER_STUDENT")} ${tr("PAGE.USERS")}`
+    : "PAGE.USER_MANAGEMENT";
 
   const pageSubtitle = roleFilter
     ? roleFilter === "admin"
@@ -281,7 +286,14 @@ export default function AdminUserManager({ roleFilter }: AdminUserManagerProps) 
   // ── Render ───────────────────────────────────────────────────────────────
   return (
     <Stack spacing={2}>
-      <PageHeader title={pageTitle} subtitle={pageSubtitle} />
+      <BilingualPageHeader
+        title={pageTitle}
+        breadcrumbs={[
+          { label: "ADMIN.NAV_USERS", navPath: navPathTo("users") },
+          ...(roleFilter ? [{ label: roleKey }] : []),
+        ]}
+        subtitle={pageSubtitle}
+      />
 
       {/* Search and Status Filters */}
       <Stack

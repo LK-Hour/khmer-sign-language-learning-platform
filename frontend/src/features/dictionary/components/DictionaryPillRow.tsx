@@ -146,7 +146,7 @@ export default function DictionaryPillRow<T extends string>({
                   fontVariantNumeric: "tabular-nums",
                 }}
               >
-                {item.count}
+                ({item.count})
               </Typography>
             ) : null}
           </ButtonBase>

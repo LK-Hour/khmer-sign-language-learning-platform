@@ -1,25 +1,25 @@
 "use client";
 
 import { cameraErrorKey } from "@/features/shared/cameraError";
+import FaceCoverOverlay, { type FaceCoverStatus } from "@/features/face-cover/FaceCoverOverlay";
+import FaceMaskLayers from "@/features/face-cover/FaceMaskLayers";
+import FaceMaskPicker from "@/features/face-cover/FaceMaskPicker";
+import { toFaceCoverAppearance, useFaceMaskPreference } from "@/features/face-cover/useFaceMaskPreference";
 import { DrawingUtils, HandLandmarker, PoseLandmarker } from "@mediapipe/tasks-vision";
 import { Stack, Typography } from "@mui/material";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import type { WordDetectionLandmarks } from "@/features/word-detection/ml/useWordDetectionLandmarker";
 import { useTranslation } from "@/i18n/useTranslation";
 import { KslColors, KslFontSizes, KslRadii } from "@/theme/theme";
+import {
+  HAND_CONNECTOR_STYLE,
+  HAND_POINT_STYLE,
+  POSE_CONNECTOR_STYLE,
+  POSE_POINT_STYLE,
+} from "@/features/shared/landmarkStyles";
 
 /** Detect at 30 fps, the model's frame rate; the overlay still redraws every animation frame. */
 const OVERLAY_DETECTION_INTERVAL_MS = 1000 / 30;
-
-/**
- * Body points drawn in the overlay: shoulders, elbows, wrists and hips. Face
- * (0-10), the pose model's wrist fans (17-22) and legs/feet (25-32) are hidden
- * to keep the view clear -- display only, the model still receives all 33.
- */
-const VISIBLE_POSE_POINTS = new Set([11, 12, 13, 14, 15, 16, 23, 24]);
-const VISIBLE_POSE_CONNECTIONS = PoseLandmarker.POSE_CONNECTIONS.filter(
-  ({ start, end }) => VISIBLE_POSE_POINTS.has(start) && VISIBLE_POSE_POINTS.has(end),
-);
 
 const EMPTY_DETECTION: WordDetectionLandmarks = {
   poseLandmarks: [],
@@ -47,7 +47,13 @@ type WordDetectionCameraPanelProps = {
   detectLandmarks: (video: HTMLVideoElement) => WordDetectionLandmarks;
   isLandmarkerReady: boolean;
   onDetection?: (detection: WordDetectionLandmarks) => void;
+  /** Show the privacy menu (top-right) and apply the learner's choice. Display only. */
+  showFaceMask?: boolean;
   onRawStreamReady?: (stream: MediaStream | null) => void;
+  /** Corner radius of the camera frame in px. Defaults to the lesson style. */
+  borderRadius?: number;
+  /** "cover" fills the frame (may crop); "contain" shows the whole image (may letterbox). */
+  objectFit?: "cover" | "contain";
 };
 
 export default function WordDetectionCameraPanel({
@@ -56,6 +62,9 @@ export default function WordDetectionCameraPanel({
   isLandmarkerReady,
   onDetection,
   onRawStreamReady,
+  showFaceMask = false,
+  borderRadius = KslRadii.signImage,
+  objectFit = "cover",
 }: WordDetectionCameraPanelProps) {
   const { t } = useTranslation();
   const internalVideoRef = useRef<HTMLVideoElement>(null);
@@ -64,6 +73,9 @@ export default function WordDetectionCameraPanel({
   const lastDetectionRef = useRef<WordDetectionLandmarks>(EMPTY_DETECTION);
   const streamRef = useRef<MediaStream | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [faceMask] = useFaceMaskPreference();
+  const [faceMaskStatus, setFaceMaskStatus] = useState<FaceCoverStatus>("disabled");
+  const faceCoverAppearance = showFaceMask ? toFaceCoverAppearance(faceMask) : null;
 
   const startCamera = useCallback(async () => {
     setCameraError(null);
@@ -149,30 +161,16 @@ export default function WordDetectionCameraPanel({
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
         const pose = detection.poseLandmarks;
+        // Every point the word models read: all 33 pose points (face, arms, hips, legs)
+        // and 21 per hand. Points outside the picture (usually the legs) fall off the canvas.
         if (pose.length > 0) {
-          drawingUtils.drawConnectors(pose, VISIBLE_POSE_CONNECTIONS, {
-            color: "#4dabf7",
-            lineWidth: 2,
-          });
-          drawingUtils.drawLandmarks(pose.filter((_, index) => VISIBLE_POSE_POINTS.has(index)), {
-            color: "#ffffff",
-            fillColor: "#4dabf7",
-            lineWidth: 1,
-            radius: 2.5,
-          });
+          drawingUtils.drawConnectors(pose, PoseLandmarker.POSE_CONNECTIONS, POSE_CONNECTOR_STYLE);
+          drawingUtils.drawLandmarks(pose, POSE_POINT_STYLE);
         }
 
         for (const hand of detection.handLandmarks) {
-          drawingUtils.drawConnectors(hand, HandLandmarker.HAND_CONNECTIONS, {
-            color: "#21d07a",
-            lineWidth: 1.5,
-          });
-          drawingUtils.drawLandmarks(hand, {
-            color: "#ffffff",
-            fillColor: "#21d07a",
-            lineWidth: 1,
-            radius: 2,
-          });
+          drawingUtils.drawConnectors(hand, HandLandmarker.HAND_CONNECTIONS, HAND_CONNECTOR_STYLE);
+          drawingUtils.drawLandmarks(hand, HAND_POINT_STYLE);
         }
       }
 
@@ -196,7 +194,7 @@ export default function WordDetectionCameraPanel({
         height: "100%",
         overflow: "hidden",
         border: `1px solid ${KslColors.border}`,
-        borderRadius: `${KslRadii.signImage}px`,
+        borderRadius: `${borderRadius}px`,
         bgcolor: KslColors.primaryLighter,
       }}
     >
@@ -210,7 +208,7 @@ export default function WordDetectionCameraPanel({
             style={{
               width: "100%",
               height: "100%",
-              objectFit: "cover",
+              objectFit,
               display: "block",
               transform: "scaleX(-1)",
             }}
@@ -223,12 +221,26 @@ export default function WordDetectionCameraPanel({
               inset: 0,
               width: "100%",
               height: "100%",
-              objectFit: "cover",
+              objectFit,
               pointerEvents: "none",
-              // No flip here: landmarks come from the already-mirrored frame
-              // (see useWordDetectionLandmarker), so they match the mirrored video.
+              zIndex: 2,
+              // Landmarks are in the camera's own (unmirrored) view, see
+              // useWordDetectionLandmarker: flip them like the video above.
+              transform: "scaleX(-1)",
             }}
           />
+          {showFaceMask ? (
+            <>
+              <FaceCoverOverlay
+                videoRef={videoRef}
+                enabled={faceCoverAppearance !== null}
+                appearance={faceCoverAppearance ?? undefined}
+                onStatusChange={setFaceMaskStatus}
+                objectFit={objectFit}
+              />
+              <FaceMaskLayers value={faceMask} status={faceMaskStatus} />
+            </>
+          ) : null}
         </>
       ) : (
         <Stack
@@ -249,6 +261,8 @@ export default function WordDetectionCameraPanel({
           </Typography>
         </Stack>
       )}
+      {/* Outside the camera branch so the choice can be set before a camera exists. */}
+      {showFaceMask ? <FaceMaskPicker /> : null}
     </Stack>
   );
 }

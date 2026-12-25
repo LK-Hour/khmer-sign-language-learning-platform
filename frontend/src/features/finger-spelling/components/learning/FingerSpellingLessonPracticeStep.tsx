@@ -178,6 +178,7 @@ export default function FingerSpellingLessonPracticeStep({
                 videoRef={videoRef}
                 detectLandmarks={detectLandmarks}
                 isLandmarkerReady={isLandmarkerReady}
+                showFaceMask
               />
             </Stack>
 

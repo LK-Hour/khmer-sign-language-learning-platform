@@ -7,6 +7,7 @@ import PeopleRoundedIcon from "@mui/icons-material/PeopleRounded";
 import PhotoLibraryRoundedIcon from "@mui/icons-material/PhotoLibraryRounded";
 import FeedbackRoundedIcon from "@mui/icons-material/FeedbackRounded";
 import type { NavSectionConfig } from "./navTypes";
+import { findNavPath } from "./navUtils";
 
 // Re-export types so existing imports from "./navConfig" continue to work
 export type { NavSectionConfig, NavTreeNodeConfig } from "./navTypes";
@@ -112,3 +113,11 @@ export const NAV_CONFIG: NavSectionConfig[] = [
     ],
   },
 ];
+
+/** Sidebar path (root → node) for a node in NAV_CONFIG, for revealing it from elsewhere. */
+export function navPathTo(id: string): string[] {
+  return findNavPath(
+    NAV_CONFIG.flatMap((section) => section.items),
+    id,
+  );
+}

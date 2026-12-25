@@ -73,3 +73,18 @@ export function toggleAccordionPath(
 ): string[] {
   return expanded.includes(id) ? [...ancestorIds] : [...ancestorIds, id];
 }
+
+/**
+ * IDs from the root down to (and including) the node with `id`, for opening that branch
+ * of the sidebar. Returns [] when the node is not in the tree (e.g. a dynamically loaded node).
+ */
+export function findNavPath(tree: NavTreeNodeConfig[], id: string): string[] {
+  for (const node of tree) {
+    if (node.id === id) return [node.id];
+    if (node.children) {
+      const rest = findNavPath(node.children, id);
+      if (rest.length > 0) return [node.id, ...rest];
+    }
+  }
+  return [];
+}

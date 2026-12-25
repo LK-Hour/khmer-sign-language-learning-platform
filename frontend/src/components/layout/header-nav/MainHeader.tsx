@@ -340,7 +340,8 @@ export default function MainHeader() {
   const isModesActive =
     pathname.includes(ROUTES.fingerSpelling.root) ||
     pathname.includes(ROUTES.words.root) ||
-    pathname.includes(ROUTES.sentenceSpelling.root);
+    pathname.includes(ROUTES.sentenceSpelling.root) ||
+    pathname.includes(ROUTES.wordTranslation.root);
 
   const routeLocaleSegment = pathname.split("/")[1];
   const flagLocale: Locale = isValidLocale(routeLocaleSegment)
@@ -351,6 +352,7 @@ export default function MainHeader() {
     { label: t("NAV.FINGER_SPELLING"), href: ROUTES.fingerSpelling.root },
     { label: t("NAV.WORD_DETECTION"), href: ROUTES.words.root },
     { label: t("NAV.SENTENCE_SPELLING"), href: ROUTES.sentenceSpelling.root },
+    { label: t("NAV.WORD_TRANSLATION"), href: ROUTES.wordTranslation.root },
   ];
 
   const handleLogout = async () => {

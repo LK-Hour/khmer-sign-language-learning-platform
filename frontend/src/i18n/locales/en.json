@@ -494,7 +494,7 @@
   "HOME": {
     "EYEBROW": "Learner Workspace",
     "FINGER_SPELLING_CTA": "Learn Finger Spelling",
-    "FINGER_SPELLING_DESC": "Learn each Khmer character from sample images and real-time keypoint correction.",
+    "FINGER_SPELLING_DESC": "Learn each Khmer character from sample images and real time keypoint correction.",
     "FINGER_SPELLING_STAT_LOADING": "Loading progress…",
     "HERO_ALT": "Live hand tracking preview for Khmer sign learning",
     "MODE_01": "Mode 01",
@@ -506,7 +506,10 @@
     "WORD_DETECTION_CTA": "Learn Word Detection",
     "WORD_DETECTION_DESC": "Learn Khmer Word signs with video samples and live AI prediction with probability.",
     "WORD_DETECTION_STAT": "20 starter classes",
-    "WORD_DETECTION_STAT_LOADING": "Loading progress…"
+    "WORD_DETECTION_STAT_LOADING": "Loading progress…",
+    "MODE_04": "Mode 04",
+    "PROFESSIONAL_BADGE": "For Professionals",
+    "WORD_TRANSLATION_DESC": "Real Time Khmer Sign Translation for Education and Healthcare by Professionals."
   },
   "LABELS": {
     "LESSONS": "Lessons"
@@ -548,7 +551,7 @@
     "TELEGRAM_LOADING": "Telegram login is still loading. Please try again.",
     "TELEGRAM_LOAD_ERROR": "Telegram login could not be loaded. Please try again.",
     "USERNAME_LABEL": "Username",
-    "WELCOME_DESC": "Learn and practice Khmer Sign Language with our AI-powered recognition and real-time feedback, helping bridge the communication gap between Deaf and hearing communities",
+    "WELCOME_DESC": "Learn and practice Khmer Sign Language with our AI-powered recognition and real time feedback, helping bridge the communication gap between Deaf and hearing communities",
     "WELCOME_SUBTITLE": "Learning & Recognition Platform",
     "WELCOME_TITLE": "Welcome to KSL"
   },
@@ -562,7 +565,8 @@
     "LOGOUT_CONFIRM_MESSAGE": "Are you sure you want to log out?",
     "LOGOUT_CONFIRM_TITLE": "Log out?",
     "SENTENCE_SPELLING": "Character → Sentence Spelling",
-    "WORD_DETECTION": "Word Detection"
+    "WORD_DETECTION": "Word Detection",
+    "WORD_TRANSLATION": "Khmer Sign Translation"
   },
   "WORD_DETECTION": {
     "EXERCISE_ATTEMPT": {
@@ -602,7 +606,14 @@
       "PROGRESS_SYNC_FAILED": "Could not save lesson progress. Please try again.",
       "RETRY": "Retry",
       "SAMPLE_CAPTION": "Reference-Khmer Sign Language word",
-      "TIP": "Tip"
+      "TIP": "Tip",
+      "SIGN_IDLE": "Raise your hands and sign the word",
+      "SIGN_RECORDING": "Recording… lower your hands or hold still to finish",
+      "SIGN_WAIT": "Lower your hands, then sign again",
+      "SIGN_ANALYZING": "Checking your sign…",
+      "SIGN_NOT_SURE": "Not sure — please sign the word again",
+      "SIGN_TOO_SHORT": "That sign was too short — try again",
+      "SIGN_NO_HANDS": "Keep your hands in view while signing"
     },
     "TRACK": {
       "CONTINUE": "Continue",
@@ -771,6 +782,17 @@
     "APPROVE": "Approve",
     "VERIFIED": "Verified",
     "DETAILS": "Details",
+    "RESTORE": "Restore",
+    "RESTORE_FAILED": "Failed to restore contribution",
+    "CONFIRM_APPROVE_TITLE": "Approve contribution?",
+    "CONFIRM_APPROVE_MESSAGE": "Are you sure you want to approve {name}'s contribution video?",
+    "CONFIRM_REJECT_TITLE": "Reject contribution?",
+    "CONFIRM_REJECT_MESSAGE": "Are you sure you want to reject {name}'s contribution video? It will be permanently deleted after 30 days unless you restore it.",
+    "DELETES_IN_DAYS": "Deletes in {days} days",
+    "DELETES_IN_ONE_DAY": "Deletes in 1 day",
+    "DELETES_TODAY": "Deletes today",
+    "FIELD_DELETES_ON": "Auto-delete on",
+    "TRASH_NOTICE": "Rejected videos are permanently deleted 30 days after rejection. Restore it to send it back to pending review.",
     "VIDEO_DURATION": "Video duration",
     "BACK_TO_LIST": "Back to Contributions",
     "REVIEW_TITLE": "Review Contribution",
@@ -803,7 +825,18 @@
     "REVIEW_FULL_PAGE": "Review Full Page",
     "SELECT_WORD_HINT": "Select a word from the tree to view contributions.",
     "NO_CURRICULUM": "No curriculum data available.",
-    "VIDEO_UNAVAILABLE": "Video file not available"
+    "VIDEO_UNAVAILABLE": "Video file not available",
+    "EXPORT": "Export",
+    "EXPORT_MENU_TITLE": "Download approved videos (ZIP)",
+    "EXPORT_ALL": "All contributions",
+    "EXPORT_ALL_HINT": "Every unit, level and class",
+    "EXPORT_UNIT": "This unit",
+    "EXPORT_LEVEL": "This level",
+    "EXPORT_CLASS": "This class",
+    "EXPORT_PREPARING": "Preparing ZIP…",
+    "EXPORT_SUCCESS": "Downloaded {count} approved videos.",
+    "EXPORT_MISSING": "{missing} video files were missing and skipped. See manifest.csv in the ZIP.",
+    "EXPORT_FAILED": "Failed to export contributions"
   },
   "VALIDATION": {
     "REQUIRED": "{field} is required",
@@ -984,6 +1017,43 @@
   "META": {
     "FINGER_SPELLING_DESC": "Learn Khmer finger spelling letter by letter with hand sign recognition",
     "WORD_DETECTION_DESC": "Learn Khmer Sign Language word detection step by step with video samples",
-    "SENTENCE_SPELLING_DESC": "Learn Khmer Sign Language sentence spelling step by step"
+    "SENTENCE_SPELLING_DESC": "Learn Khmer Sign Language sentence spelling step by step",
+    "WORD_TRANSLATION_DESC": "Real Time Khmer Sign Language to text translation for education and healthcare professionals"
+  },
+  "FACE_MASK": {
+    "LABEL": "Privacy",
+    "OFF": "Off",
+    "BLUR": "Blur",
+    "AVATAR": "Avatar",
+    "SOLID": "Solid cover",
+    "SKELETON": "Skeleton only",
+    "STATUS_LOADING": "Loading face mask…",
+    "STATUS_SEARCHING": "Looking for your face…",
+    "STATUS_ERROR": "Face mask unavailable. Turn it off and on to retry."
+  },
+  "WORD_TRANSLATION": {
+    "EYEBROW": "Recognize Khmer Sign Gestures in Real Time",
+    "TITLE": "Khmer Sign Translation Step by Step",
+    "DOMAIN": {
+      "EDUCATION": "Education",
+      "HEALTHCARE": "Healthcare"
+    },
+    "LIVE": {
+      "DOMAIN_LABEL": "Domain",
+      "CURRENT_SIGN": "Current sign",
+      "CONFIDENCE": "Confidence",
+      "WAITING": "Waiting for a sign…",
+      "TRANSCRIPT": "Transcript",
+      "TRANSCRIPT_EMPTY": "Recognized words will appear here in order.",
+      "CLEAR": "Clear",
+      "COPY": "Copy",
+      "COPIED": "Copied",
+      "SIGN_IDLE": "Raise your hands to start signing",
+      "SIGN_RECORDING": "Recording… lower your hands to finish the word",
+      "SIGN_WAIT": "Lower your hands to continue",
+      "PAUSE_HINT": "Lower your hands briefly between words.",
+      "NOT_SURE": "Not sure — please sign that word again",
+      "CONNECTING": "Connecting to the translator…"
+    }
   }
 }

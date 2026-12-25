@@ -31,59 +31,68 @@ function ready() {
   act(() => { socket.open(); socket.receive({ type: "auth_ok" }); });
   return { ...hook, socket };
 }
-function reply(request: object, extra = {}) {
-  return { ...request, type: "prediction", label: "hello", confidence: 95, labelMatches: true, ...extra };
-}
 describe("word prediction flow", () => {
-  it("allows one outstanding request and builds only the next fresh sequence", () => {
-    const { result, socket } = ready();
-    const build = vi.fn(() => new Float32Array([1]));
-    act(() => { expect(result.current.sendFeatures(build, "hello")).toBe(true); });
-    act(() => { expect(result.current.sendFeatures(build, "hello")).toBe(false); });
-    expect(build).toHaveBeenCalledTimes(1);
-    const request = socket.sent.at(-1)!;
-    act(() => socket.receive(reply(request)));
-    expect(result.current.livePrediction.label).toBe("hello");
-    act(() => { expect(result.current.sendFeatures(() => new Float32Array([9]), "hello")).toBe(true); });
-    expect(socket.sent.at(-1)?.features).toEqual([9]);
-  });
-  it("drains an old attempt without accepting its result or queuing more work", () => {
-    const { result, socket } = ready();
-    act(() => { result.current.sendFeatures([1], "hello"); });
-    const old = socket.sent.at(-1)!;
-    act(() => result.current.resetLivePrediction());
-    act(() => { expect(result.current.sendFeatures([2], "world")).toBe(false); });
-    act(() => socket.receive(reply(old)));
-    expect(result.current.livePrediction.label).toBeNull();
-    act(() => { expect(result.current.sendFeatures([2], "world")).toBe(true); });
-    const fresh = socket.sent.at(-1)!;
-    act(() => socket.receive(reply(old)));
-    act(() => { expect(result.current.sendFeatures([3])).toBe(false); });
-    act(() => socket.receive(reply(fresh, { label: "world" })));
-    expect(result.current.livePrediction.label).toBe("world");
-  });
-  it("recovers from a correlated inference error with the next sample", () => {
-    const { result, socket } = ready();
-    act(() => { result.current.sendFeatures([1]); });
-    act(() => socket.receive({ ...socket.sent.at(-1), type: "error", message: "Prediction failed" }));
-    expect(result.current.connectionState).toBe("ready");
-    act(() => { expect(result.current.sendFeatures([2])).toBe(true); });
-  });
-  it("reconnects on timeout, ignores the old socket and clears timers on unmount", () => {
-    const { result, socket, unmount } = ready();
-    act(() => { result.current.sendFeatures([1]); });
-    const old = socket.sent.at(-1)!;
-    act(() => vi.advanceTimersByTime(10500));
-    expect(Socket.instances).toHaveLength(2);
-    act(() => socket.receive(reply(old)));
-    expect(result.current.livePrediction.label).toBeNull();
-    unmount();
-    expect(vi.getTimerCount()).toBe(0);
-  });
-  it("does not send before authentication", () => {
+  it("does not send before authentication", async () => {
     const { result } = renderHook(() => useWordRealtimePredictor());
     act(() => result.current.connect());
     act(() => Socket.instances[0].open());
-    expect(result.current.sendFeatures([1])).toBe(false);
+    await expect(result.current.predictSign([new Float32Array([1])], { domain: "education" })).rejects.toThrow();
+    expect(Socket.instances[0].sent).toEqual([{ type: "auth", guestId: "guest_test" }]);
+  });
+  it("times out one sign without dropping the connection, and clears timers on unmount", async () => {
+    const { result, socket, unmount } = ready();
+    let pending!: Promise<unknown>;
+    act(() => { pending = result.current.predictSign([new Float32Array([1])], { domain: "education" }); });
+    const assertion = expect(pending).rejects.toThrow();
+    act(() => vi.advanceTimersByTime(10500));
+    await assertion;
+    expect(Socket.instances).toHaveLength(1);
+    expect(result.current.connectionState).toBe("ready");
+    expect(socket.sent.every((message) => message.type !== "predict" && message.type !== "predict_label_match")).toBe(true);
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+  it("an uncorrelated server error fails the connection and every pending sign", async () => {
+    const { result, socket } = ready();
+    let pending!: Promise<unknown>;
+    act(() => { pending = result.current.predictSign([new Float32Array([1])], { domain: "education" }); });
+    const assertion = expect(pending).rejects.toThrow("Sign model not found");
+    act(() => socket.receive({ type: "error", message: "Sign model not found" }));
+    await assertion;
+    expect(result.current.connectionState).toBe("error");
+    expect(result.current.error).toBe("Sign model not found");
+  });
+  it("keeps several signs in flight and resolves each by requestId", async () => {
+    const { result, socket } = ready();
+    let first!: Promise<unknown>;
+    let second!: Promise<unknown>;
+    act(() => {
+      first = result.current.predictSign([new Float32Array([0.123456, 0.5])], { domain: "education", targetLabel: "ក" });
+      second = result.current.predictSign([new Float32Array([1])], { domain: "healthcare" });
+    });
+    const [a, b] = socket.sent.slice(-2);
+    expect(a).toMatchObject({ type: "predict_sign", domain: "education", targetLabel: "ក", frames: [[0.1235, 0.5]] });
+    expect(b).toMatchObject({ type: "predict_sign", domain: "healthcare" });
+    act(() => socket.receive({ type: "sign_prediction", requestId: b.requestId, attemptId: b.attemptId,
+      result: { label: "ខ", confidence: 40, top: [], frames_used: 1 } }));
+    act(() => socket.receive({ type: "error", requestId: a.requestId, attemptId: a.attemptId, message: "bad" }));
+    await expect(second).resolves.toMatchObject({ label: "ខ", confidence: 40, stale: false, rejected: null });
+    await expect(first).rejects.toThrow("bad");
+    expect(result.current.connectionState).toBe("ready");
+  });
+  it("marks a sign stale after a reset and rejects in-flight signs on close", async () => {
+    const { result, socket } = ready();
+    let stale!: Promise<unknown>;
+    let dropped!: Promise<unknown>;
+    act(() => { stale = result.current.predictSign([new Float32Array([1])], { domain: "education" }); });
+    const request = socket.sent.at(-1)!;
+    act(() => result.current.resetLivePrediction());
+    act(() => socket.receive({ type: "sign_prediction", requestId: request.requestId, attemptId: request.attemptId,
+      result: { rejected: "too_short" } }));
+    await expect(stale).resolves.toMatchObject({ stale: true, rejected: "too_short", label: null });
+    act(() => { dropped = result.current.predictSign([new Float32Array([1])], { domain: "education" }); });
+    const assertion = expect(dropped).rejects.toThrow();
+    act(() => socket.close());
+    await assertion;
   });
 });

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Add from "@mui/icons-material/Add";
 import { Alert, Box, Button } from "@mui/material";
 import LostDatabaseConnectionView from "@/components/LostDatabaseConnectionView";
-import PageHeader from "../components/shared/PageHeader";
+import BilingualPageHeader from "../components/shared/BilingualPageHeader";
 import SearchInput from "../components/shared/SearchInput";
 import DataTable, { type DataTableColumn } from "../components/shared/DataTable";
 import StatusChip from "../components/shared/StatusChip";
@@ -138,9 +138,9 @@ export default function SentenceSpellingPage() {
 
   return (
     <Box>
-      <PageHeader
-        title={t("ADMIN.NAV_SENTENCE_SPELLING")}
-        breadcrumbs={[{ label: t("ADMIN.NAV_SENTENCE_SPELLING") }]}
+      <BilingualPageHeader
+        title="ADMIN.NAV_SENTENCE_SPELLING"
+        breadcrumbs={[{ label: "ADMIN.NAV_SENTENCE_SPELLING" }]}
         action={
           <Button
             variant="contained"

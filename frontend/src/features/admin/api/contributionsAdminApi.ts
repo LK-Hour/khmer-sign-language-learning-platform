@@ -24,6 +24,10 @@ export interface ContributionListItem {
   word_en: string | null;
   status: "pending" | "approved" | "rejected";
   created_at: string;
+  /** When the contribution was rejected (its auto-delete countdown start). */
+  trashed_at: string | null;
+  /** When a rejected contribution will be permanently deleted. */
+  purge_at: string | null;
 }
 
 export interface ContributionDetail extends ContributionListItem {
@@ -83,3 +87,58 @@ export const rejectContribution = (id: string, rejectionReason: string) =>
     method: "PUT",
     body: JSON.stringify({ rejection_reason: rejectionReason }),
   });
+
+/** Restore a rejected contribution back to pending review (cancels auto-delete). */
+export const restoreContribution = (id: string) =>
+  apiFetch<ContributionDetail>(`/api/admin/contributions/${id}/restore`, {
+    method: "PUT",
+  });
+
+// ── Export ───────────────────────────────────────────────────────────────────
+
+/** Curriculum branch to export: everything, or one unit / level (chapter) / class (lesson). */
+export type ContributionExportScope =
+  | { scope: "all" }
+  | { scope: "unit" | "chapter" | "lesson"; scopeId: number };
+
+export interface ContributionExportResult {
+  blob: Blob;
+  filename: string;
+  /** Videos written to the archive. */
+  videoCount: number;
+  /** Approved contributions whose video file was missing on disk. */
+  missingCount: number;
+}
+
+/** Building a large archive can outlast the default request timeout. */
+const EXPORT_TIMEOUT_MS = 10 * 60_000;
+
+function filenameFromDisposition(header: string | null): string | null {
+  if (!header) return null;
+  const utf8 = /filename\*=UTF-8''([^;]+)/i.exec(header);
+  if (utf8) return decodeURIComponent(utf8[1]);
+  const plain = /filename="?([^";]+)"?/i.exec(header);
+  return plain ? plain[1] : null;
+}
+
+/** Download approved contribution videos in scope as a ZIP (one folder per word + manifest.csv). */
+export async function exportContributions(
+  target: ContributionExportScope,
+): Promise<ContributionExportResult> {
+  const query = buildQuery({
+    scope: target.scope,
+    scope_id: target.scope === "all" ? undefined : target.scopeId,
+  });
+  const res = await apiFetch<Response>(`/api/admin/contributions/export${query}`, {
+    responseType: "response",
+    signal: AbortSignal.timeout(EXPORT_TIMEOUT_MS),
+  });
+  return {
+    blob: await res.blob(),
+    filename:
+      filenameFromDisposition(res.headers.get("Content-Disposition")) ??
+      "contributions-approved.zip",
+    videoCount: Number(res.headers.get("X-Export-Video-Count") ?? 0),
+    missingCount: Number(res.headers.get("X-Export-Missing-Count") ?? 0),
+  };
+}

@@ -19,25 +19,20 @@ import { KslColors } from "@/theme/theme";
 import { submitWdChapterPracticeResult } from "../../api/chapterPracticeResult";
 import {
   useWordDetectionLandmarker,
-  WORD_DETECTION_SEQUENCE_LENGTH,
-  WORD_DETECTION_TOTAL_FEATURES,
   type WordDetectionLandmarks,
 } from "../../ml/useWordDetectionLandmarker";
 import { useWordRealtimePredictor } from "../../ml/useWordRealtimePredictor";
+import { useWordSignVerdict, type WordSignVerdict } from "../../ml/useWordSignVerdict";
 import { useWordDetectionStore } from "../../store";
 import type { WdChapterPractice, WdPracticeItem } from "../../types";
-import { WordPredictionStability, WORD_HAND_WARMUP_FRAMES } from "../../ml/wordPredictionStability";
 import ChapterPracticeStep from "./ChapterPracticeStep";
 
 const PRACTICE_FEATURE = "word-detection" as const;
 
-const WORD_PREDICTION_SAMPLE_INTERVAL_MS = 100;
 const WORD_AUTO_RETRY_DELAY_MS = 1800;
 const WORD_AUTO_RETRY_POLL_INTERVAL_MS = 33;
 const ADVANCE_DELAY_MS = 2200;
 const PRACTICE_MAX_ATTEMPTS = Number.MAX_SAFE_INTEGER;
-const WORD_SEQUENCE_FEATURE_COUNT =
-  WORD_DETECTION_SEQUENCE_LENGTH * WORD_DETECTION_TOTAL_FEATURES;
 
 const EMPTY_WORD_DETECTION: WordDetectionLandmarks = {
   poseLandmarks: [],
@@ -56,9 +51,9 @@ export default function ChapterPracticeView({ practice }: ChapterPracticeViewPro
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const latestDetectionRef = useRef<WordDetectionLandmarks>(EMPTY_WORD_DETECTION);
-  const stabilityRef = useRef(new WordPredictionStability());
-  const handPresentCountRef = useRef(0);
-  const samplingLoopRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Set below by useWordSignVerdict; read by callbacks declared before it.
+  const signFeedRef = useRef<(detection: WordDetectionLandmarks) => void>(() => undefined);
+  const resetSignRef = useRef<() => void>(() => undefined);
   const autoRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoRetryPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [savedProgress] = useState(() =>
@@ -102,8 +97,7 @@ export default function ChapterPracticeView({ practice }: ChapterPracticeViewPro
     connect: connectPredictor,
     disconnect: disconnectPredictor,
     resetLivePrediction,
-    sendFeatures,
-    livePrediction,
+    predictSign,
     connectionState: predictorState,
     error: predictorError,
   } = useWordRealtimePredictor();
@@ -145,8 +139,7 @@ export default function ChapterPracticeView({ practice }: ChapterPracticeViewPro
     setRecError(null);
     latestDetectionRef.current = EMPTY_WORD_DETECTION;
     setCapturedPrediction(null);
-    stabilityRef.current.reset();
-    handPresentCountRef.current = 0;
+    resetSignRef.current();
     resetSequence();
     resetLivePrediction();
   }, [clearAutoRetryTimers, resetLivePrediction, resetSequence]);
@@ -278,68 +271,23 @@ export default function ChapterPracticeView({ practice }: ChapterPracticeViewPro
     };
   }, [isComplete, connectPredictor, disconnectPredictor]);
 
-  useEffect(() => {
-    if (
-      !isLandmarkerReady ||
-      predictorState !== "ready" ||
-      continueEnabled ||
-      isComplete ||
-      !currentItem
-    ) {
-      if (samplingLoopRef.current) {
-        clearInterval(samplingLoopRef.current);
-        samplingLoopRef.current = null;
-      }
-      return;
-    }
-
-    samplingLoopRef.current = setInterval(() => {
-      const detection = latestDetectionRef.current;
-
-      if (!detection.handDetected || (detection.detectedAt != null && performance.now() - detection.detectedAt > 250)) {
-        handPresentCountRef.current = 0;
-        return;
-      }
-      handPresentCountRef.current += 1;
-
-      if (handPresentCountRef.current < WORD_HAND_WARMUP_FRAMES) {
-        return;
-      }
-
-      sendFeatures(() => {
-        const sequence = detection.sequenceFeatures;
-        return sequence?.length === WORD_SEQUENCE_FEATURE_COUNT ? sequence : null;
-      }, displayWord);
-    }, WORD_PREDICTION_SAMPLE_INTERVAL_MS);
-
-    return () => {
-      if (samplingLoopRef.current) {
-        clearInterval(samplingLoopRef.current);
-        samplingLoopRef.current = null;
-      }
-    };
-  }, [
-    isLandmarkerReady,
-    predictorState,
-    continueEnabled,
-    isComplete,
-    currentItem,
-    sendFeatures,
-    displayWord,
-  ]);
-
-  useEffect(() => {
+  // One recorded sign -> one verdict (>= 70%, right or wrong word).
+  const handleVerdict = useCallback((verdict: WordSignVerdict) => {
     if (continueEnabled || retryWaiting || advancingRef.current) return;
-    // Responses describe the hand-present frames submitted earlier, not the
-    // current camera frame. The predictor correlates responses to this attempt;
-    // stability uses their sampledAt timestamps, so lowering a hand while the
-    // server responds must not discard otherwise valid matching evidence.
-    const prediction = livePrediction;
-    if (stabilityRef.current.accept(prediction)) {
-      setCapturedPrediction({ label: prediction.label!, confidence: prediction.confidence, seq: prediction.seq });
-      stabilityRef.current.reset();
-    }
-  }, [continueEnabled, livePrediction, retryWaiting]);
+    setCapturedPrediction(verdict);
+  }, [continueEnabled, retryWaiting]);
+
+  const signVerdict = useWordSignVerdict({
+    listening: isLandmarkerReady && predictorState === "ready" && !!currentItem && !isComplete &&
+      !continueEnabled && !retryWaiting && capturedPrediction == null,
+    targetLabel: displayWord,
+    predictSign,
+    onVerdict: handleVerdict,
+  });
+  useEffect(() => {
+    signFeedRef.current = signVerdict.feed;
+    resetSignRef.current = signVerdict.reset;
+  }, [signVerdict.feed, signVerdict.reset]);
 
   useEffect(() => {
     resetAttempts();
@@ -348,6 +296,7 @@ export default function ChapterPracticeView({ practice }: ChapterPracticeViewPro
 
   const handleDetection = useCallback((detection: WordDetectionLandmarks) => {
     latestDetectionRef.current = detection;
+    signFeedRef.current(detection);
   }, []);
 
   const resolvedImageUrl =
@@ -413,10 +362,7 @@ export default function ChapterPracticeView({ practice }: ChapterPracticeViewPro
           onDetection={handleDetection}
           capturedLabel={capturedPrediction?.label ?? null}
           capturedConfidence={capturedPrediction?.confidence ?? null}
-          liveLabel={livePrediction.label}
-          liveConfidence={livePrediction.confidence}
-          liveLabelMatches={livePrediction.labelMatches}
-          predictorReady={predictorState === "ready"}
+          signHint={signVerdict.hintKey ? t(signVerdict.hintKey) : null}
         />
       ) : null}
     </Stack>

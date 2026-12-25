@@ -21,6 +21,12 @@ export function useTranslation() {
     [locale]
   );
 
+  // The same key in the other locale, e.g. to show a Khmer title beside the English one.
+  const tAlt = useCallback(
+    (key: TranslationKey) => t(locale === 'kh' ? 'en' : 'kh', key),
+    [locale]
+  );
+
   const entityActionLabel = useCallback(
     (verbKey: TranslationKey, entity: string) =>
       joinEntityLabel(locale, translate(verbKey), entity),
@@ -36,6 +42,7 @@ export function useTranslation() {
   return {
     locale,
     t: translate,
+    tAlt,
     entityActionLabel,
     quotedConfirmMessage,
   };

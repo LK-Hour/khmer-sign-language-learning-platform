@@ -10,3 +10,11 @@ export function filterContributionsByStatus<T extends { status: string }>(
   if (status === "all") return contributions;
   return contributions.filter((c) => c.status === status);
 }
+
+/** Whole days left before a rejected contribution is auto-deleted (0 = today). */
+export function daysUntilPurge(purgeAt: string | null | undefined, now: number = Date.now()): number | null {
+  if (!purgeAt) return null;
+  const ms = new Date(purgeAt).getTime() - now;
+  if (!Number.isFinite(ms)) return null;
+  return Math.max(0, Math.ceil(ms / 86_400_000));
+}

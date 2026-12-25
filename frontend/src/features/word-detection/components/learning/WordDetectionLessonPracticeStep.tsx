@@ -29,11 +29,8 @@ type WordDetectionLessonPracticeStepProps = {
   displayConfidence?: number | null;
   continueEnabled?: boolean;
   retryWaiting?: boolean;
-  liveLabel?: string | null;
-  liveConfidence?: number;
-  liveLabelMatches?: boolean | null;
-  livePredictionVisible?: boolean;
-  predictorReady?: boolean;
+  /** Sign-by-sign status (recording, not sure, ...); replaces the camera caption when set. */
+  signHint?: string | null;
   recError?: string | null;
   isContinuing?: boolean;
   progressSaveStatus?: "idle" | "saving" | "saved" | "error";
@@ -48,7 +45,6 @@ type WordDetectionLessonPracticeStepProps = {
 };
 
 export default function WordDetectionLessonPracticeStep({
-  word,
   videoUrl,
   tip,
   nextLessonId,
@@ -57,11 +53,7 @@ export default function WordDetectionLessonPracticeStep({
   displayConfidence = null,
   continueEnabled = false,
   retryWaiting = false,
-  liveLabel,
-  liveConfidence = 0,
-  liveLabelMatches = null,
-  livePredictionVisible = true,
-  predictorReady = false,
+  signHint = null,
   recError = null,
   isContinuing = false,
   progressSaveStatus = "idle",
@@ -79,21 +71,9 @@ export default function WordDetectionLessonPracticeStep({
   useEffect(() => { queueMicrotask(() => setMounted(true)); }, []);
   const tipText = tip?.trim() || t("WORD_DETECTION.LESSON.DEFAULT_TIP");
   const sampleVideoUrl = videoUrl?.trim() ?? "";
-  const targetWord = word.trim();
   const finalLabel = predictedLabel?.trim() || null;
-  const showLivePrediction =
-    !finalLabel && livePredictionVisible && predictorReady && !!liveLabel && liveLabelMatches !== null;
-  const liveIsNoAction = liveLabel === "No Action";
-  const liveDisplayLabel = liveLabelMatches
-    ? targetWord
-    : liveIsNoAction
-      ? t("PREDICTION.NO_ACTION")
-      : t("PREDICTION.ANALYZING");
-  const liveDisplayConfidence = liveLabelMatches ? Math.round(liveConfidence) : 0;
-  const displayedLabel = displayLabel ?? (showLivePrediction ? liveDisplayLabel : null);
-  const displayedConfidence = showLivePrediction
-    ? liveDisplayConfidence
-    : displayConfidence;
+  const displayedLabel = displayLabel;
+  const displayedConfidence = displayConfidence;
   const predictionPassed = Boolean(continueEnabled);
   const isRetryDisabled = Boolean(isContinuing || retryWaiting);
   const isContinueLoading = Boolean(isContinuing);
@@ -144,16 +124,19 @@ export default function WordDetectionLessonPracticeStep({
                 isLandmarkerReady={isLandmarkerReady}
                 onDetection={onDetection}
                 onRawStreamReady={onRawStreamReady}
+                showFaceMask
               />
             </Stack>
             <Typography
+              {...(signHint ? { role: "status", "aria-live": "polite" as const } : {})}
               sx={{
-                color: KslColors.textSecondary,
+                color: signHint ? KslColors.textPrimary : KslColors.textSecondary,
                 fontSize: KslFontSizes.sm,
+                fontWeight: signHint ? 600 : 400,
                 lineHeight: 1.55,
               }}
             >
-              {t("WORD_DETECTION.LESSON.CAMERA_CAPTION")}
+              {signHint ?? t("WORD_DETECTION.LESSON.CAMERA_CAPTION")}
             </Typography>
           </Stack>
         </Grid>

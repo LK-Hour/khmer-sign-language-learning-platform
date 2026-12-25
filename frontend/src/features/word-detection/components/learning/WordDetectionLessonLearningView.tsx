@@ -8,14 +8,12 @@ import { formatOrderIndex } from "@/features/shared/trackFormat";
 import type { WdChapter, WdLessonDetail, WdUnit } from "@/features/word-detection/types";
 import {
   useWordDetectionLandmarker,
-  WORD_DETECTION_SEQUENCE_LENGTH,
-  WORD_DETECTION_TOTAL_FEATURES,
   type WordDetectionLandmarks,
 } from "@/features/word-detection/ml/useWordDetectionLandmarker";
 import { useWordRealtimePredictor } from "@/features/word-detection/ml/useWordRealtimePredictor";
+import { useWordSignVerdict, type WordSignVerdict } from "@/features/word-detection/ml/useWordSignVerdict";
 import { useWordLessonSave } from "@/features/word-detection/hooks/useWordLessonSave";
 import { submitWdRecording } from "@/features/word-detection/api/practiceRecordings";
-import { WordPredictionStability, WORD_HAND_WARMUP_FRAMES } from "@/features/word-detection/ml/wordPredictionStability";
 import { labelsMatch, usePredictionRetry } from "@/features/shared/usePredictionRetry";
 import { useWordContributionUpload } from "@/features/word-detection/hooks/useWordContributionUpload";
 import { useWordRecording } from "@/features/word-detection/hooks/useWordRecording";
@@ -29,13 +27,10 @@ import WordRecordingPreview from "./WordRecordingPreview";
 import { tNow } from "@/i18n/translateNow";
 
 const WORD_PREDICTION_SAMPLE_INTERVAL_MS = 100;
-const LIVE_PREDICTION_DISPLAY_MS = 1000;
 const WORD_AUTO_RETRY_DELAY_MS = 1500;
 const WORD_AUTO_RETRY_POLL_INTERVAL_MS = 33;
 const WORD_DONATION_CONFIDENCE_THRESHOLD = 70;
 const WORD_RECORDING_DURATION_MS = 4000;
-const WORD_SEQUENCE_FEATURE_COUNT =
-  WORD_DETECTION_SEQUENCE_LENGTH * WORD_DETECTION_TOTAL_FEATURES;
 
 const EMPTY_WORD_DETECTION: WordDetectionLandmarks = {
   poseLandmarks: [],
@@ -75,7 +70,9 @@ export default function WordDetectionLessonLearningView({
   const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
   const latestDetectionRef = useRef<WordDetectionLandmarks>(EMPTY_WORD_DETECTION);
-  const stabilityRef = useRef(new WordPredictionStability());
+  // Set below by useWordSignVerdict; read by callbacks declared before it.
+  const signFeedRef = useRef<(detection: WordDetectionLandmarks) => void>(() => undefined);
+  const resetSignRef = useRef<() => void>(() => undefined);
   const handPresentCountRef = useRef(0);
   const samplingLoopRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const autoRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -96,7 +93,6 @@ export default function WordDetectionLessonLearningView({
   const [isPermissionOpen, setIsPermissionOpen] = useState(false);
   const [handDetected, setHandDetected] = useState(false);
   const [manualRetryListening, setManualRetryListening] = useState(false);
-  const [expiredLivePredictionSeq, setExpiredLivePredictionSeq] = useState<number | null>(null);
   const [capturedPrediction, setCapturedPrediction] = useState<{
     label: string;
     confidence: number;
@@ -123,8 +119,7 @@ export default function WordDetectionLessonLearningView({
     connect: connectPredictor,
     disconnect: disconnectPredictor,
     resetLivePrediction,
-    sendFeatures,
-    livePrediction,
+    predictSign,
     connectionState: predictorState,
     error: predictorError,
   } = useWordRealtimePredictor();
@@ -175,17 +170,8 @@ export default function WordDetectionLessonLearningView({
 
   const handleDetection = useCallback((detection: WordDetectionLandmarks) => {
     latestDetectionRef.current = detection;
+    signFeedRef.current(detection);
   }, []);
-
-  // A single live response is only provisional. Clear its label and score if
-  // another response does not arrive soon, while keeping delayed responses
-  // eligible for the existing stability check.
-  useEffect(() => {
-    if (!livePrediction.seq || capturedPrediction) return;
-    const seq = livePrediction.seq;
-    const timer = window.setTimeout(() => setExpiredLivePredictionSeq(seq), LIVE_PREDICTION_DISPLAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [capturedPrediction, livePrediction.seq]);
 
   // Both recording and inference may finish first. Keep one clip per attempt
   // until both are available; claim it synchronously to prevent duplicate upload.
@@ -270,10 +256,9 @@ export default function WordDetectionLessonLearningView({
 
   const resetPredictionState = useCallback(() => {
     latestDetectionRef.current = EMPTY_WORD_DETECTION;
-    stabilityRef.current.reset();
+    resetSignRef.current();
     handPresentCountRef.current = 0;
     setHandDetected(false);
-    setExpiredLivePredictionSeq(null);
     setCapturedPrediction(null);
     capturedPredictionRef.current = null;
     setRecError(null);
@@ -319,14 +304,11 @@ export default function WordDetectionLessonLearningView({
     }
 
     samplingLoopRef.current = setInterval(() => {
-      // Prediction already passed: stop streaming so the server is free for
-      // the progress save and next-lesson load.
+      // Prediction already passed: nothing to track until the next attempt.
       if ((continueEnabled && !manualRetryListening) || retryWaiting || capturedPredictionRef.current) return;
 
       const detection = latestDetectionRef.current;
 
-      // Require the hand to be present for a few consecutive samples before
-      // streaming, so a single flicker frame can't trigger a phantom result.
       if (!detection.handDetected || (detection.detectedAt != null && performance.now() - detection.detectedAt > 250)) {
         handPresentCountRef.current = 0;
         setHandDetected(false);
@@ -334,16 +316,9 @@ export default function WordDetectionLessonLearningView({
       }
       handPresentCountRef.current += 1;
 
+      // Hand presence only drives the donation recording; signs are segmented
+      // and predicted once each by useWordSignVerdict.
       setHandDetected(true);
-
-      if (handPresentCountRef.current < WORD_HAND_WARMUP_FRAMES) {
-        return;
-      }
-
-      sendFeatures(() => {
-        const sequence = detection.sequenceFeatures;
-        return sequence?.length === WORD_SEQUENCE_FEATURE_COUNT ? sequence : null;
-      }, lesson.word);
     }, WORD_PREDICTION_SAMPLE_INTERVAL_MS);
 
     return () => {
@@ -352,26 +327,30 @@ export default function WordDetectionLessonLearningView({
         samplingLoopRef.current = null;
       }
     };
-  }, [isLandmarkerReady, lesson.word, predictorState, sendFeatures, continueEnabled, manualRetryListening, retryWaiting]);
+  }, [isLandmarkerReady, predictorState, continueEnabled, manualRetryListening, retryWaiting]);
 
-  useEffect(() => {
+  // One recorded sign -> one verdict (>= 70%, right or wrong word).
+  const handleVerdict = useCallback((captured: WordSignVerdict) => {
     if ((continueEnabled && !manualRetryListening) || retryWaiting || capturedPredictionRef.current) return;
-    // Responses describe the hand-present frames submitted earlier, not the
-    // current camera frame. The predictor correlates responses to this attempt;
-    // stability uses their sampledAt timestamps, so lowering a hand while the
-    // server responds must not discard otherwise valid matching evidence.
-    const prediction = livePrediction;
-    if (stabilityRef.current.accept(prediction)) {
-      const captured = { label: prediction.label!, confidence: prediction.confidence, seq: prediction.seq };
-      capturedPredictionRef.current = captured;
-      const session = recordingSessionRef.current;
-      session.prediction = captured;
-      void processDonation(session);
-      setCapturedPrediction(captured);
-      setManualRetryListening(false);
-      stabilityRef.current.reset();
-    }
-  }, [continueEnabled, livePrediction, manualRetryListening, processDonation, retryWaiting]);
+    capturedPredictionRef.current = captured;
+    const session = recordingSessionRef.current;
+    session.prediction = captured;
+    void processDonation(session);
+    setCapturedPrediction(captured);
+    setManualRetryListening(false);
+  }, [continueEnabled, manualRetryListening, processDonation, retryWaiting]);
+
+  const signVerdict = useWordSignVerdict({
+    listening: isLandmarkerReady && predictorState === "ready" && capturedPrediction == null &&
+      !retryWaiting && (!continueEnabled || manualRetryListening),
+    targetLabel: lesson.word,
+    predictSign,
+    onVerdict: handleVerdict,
+  });
+  useEffect(() => {
+    signFeedRef.current = signVerdict.feed;
+    resetSignRef.current = signVerdict.reset;
+  }, [signVerdict.feed, signVerdict.reset]);
 
   const clearAutoRetryTimers = useCallback(() => {
     if (autoRetryTimerRef.current) {
@@ -561,11 +540,7 @@ export default function WordDetectionLessonLearningView({
         displayLabel={displayLabel}
         continueEnabled={continueEnabled}
         retryWaiting={retryWaiting}
-        liveLabel={livePrediction.label}
-        liveConfidence={livePrediction.confidence}
-        liveLabelMatches={livePrediction.labelMatches}
-        livePredictionVisible={expiredLivePredictionSeq !== livePrediction.seq}
-        predictorReady={predictorState === "ready"}
+        signHint={signVerdict.hintKey ? t(signVerdict.hintKey) : null}
         recError={saveStatus === "error" ? t("WORD_DETECTION.LESSON.PROGRESS_SYNC_FAILED") : recError ?? landmarkerError ?? predictorError}
         isContinuing={isCompleting}
         progressSaveStatus={saveStatus}

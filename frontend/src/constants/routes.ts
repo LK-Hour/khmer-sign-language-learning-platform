@@ -42,6 +42,10 @@ export const ROUTES = {
       }`,
   },
 
+  wordTranslation: {
+    root: "/word-translation",
+  },
+
   admin: {
     root: "/admin",
     curriculum: "/admin/curriculum",

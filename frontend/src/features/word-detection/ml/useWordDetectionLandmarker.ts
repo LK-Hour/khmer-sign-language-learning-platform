@@ -53,6 +53,11 @@ export type WordDetectionLandmarks = {
   sequenceFeatures: Float32Array | null;
   /** Timestamp of an actual camera detection, used to reject frozen frames. */
   detectedAt?: number;
+  /** Capture time of this frame (ms, `frameTimeMs` or now): the per-sign 30 fps grid. */
+  frameTime?: number;
+  /** Source size in pixels: the sign segmenter measures motion and the rest line in pixels. */
+  frameWidth?: number;
+  frameHeight?: number;
 };
 
 /**
@@ -63,30 +68,38 @@ export type WordDetectionLandmarks = {
  * Settings mirror the live test (confidence 0.5, model complexity "full").
  * VIDEO mode tracks across frames like the live test's static_image_mode=False.
  */
+async function createLandmarkers(): Promise<Landmarkers> {
+  const vision = await FilesetResolver.forVisionTasks(WASM_BASE);
+  const [pose, hand] = await Promise.all([
+    PoseLandmarker.createFromOptions(vision, {
+      baseOptions: { modelAssetPath: POSE_MODEL_PATH, delegate: "GPU" },
+      runningMode: "VIDEO",
+      numPoses: 1,
+      minPoseDetectionConfidence: 0.5,
+      minPosePresenceConfidence: 0.5,
+      minTrackingConfidence: 0.5,
+    }),
+    HandLandmarker.createFromOptions(vision, {
+      baseOptions: { modelAssetPath: HAND_MODEL_PATH, delegate: "GPU" },
+      runningMode: "VIDEO",
+      numHands: 2,
+      minHandDetectionConfidence: 0.5,
+      minHandPresenceConfidence: 0.5,
+      minTrackingConfidence: 0.5,
+    }),
+  ]);
+  return { pose, hand };
+}
+
 async function loadLandmarkers(): Promise<Landmarkers> {
   if (!landmarkersPromise) {
-    landmarkersPromise = (async () => {
-      const vision = await FilesetResolver.forVisionTasks(WASM_BASE);
-      const [pose, hand] = await Promise.all([
-        PoseLandmarker.createFromOptions(vision, {
-          baseOptions: { modelAssetPath: POSE_MODEL_PATH, delegate: "GPU" },
-          runningMode: "VIDEO",
-          numPoses: 1,
-          minPoseDetectionConfidence: 0.5,
-          minPosePresenceConfidence: 0.5,
-          minTrackingConfidence: 0.5,
-        }),
-        HandLandmarker.createFromOptions(vision, {
-          baseOptions: { modelAssetPath: HAND_MODEL_PATH, delegate: "GPU" },
-          runningMode: "VIDEO",
-          numHands: 2,
-          minHandDetectionConfidence: 0.5,
-          minHandPresenceConfidence: 0.5,
-          minTrackingConfidence: 0.5,
-        }),
-      ]);
-      return { pose, hand };
-    })();
+    // A failed load (e.g. "kGpuService": the browser has no WebGL, which
+    // MediaPipe needs even on the CPU delegate) is not cached: a later mount
+    // retries instead of reusing the rejected promise.
+    landmarkersPromise = createLandmarkers().catch((error: unknown) => {
+      landmarkersPromise = null;
+      throw error;
+    });
   }
   return landmarkersPromise;
 }
@@ -99,9 +112,10 @@ function squaredDistance(a: NormalizedLandmark, b: NormalizedLandmark): number {
  * Put detected hands into Holistic's [left, right] slots. Holistic attaches
  * each hand to the pose wrist it belongs to, so match every hand's wrist to the
  * nearest pose wrist (15 = left, 16 = right). Without a pose, fall back to image
- * position: on the mirrored frame the pose's left side has the larger x.
+ * position: the pose's left side always has the larger x, because the model assumes
+ * the person faces the camera (true of a mirrored image too).
  */
-function assignHands(
+export function assignHands(
   hands: NormalizedLandmark[][],
   pose: NormalizedLandmark[],
 ): [NormalizedLandmark[], NormalizedLandmark[]] {
@@ -141,18 +155,22 @@ function copyFrameToCanvas(
   canvas: HTMLCanvasElement,
   ctx: CanvasRenderingContext2D,
 ): void {
-  if (canvas.width !== video.videoWidth) canvas.width = video.videoWidth;
-  if (canvas.height !== video.videoHeight) canvas.height = video.videoHeight;
-  // Mirror before detection, exactly like the live test (cv2.flip(frame, 1)):
-  // landmarks and the left/right hand slots are then in the mirrored view.
-  ctx.setTransform(-1, 0, 0, 1, canvas.width, 0);
+  const { videoWidth: width, videoHeight: height } = video;
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
   ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
+/**
+ * Detection runs on the unmirrored camera frame: the word models were trained on the
+ * camera's own view, like the trainers' realtime scripts ("detection is never
+ * mirrored"). Mirroring puts the right hand in the model's left-hand slot. Flip
+ * the preview and the overlay with CSS instead.
+ */
 export function useWordDetectionLandmarker() {
   const landmarkersRef = useRef<Landmarkers | null>(null);
   const runtimeFailedRef = useRef(false);
+  const loggedDetectErrorRef = useRef(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
   const framesRef = useRef<TimedFrame[]>([]);
@@ -195,7 +213,11 @@ export function useWordDetectionLandmarker() {
     framesRef.current = [];
   }, []);
 
-  const detectLandmarks = useCallback((video: HTMLVideoElement): WordDetectionLandmarks => {
+  /**
+   * `frameTimeMs` timestamps the frame for 30 fps resampling; defaults to now.
+   * Pass the video's media time when playing a file (possibly slowed down).
+   */
+  const detectLandmarks = useCallback((video: HTMLVideoElement, frameTimeMs?: number): WordDetectionLandmarks => {
     const landmarkers = landmarkersRef.current;
     const canvas = canvasRef.current;
     const ctx = ctxRef.current;
@@ -204,7 +226,8 @@ export function useWordDetectionLandmarker() {
       return EMPTY_DETECTION;
     }
 
-    if (video.videoWidth <= 0 || video.videoHeight <= 0) {
+    const { videoWidth: sourceWidth, videoHeight: sourceHeight } = video;
+    if (sourceWidth <= 0 || sourceHeight <= 0) {
       return EMPTY_DETECTION;
     }
 
@@ -216,13 +239,15 @@ export function useWordDetectionLandmarker() {
     lastTimestampRef.current = timestamp;
 
     try {
-      // Pass the mirrored canvas directly: no getImageData GPU->CPU readback.
+      // Pass the canvas directly: no getImageData GPU->CPU readback.
       const poseResult = landmarkers.pose.detectForVideo(canvas, timestamp);
       const handResult = landmarkers.hand.detectForVideo(canvas, timestamp);
       const pose = poseResult.landmarks?.[0] ?? [];
       const [left, right] = assignHands(handResult.landmarks ?? [], pose);
       const handLandmarks = [left, right];
       const handDetected = left.length > 0 || right.length > 0;
+      const frameTime = frameTimeMs ?? now;
+      const frameInfo = { frameTime, frameWidth: sourceWidth, frameHeight: sourceHeight };
 
       // Only accumulate frames with a hand: all-zero frames make the model emit
       // a phantom default prediction.
@@ -235,11 +260,12 @@ export function useWordDetectionLandmarker() {
           handDetected: false,
           detectedAt: performance.now(),
           sequenceFeatures: null,
+          ...frameInfo,
         };
       }
 
       const frame = buildRawFrame(pose, left, right);
-      framesRef.current = pruneHistory([...framesRef.current, { time: now, values: frame }], now);
+      framesRef.current = pruneHistory([...framesRef.current, { time: frameTime, values: frame }], frameTime);
 
       const frames = framesRef.current;
       let sequence: Float32Array | null = null;
@@ -249,13 +275,18 @@ export function useWordDetectionLandmarker() {
         poseLandmarks: pose,
         handLandmarks,
         handDetected: true,
+        ...frameInfo,
         // Lazy: overlays run at 30 fps; sequences are needed only on sends.
         get sequenceFeatures() {
           sequence ??= resampleSequence(frames);
           return sequence;
         },
       };
-    } catch {
+    } catch (detectError) {
+      if (!loggedDetectErrorRef.current) {
+        loggedDetectErrorRef.current = true;
+        console.warn("Landmark detection failed", detectError);
+      }
       return EMPTY_DETECTION;
     }
   }, []);

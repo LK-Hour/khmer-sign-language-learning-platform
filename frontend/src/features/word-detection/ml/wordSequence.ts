@@ -2,8 +2,8 @@
  * Raw-landmark frames and 30 fps resampling for the word-detection BiLSTM.
  *
  * Keypoints match the live test (`live_testing_script.ipynb`, `extract_features`):
- * MediaPipe pose + hand landmarkers on the mirrored frame (Holistic's parts
- * the model uses, without the face mesh),
+ * MediaPipe pose + hand landmarkers on the unmirrored camera frame (Holistic's
+ * parts the model uses, without the face mesh),
  * pose 33 x (x, y, z, visibility) and left/right hand 21 x (x, y, z) --
  * 258 values per frame, zeros when missing.
  * The live test's hip-centering / wrist-relative step, normalization and the
@@ -85,4 +85,16 @@ export function resampleSequence(frames: TimedFrame[]): Float32Array | null {
     out.set(sampleAt(frames, time), k * WORD_RAW_FRAME_FEATURES);
   }
   return out;
+}
+
+/**
+ * A whole recorded sign on the 30 fps grid the per-sign models were trained on
+ * (their training clips are ~30 fps; slower browser detection would otherwise
+ * shrink every sign). Same interpolation rules as `resampleSequence`.
+ */
+export function resampleSign(frames: TimedFrame[]): Float32Array[] {
+  if (frames.length <= 1) return frames.map((f) => f.values);
+  const start = frames[0].time;
+  const count = Math.floor((frames[frames.length - 1].time - start) / WORD_FRAME_INTERVAL_MS) + 1;
+  return Array.from({ length: count }, (_, k) => sampleAt(frames, start + k * WORD_FRAME_INTERVAL_MS));
 }

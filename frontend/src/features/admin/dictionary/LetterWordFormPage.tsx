@@ -6,11 +6,11 @@ import {
   Box,
   FormControlLabel,
   Stack,
-  Switch,
   TextField,
   Typography,
 } from "@mui/material";
 
+import IosSwitch from "../components/shared/IosSwitch";
 import EntityFormLayout from "../components/shared/EntityFormLayout";
 import { MediaCarousel } from "../components/shared/MediaCarousel";
 import JunctionFieldEditor, {
@@ -339,8 +339,9 @@ export default function LetterWordFormPage({
             {t("FORM.STATUS")}
           </Typography>
           <FormControlLabel
+            sx={{ ml: 0, gap: 1.5 }}
             control={
-              <Switch
+              <IosSwitch
                 checked={form.values.is_active}
                 onChange={(e) => form.setField("is_active", e.target.checked)}
               />

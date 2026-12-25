@@ -14,16 +14,15 @@ const props: ComponentProps<typeof WordDetectionLessonPracticeStep> = {
   detectLandmarks: vi.fn(), isLandmarkerReady: true,
 };
 
-it("clears an unconfirmed live score and label so the user can try again", async () => {
-  const { rerender } = render(<WordDetectionLessonPracticeStep {...props} predictorReady liveLabel="hello" liveConfidence={100} liveLabelMatches />);
+it("shows no score until a sign has been confirmed, then the status line", async () => {
+  const { rerender } = render(<WordDetectionLessonPracticeStep {...props} />);
   await act(async () => {});
   expect(screen.queryByRole("status")).toBeNull();
-  expect(screen.getByText("100%")).toBeTruthy();
-  expect(screen.getByRole("button").hasAttribute("disabled")).toBe(true);
-  rerender(<WordDetectionLessonPracticeStep {...props} predictorReady liveLabel="hello" liveConfidence={100} liveLabelMatches livePredictionVisible={false} />);
-  expect(screen.queryByText("100%")).toBeNull();
   expect(screen.getAllByText("—")).toHaveLength(2);
   expect(screen.getByRole("button").hasAttribute("disabled")).toBe(true);
+  rerender(<WordDetectionLessonPracticeStep {...props} signHint="WORD_DETECTION.LESSON.SIGN_RECORDING" />);
+  expect(screen.getByRole("status").textContent).toBe("WORD_DETECTION.LESSON.SIGN_RECORDING");
+  expect(screen.getAllByText("—")).toHaveLength(2);
 });
 
 it("distinguishes a confirmed match being saved from a completed save", async () => {

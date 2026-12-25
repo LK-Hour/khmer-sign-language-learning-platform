@@ -20,6 +20,8 @@ export interface ConfirmDialogProps {
   message: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  /** Color of the confirm button; defaults to "error" for destructive actions. */
+  confirmColor?: "error" | "success" | "primary" | "warning";
   loading?: boolean;
 }
 
@@ -31,6 +33,7 @@ export default function ConfirmDialog({
   message,
   confirmLabel,
   cancelLabel,
+  confirmColor = "error",
   loading = false,
 }: ConfirmDialogProps) {
   const { t } = useTranslation();
@@ -77,7 +80,7 @@ export default function ConfirmDialog({
         </Button>
         <Button
           variant="contained"
-          color="error"
+          color={confirmColor}
           onClick={onConfirm}
           disabled={loading}
           startIcon={

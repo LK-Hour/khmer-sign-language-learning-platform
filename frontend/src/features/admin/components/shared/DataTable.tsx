@@ -278,18 +278,18 @@ export default function DataTable<T extends { id: number }>({
           spacing={2}
           sx={{ px: 2, py: 2.5, alignItems: { sm: "center" } }}
         >
-          {searchValue !== undefined && onSearchChange && (
-            <SearchInput
-              value={searchValue}
-              onChange={onSearchChange}
-              sx={{ width: { xs: "100%", sm: 260 } }}
-            />
-          )}
           {filterTabs && filterTabs.length > 0 && onFilterChange && (
             <FilterTabs
               tabs={filterTabs}
               activeIndex={activeFilterIndex}
               onChange={onFilterChange}
+            />
+          )}
+          {searchValue !== undefined && onSearchChange && (
+            <SearchInput
+              value={searchValue}
+              onChange={onSearchChange}
+              sx={{ width: { xs: "100%", sm: 260 } }}
             />
           )}
         </Stack>

@@ -8,10 +8,12 @@ import type PermissionRequestDialog from "@/components/custom-dialog/permission-
 import type { WdLessonDetail, WdChapter, WdUnit } from "../../types";
 
 const state = vi.hoisted(() => ({
-  prediction: { label: null as string | null, confidence: 0, seq: 0, sampledAt: 0 },
+  // The per-sign hook's latest options: tests deliver verdicts through onVerdict.
+  sign: null as { listening: boolean; onVerdict: (v: { label: string; confidence: number; seq: number }) => void } | null,
+  seq: 0,
   agreed: true,
   complete: vi.fn(), upload: vi.fn(), backgroundUpload: vi.fn(),
-  connect: vi.fn(), disconnect: vi.fn(), reset: vi.fn(), send: vi.fn(),
+  connect: vi.fn(), disconnect: vi.fn(), reset: vi.fn(), predictSign: vi.fn(), feed: vi.fn(), signReset: vi.fn(),
   detect: vi.fn(), resetSequence: vi.fn(), push: vi.fn(), prefetch: vi.fn(),
   t: (key: string) => key,
   step: null as ComponentProps<typeof WordDetectionLessonPracticeStep> | null,
@@ -31,7 +33,11 @@ vi.mock("@/features/word-detection/hooks/useWordDetectionPracticeActions", () =>
 vi.mock("@/features/word-detection/hooks/useWordContributionUpload", () => ({ useWordContributionUpload: () => ({ isUploading: false, uploadContribution: state.upload }) }));
 vi.mock("@/features/word-detection/api/practiceRecordings", () => ({ submitWdRecording: state.backgroundUpload }));
 vi.mock("@/features/word-detection/ml/useWordDetectionLandmarker", () => ({ WORD_DETECTION_SEQUENCE_LENGTH: 30, WORD_DETECTION_TOTAL_FEATURES: 258, useWordDetectionLandmarker: () => ({ detectLandmarks: state.detect, resetSequence: state.resetSequence, isReady: true }) }));
-vi.mock("@/features/word-detection/ml/useWordRealtimePredictor", () => ({ useWordRealtimePredictor: () => ({ connect: state.connect, disconnect: state.disconnect, resetLivePrediction: state.reset, sendFeatures: state.send, livePrediction: state.prediction, connectionState: "ready" }) }));
+vi.mock("@/features/word-detection/ml/useWordRealtimePredictor", () => ({ useWordRealtimePredictor: () => ({ connect: state.connect, disconnect: state.disconnect, resetLivePrediction: state.reset, predictSign: state.predictSign, connectionState: "ready" }) }));
+vi.mock("@/features/word-detection/ml/useWordSignVerdict", () => ({ useWordSignVerdict: (options: NonNullable<typeof state.sign>) => {
+  state.sign = options;
+  return { feed: state.feed, reset: state.signReset, status: { state: "IDLE", progress: 0 }, hintKey: null };
+} }));
 
 // Use the real recording hook and its real four-second timer; substitute only
 // browser media primitives, so no webcam permission or external upload is used.
@@ -70,7 +76,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   Recorder.instances = [];
-  state.prediction = { label: null, confidence: 0, seq: 0, sampledAt: 0 };
+  state.sign = null;
   state.agreed = true;
   state.complete.mockResolvedValue(true);
   state.upload.mockResolvedValue(undefined);
@@ -92,12 +98,10 @@ async function start() {
   expect(Recorder.instances).toHaveLength(state.agreed ? 1 : 0);
   return { view, source, recorder: Recorder.instances[0] };
 }
+/** One recorded sign recognized as the lesson word (the per-sign verdict). */
 async function predict(view: ReturnType<typeof render>) {
-  state.prediction = { label: "hello", confidence: 100, seq: 1, sampledAt: 100 };
-  view.rerender(<WordDetectionLessonLearningView {...props} />);
-  state.prediction = { label: "hello", confidence: 100, seq: 2, sampledAt: 500 };
-  view.rerender(<WordDetectionLessonLearningView {...props} />);
-  await act(async () => {});
+  void view;
+  await act(async () => { state.sign!.onVerdict({ label: "hello", confidence: 100, seq: ++state.seq }); });
 }
 async function advance(ms: number) { await act(async () => { vi.advanceTimersByTime(ms); }); }
 

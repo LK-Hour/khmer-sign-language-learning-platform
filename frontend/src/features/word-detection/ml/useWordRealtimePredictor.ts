@@ -1,23 +1,41 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { recordWordTiming } from "./wordTiming";
 import { useAuthStore } from "@/store/auth.store";
 import { refreshAuthSession } from "@/utils/api/client";
 import { getOrCreateLocalGuestId } from "@/utils/localGuest";
 import { tNow } from "@/i18n/translateNow";
 
-export type WordLivePrediction = {
+export type WordSignDomain = "education" | "healthcare";
+
+/** One verdict for one recorded sign (`predict_sign`). */
+export type WordSignResult = {
   label: string | null;
   confidence: number;
   classIndex: number | null;
+  top: { label: string; confidence: number }[];
+  /** "too_short" / "no_hands": the sign failed the safety checks, no prediction. */
+  rejected: string | null;
   targetLabel: string | null;
   labelMatches: boolean | null;
-  seq: number;
-  sampledAt?: number;
-  roundTripMs?: number;
-  processingMs?: number;
+  framesUsed: number;
+  processingMs: number | null;
+  roundTripMs: number;
+  requestId: number;
+  /** The attempt was reset while this request was in flight: ignore the verdict. */
+  stale: boolean;
 };
+
+type SignPending = {
+  resolve: (result: WordSignResult) => void;
+  reject: (error: Error) => void;
+  attemptId: number;
+  sentAt: number;
+  timer: ReturnType<typeof setTimeout>;
+};
+
+/** Landmarks are 0..1; 4 decimals is < 0.1 px at 640 px and roughly halves the JSON. */
+const roundCoordinate = (value: number) => Math.round(value * 1e4) / 1e4;
 
 export type WordPredictionConnectionState =
   | "disconnected"
@@ -29,14 +47,6 @@ export type WordPredictionConnectionState =
 const WS_RECONNECT_DELAY_MS = 500;
 const PREDICTION_TIMEOUT_MS = 10000;
 const WS_MAX_RECONNECT_ATTEMPTS = 5;
-const INITIAL_LIVE_PREDICTION: WordLivePrediction = {
-  label: null,
-  confidence: 0,
-  classIndex: null,
-  targetLabel: null,
-  labelMatches: null,
-  seq: 0,
-};
 
 function normalizeWordLabel(label: string | null | undefined): string | null {
   const trimmed = label?.trim();
@@ -67,30 +77,31 @@ function getWsBaseUrl(): string {
   return `${proto}//${hostAndPort}`;
 }
 
+/**
+ * WebSocket client for word prediction. The browser segments each sign
+ * (wordSignCapture.ts) and sends it whole with `predictSign`; the server answers
+ * once per sign.
+ */
 export function useWordRealtimePredictor() {
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectAttemptRef = useRef(0);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const connectRef = useRef<() => void>(() => undefined);
-  const seqRef = useRef(0);
   const requestIdRef = useRef(0);
   const attemptIdRef = useRef(0);
   const authenticatedRef = useRef(false);
-  const pendingRef = useRef<{
-    requestId: number; attemptId: number; sentAt: number;
-    timer: ReturnType<typeof setTimeout>;
-  } | null>(null);
-  const clearPending = useCallback(() => {
-    if (pendingRef.current) clearTimeout(pendingRef.current.timer);
-    pendingRef.current = null;
+  // Several signs can be in flight at once (translation signs back to back).
+  const signPendingRef = useRef(new Map<number, SignPending>());
+  const rejectPendingSigns = useCallback((message: string) => {
+    for (const pending of signPendingRef.current.values()) {
+      clearTimeout(pending.timer);
+      pending.reject(new Error(message));
+    }
+    signPendingRef.current.clear();
   }, []);
   const shouldReconnectRef = useRef(false);
-  const lastPredictionRef = useRef<WordLivePrediction>(INITIAL_LIVE_PREDICTION);
-
   const [connectionState, setConnectionState] =
     useState<WordPredictionConnectionState>("disconnected");
-  const [livePrediction, setLivePrediction] =
-    useState<WordLivePrediction>(INITIAL_LIVE_PREDICTION);
   const [error, setError] = useState<string | null>(null);
 
   const connect = useCallback(() => {
@@ -104,7 +115,6 @@ export function useWordRealtimePredictor() {
     }
 
     authenticatedRef.current = false;
-    clearPending();
     setConnectionState("connecting");
     setError(null);
 
@@ -150,45 +160,41 @@ export function useWordRealtimePredictor() {
           return;
         }
 
-        if (data.type === "prediction") {
-          const pending = pendingRef.current;
-          if (!pending || data.requestId !== pending.requestId || data.attemptId !== pending.attemptId) return;
-          clearPending();
-          // Resetting an attempt leaves its outstanding request bounded, but
-          // its response must never enter the new attempt.
-          if (pending.attemptId !== attemptIdRef.current) return;
-          recordWordTiming("prediction-round-trip", pending.sentAt);
-          seqRef.current += 1;
-          const label = normalizeWordLabel(data.label ?? null);
-          const confidence = normalizeWordConfidence(data.label ?? null, data.confidence);
-          const prediction: WordLivePrediction = {
+        if (data.type === "sign_prediction") {
+          const pending = signPendingRef.current.get(data.requestId);
+          if (!pending) return;
+          signPendingRef.current.delete(data.requestId);
+          clearTimeout(pending.timer);
+          const result = data.result ?? {};
+          const label = normalizeWordLabel(result.label ?? null);
+          pending.resolve({
             label,
-            confidence,
-            classIndex: typeof data.classIndex === "number" ? data.classIndex : null,
-            targetLabel: normalizeWordLabel(data.targetLabel ?? null),
-            labelMatches: typeof data.labelMatches === "boolean" ? data.labelMatches : null,
-            seq: seqRef.current,
-            sampledAt: pending.sentAt,
+            confidence: normalizeWordConfidence(label, result.confidence),
+            classIndex: typeof result.class_index === "number" ? result.class_index : null,
+            top: Array.isArray(result.top) ? result.top : [],
+            rejected: result.rejected ?? null,
+            targetLabel: normalizeWordLabel(result.target_label ?? null),
+            labelMatches: typeof result.label_matches === "boolean" ? result.label_matches : null,
+            framesUsed: result.frames_used ?? 0,
+            processingMs: result.processing_ms ?? null,
             roundTripMs: performance.now() - pending.sentAt,
-            processingMs: data.processingMs,
-          };
-          setError(null);
-          lastPredictionRef.current = prediction;
-          setLivePrediction(prediction);
+            requestId: data.requestId,
+            stale: pending.attemptId !== attemptIdRef.current,
+          });
           return;
         }
 
         if (data.type === "error") {
-          const pending = pendingRef.current;
-          if (data.requestId != null) {
-            if (!pending || data.requestId !== pending.requestId || data.attemptId !== pending.attemptId) return;
-            clearPending();
-            if (pending.attemptId !== attemptIdRef.current) return;
-            // A failed inference can be retried with the next fresh sequence.
-            setError(data.message);
+          const signPending = data.requestId != null ? signPendingRef.current.get(data.requestId) : undefined;
+          if (signPending) {
+            signPendingRef.current.delete(data.requestId);
+            clearTimeout(signPending.timer);
+            signPending.reject(new Error(data.message));
             return;
           }
-          clearPending();
+          // A correlated error for a request we no longer track: nothing to do.
+          if (data.requestId != null) return;
+          rejectPendingSigns(data.message);
           shouldReconnectRef.current = false;
           setConnectionState("error");
           setError(data.message);
@@ -208,7 +214,7 @@ export function useWordRealtimePredictor() {
     ws.onclose = (event) => {
       if (wsRef.current !== ws) return;
       authenticatedRef.current = false;
-      clearPending();
+      rejectPendingSigns(tNow("RUNTIME.CONNECTION_ERROR"));
       if (wsRef.current === ws) {
         setConnectionState("disconnected");
         wsRef.current = null;
@@ -232,7 +238,7 @@ export function useWordRealtimePredictor() {
         }, WS_RECONNECT_DELAY_MS);
       }
     };
-  }, [clearPending]);
+  }, [rejectPendingSigns]);
 
   useEffect(() => {
     connectRef.current = connect;
@@ -241,7 +247,7 @@ export function useWordRealtimePredictor() {
   const disconnect = useCallback(() => {
     shouldReconnectRef.current = false;
     authenticatedRef.current = false;
-    clearPending();
+    rejectPendingSigns(tNow("RUNTIME.CONNECTION_ERROR"));
     if (reconnectTimerRef.current) {
       clearTimeout(reconnectTimerRef.current);
       reconnectTimerRef.current = null;
@@ -254,51 +260,47 @@ export function useWordRealtimePredictor() {
     }
     wsRef.current = null;
     setConnectionState("disconnected");
-    setLivePrediction(INITIAL_LIVE_PREDICTION);
-    lastPredictionRef.current = INITIAL_LIVE_PREDICTION;
-  }, [clearPending]);
+  }, [rejectPendingSigns]);
 
+  /** Start a new attempt: answers to signs sent before this come back `stale`. */
   const resetLivePrediction = useCallback(() => {
     attemptIdRef.current += 1;
-    lastPredictionRef.current = INITIAL_LIVE_PREDICTION;
-    setLivePrediction(INITIAL_LIVE_PREDICTION);
   }, []);
 
-  const sendFeatures = useCallback((
-    features: number[] | (() => Float32Array | null), targetLabel?: string,
-  ) => {
+  /**
+   * Send one finished sign (raw (N, 258) frames on the 30 fps grid). Requests
+   * do not wait for each other, so signs made back to back are all predicted;
+   * callers order results by `requestId`.
+   */
+  const predictSign = useCallback((
+    frames: Float32Array[],
+    { domain, targetLabel }: { domain: WordSignDomain; targetLabel?: string },
+  ): Promise<WordSignResult> => {
     const ws = wsRef.current;
-    if (!ws || ws.readyState !== WebSocket.OPEN || !authenticatedRef.current || pendingRef.current) return false;
-    // Build/serialize only when the socket is ready to accept fresh work.
-    const values = typeof features === "function" ? features() : features;
-    if (!values) return false;
+    if (!ws || ws.readyState !== WebSocket.OPEN || !authenticatedRef.current) {
+      return Promise.reject(new Error(tNow("RUNTIME.CONNECTION_ERROR")));
+    }
     const requestId = ++requestIdRef.current;
     const attemptId = attemptIdRef.current;
-    const sentAt = performance.now();
-    const timer = setTimeout(() => {
-      if (wsRef.current !== ws) return;
-      clearPending();
-      authenticatedRef.current = false;
-      setError(tNow("RUNTIME.PREDICTION_TIMEOUT"));
-      setConnectionState("connecting");
-      wsRef.current = null;
-      ws.close();
-      // Do not wait for the close handshake of an unresponsive connection.
-      reconnectTimerRef.current = setTimeout(() => connectRef.current(), WS_RECONNECT_DELAY_MS);
-    }, PREDICTION_TIMEOUT_MS);
-    pendingRef.current = { requestId, attemptId, sentAt, timer };
-    try {
-      ws.send(JSON.stringify({
-        type: targetLabel ? "predict_label_match" : "predict",
-        features: Array.from(values), targetLabel, requestId, attemptId,
-      }));
-      return true;
-    } catch {
-      clearPending();
-      ws.close();
-      return false;
-    }
-  }, [clearPending]);
+    return new Promise<WordSignResult>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        if (!signPendingRef.current.delete(requestId)) return;
+        reject(new Error(tNow("RUNTIME.PREDICTION_TIMEOUT")));
+      }, PREDICTION_TIMEOUT_MS);
+      signPendingRef.current.set(requestId, { resolve, reject, attemptId, sentAt: performance.now(), timer });
+      try {
+        ws.send(JSON.stringify({
+          type: "predict_sign",
+          frames: frames.map((frame) => Array.from(frame, roundCoordinate)),
+          domain, targetLabel, requestId, attemptId,
+        }));
+      } catch {
+        clearTimeout(timer);
+        signPendingRef.current.delete(requestId);
+        reject(new Error(tNow("RUNTIME.CONNECTION_ERROR")));
+      }
+    });
+  }, []);
 
   const reconnect = useCallback(() => {
     disconnect();
@@ -316,9 +318,7 @@ export function useWordRealtimePredictor() {
     disconnect,
     reconnect,
     resetLivePrediction,
-    sendFeatures,
-    livePrediction,
-    lastPredictionRef,
+    predictSign,
     connectionState,
     error,
   };

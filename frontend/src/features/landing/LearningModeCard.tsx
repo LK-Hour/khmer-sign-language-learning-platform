@@ -2,6 +2,7 @@ import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { KslColors, KslFontSizes, KslLineHeights, KslRadii } from "@/theme/theme";
 
@@ -11,6 +12,8 @@ type LearningModeCardProps = {
   title: string;
   description: string;
   stat: string;
+  /** Replaces the stat in the top-right corner, e.g. an audience badge. */
+  badge?: ReactNode;
 };
 
 export default function LearningModeCard({
@@ -19,6 +22,7 @@ export default function LearningModeCard({
   title,
   description,
   stat,
+  badge,
 }: LearningModeCardProps) {
   return (
     <Card
@@ -61,6 +65,7 @@ export default function LearningModeCard({
           {modeLabel}
         </Typography>
 
+        {badge ?? (
         <Typography
           sx={{
             flexShrink: 0,
@@ -72,6 +77,7 @@ export default function LearningModeCard({
         >
           {stat}
         </Typography>
+        )}
       </Box>
 
       <Typography

@@ -41,12 +41,14 @@ function transformTree(
         return {
           id: `contrib-unit-${node.id}`,
           title,
+          badge: node.pending_count,
           children: transformTree(node.children, locale),
         };
       case "chapter":
         return {
           id: `contrib-chapter-${node.id}`,
           title,
+          badge: node.pending_count,
           children: transformTree(node.children, locale),
         };
       case "lesson":
@@ -54,6 +56,7 @@ function transformTree(
         return {
           id: `contrib-lesson-${node.id}`,
           title,
+          badge: node.pending_count,
           path: `/admin/contributions/${node.id}`,
         };
     }

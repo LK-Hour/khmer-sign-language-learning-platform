@@ -11,30 +11,33 @@ import {
 import { alpha, type Theme } from "@mui/material/styles";
 import AccessTimeRounded from "@mui/icons-material/AccessTimeRounded";
 import ArrowForwardRounded from "@mui/icons-material/ArrowForwardRounded";
-import CheckCircleOutlineRounded from "@mui/icons-material/CheckCircleOutlineRounded";
 import CheckRounded from "@mui/icons-material/CheckRounded";
 import CloseRounded from "@mui/icons-material/CloseRounded";
-import HighlightOffRounded from "@mui/icons-material/HighlightOffRounded";
+import DeleteOutlineRounded from "@mui/icons-material/DeleteOutlineRounded";
 import PlayArrowRounded from "@mui/icons-material/PlayArrowRounded";
+import RestoreRounded from "@mui/icons-material/RestoreRounded";
 import VideocamOffOutlined from "@mui/icons-material/VideocamOffOutlined";
 import { useState, type ReactNode } from "react";
 
 import type { ContributionDetail } from "../api/contributionsAdminApi";
 import { statusTone, type StatusTone } from "../theme/tones";
+import { daysUntilPurge } from "./contributionFilters";
 import { resolveApiAssetUrl } from "@/features/finger-spelling/api/config";
 import type { Locale } from "@/i18n/config";
 import type { TranslationKey } from "@/i18n/translations";
 import { useTranslation } from "@/i18n/useTranslation";
-
 import { KslFontSizes, KslRadii } from "@/theme/theme";
+
 // ── Types ────────────────────────────────────────────────────────────────────
 
 export interface ContributionCardProps {
   contribution: ContributionDetail;
   onApprove: (id: string) => void;
   onReject: (id: string) => void;
+  /** Move a rejected contribution back to pending (cancels its auto-delete). */
+  onRestore?: (id: string) => void;
   onDetails?: (id: string) => void;
-  /** True while an approve/reject request for this card is in flight. */
+  /** True while an approve/reject/restore request for this card is in flight. */
   busy?: boolean;
 }
 
@@ -117,10 +120,21 @@ export default function ContributionCard({
   contribution,
   onApprove,
   onReject,
+  onRestore,
   onDetails,
   busy = false,
 }: ContributionCardProps) {
   const { t, locale } = useTranslation();
+  const daysLeft =
+    contribution.status === "rejected" ? daysUntilPurge(contribution.purge_at) : null;
+  const daysLeftLabel =
+    daysLeft === null
+      ? null
+      : daysLeft === 0
+        ? t("CONTRIBUTION.DELETES_TODAY")
+        : daysLeft === 1
+          ? t("CONTRIBUTION.DELETES_IN_ONE_DAY")
+          : t("CONTRIBUTION.DELETES_IN_DAYS").replace("{days}", String(daysLeft));
   const [playing, setPlaying] = useState(false);
   const [duration, setDuration] = useState<number | null>(null);
   const videoUrl = contribution.video_url
@@ -252,6 +266,14 @@ export default function ContributionCard({
           <MetaPill dot tone={status.tone}>
             {t(status.labelKey)}
           </MetaPill>
+          {daysLeftLabel && (
+            <MetaPill
+              tone={daysLeft !== null && daysLeft <= 7 ? "error" : "neutral"}
+              icon={<DeleteOutlineRounded sx={{ fontSize: KslFontSizes.xsPlus }} />}
+            >
+              {daysLeftLabel}
+            </MetaPill>
+          )}
         </Stack>
 
         <Typography
@@ -329,21 +351,59 @@ export default function ContributionCard({
           sx={{ px: 0.5, pb: 0.5, alignItems: "center", justifyContent: "space-between" }}
         >
           {contribution.status === "approved" ? (
-            <MetaPill
-              size="md"
-              tone="success"
-              icon={<CheckCircleOutlineRounded sx={{ fontSize: 15 }} />}
+            // Approved is not final: the admin can still change it to rejected.
+            <Button
+              variant="outlined"
+              color="inherit"
+              size="small"
+              disabled={busy}
+              startIcon={<CloseRounded sx={{ fontSize: KslFontSizes.md }} />}
+              onClick={() => onReject(contribution.id)}
+              sx={(theme) => ({
+                height: 30,
+                borderRadius: `${KslRadii.sm}px`,
+                textTransform: "none",
+                fontWeight: 600,
+                fontSize: KslFontSizes.xs,
+                borderColor: theme.palette.divider,
+                color: "text.primary",
+                "&:hover": {
+                  borderColor: theme.palette.error.main,
+                  color: "error.main",
+                  bgcolor: alpha(theme.palette.error.main, 0.04),
+                },
+              })}
             >
-              {t("CONTRIBUTION.VERIFIED")}
-            </MetaPill>
+              {t("CONTRIBUTION.REJECT")}
+            </Button>
+          ) : onRestore ? (
+            <Button
+              variant="outlined"
+              color="inherit"
+              size="small"
+              disabled={busy}
+              title={t("CONTRIBUTION.TRASH_NOTICE")}
+              startIcon={<RestoreRounded sx={{ fontSize: KslFontSizes.md }} />}
+              onClick={() => onRestore(contribution.id)}
+              sx={(theme) => ({
+                height: 30,
+                borderRadius: `${KslRadii.sm}px`,
+                textTransform: "none",
+                fontWeight: 600,
+                fontSize: KslFontSizes.xs,
+                borderColor: theme.palette.divider,
+                color: "text.primary",
+                "&:hover": {
+                  borderColor: theme.palette.warning.main,
+                  color: "warning.dark",
+                  bgcolor: alpha(theme.palette.warning.main, 0.06),
+                },
+              })}
+            >
+              {t("CONTRIBUTION.RESTORE")}
+            </Button>
           ) : (
-            <MetaPill
-              size="md"
-              tone="error"
-              icon={<HighlightOffRounded sx={{ fontSize: 15 }} />}
-            >
-              {t("CONTRIBUTION.STATUS_REJECTED")}
-            </MetaPill>
+            <span />
           )}
           {onDetails && (
             <Button

@@ -32,14 +32,15 @@ import type {
   AdminLesson,
   AdminUnit,
 } from "../api/types";
-import PageHeader from "../components/shared/PageHeader";
+import BilingualPageHeader from "../components/shared/BilingualPageHeader";
+import BilingualCell from "../components/shared/BilingualCell";
 import DataTable from "../components/shared/DataTable";
 import type { DataTableColumn } from "../components/shared/DataTable";
 import StatusChip from "../components/shared/StatusChip";
 import ConfirmDialog from "../components/shared/ConfirmDialog";
 import { useAdminEntityTab, useAdminTrack } from "../store/adminUi.store";
-
 import { KslFontSizes } from "@/theme/theme";
+
 export default function AdminCurriculumManager() {
   const { t, entityActionLabel, quotedConfirmMessage } = useTranslation();
   const router = useRouter();
@@ -221,14 +222,7 @@ export default function AdminCurriculumManager() {
         id: "name_en",
         label: t("ADMIN.NAME"),
         render: (row) => (
-          <Stack sx={{ opacity: row.is_active ? 1 : 0.55 }}>
-            <Typography sx={{ fontSize: "0.875rem", fontWeight: 700 }}>
-              {row.name_en}
-            </Typography>
-            <Typography sx={{ fontSize: "0.75rem", color: "text.secondary" }}>
-              {row.name_kh}
-            </Typography>
-          </Stack>
+          <BilingualCell kh={row.name_kh} en={row.name_en} muted={!row.is_active} />
         ),
       },
     ];
@@ -314,9 +308,9 @@ export default function AdminCurriculumManager() {
 
   return (
     <>
-      <PageHeader
-        title={t("ADMIN.CURRICULUM_MANAGEMENT")}
-        subtitle={`${t("ADMIN.MANAGEMENT")} / ${t("ADMIN.CURRICULUM")}`}
+      <BilingualPageHeader
+        title="ADMIN.CURRICULUM_MANAGEMENT"
+        breadcrumbs={[{ label: "ADMIN.MANAGEMENT" }, { label: "ADMIN.CURRICULUM" }]}
         action={
           <Button variant="contained" startIcon={<Add />} onClick={openCreate}>
             {entityActionLabel("ADMIN.ADD", entityLabel)}

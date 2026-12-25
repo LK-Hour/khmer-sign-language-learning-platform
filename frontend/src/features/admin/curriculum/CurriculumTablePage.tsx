@@ -24,7 +24,9 @@ import type {
   AdminTrack,
   AdminUnit,
 } from "../api/types";
-import PageHeader from "../components/shared/PageHeader";
+import { navPathTo } from "../components/sidebar/navConfig";
+import BilingualPageHeader from "../components/shared/BilingualPageHeader";
+import BilingualCell from "../components/shared/BilingualCell";
 import DataTable from "../components/shared/DataTable";
 import type { DataTableColumn } from "../components/shared/DataTable";
 import StatusChip from "../components/shared/StatusChip";
@@ -32,9 +34,9 @@ import ConfirmDialog from "../components/shared/ConfirmDialog";
 import SuccessSnackbar from "../components/shared/SuccessSnackbar";
 import RowActionsMenu from "../components/shared/RowActionsMenu";
 import { useTranslation } from "@/i18n/useTranslation";
+import { KslFontSizes } from "@/theme/theme";
 
 // ---------------------------------------------------------------------------
-import { KslFontSizes } from "@/theme/theme";
 // Helpers
 // ---------------------------------------------------------------------------
 
@@ -153,7 +155,6 @@ export default function CurriculumTablePage({
 
   // ── Title & Labels ────────────────────────────────────────────────────────
 
-  const trackLabel = isWordDetection ? t("ADMIN.TRACK_WORD_DETECTION") : t("ADMIN.TRACK_FINGER");
   const entityLabel =
     entity === "units"
       ? t("ADMIN.NAV_UNITS")
@@ -167,7 +168,9 @@ export default function CurriculumTablePage({
       : entity === "chapters"
         ? t("ADMIN.CHAPTER")
         : t("ADMIN.LESSON");
-  const pageTitle = `${trackLabel}-${entityLabel}`;
+  const trackKey = isWordDetection ? "ADMIN.TRACK_WORD_DETECTION" : "ADMIN.TRACK_FINGER";
+  const entityKey =
+    entity === "units" ? "ADMIN.NAV_UNITS" : entity === "chapters" ? "ADMIN.NAV_CHAPTERS" : "ADMIN.NAV_LESSONS";
 
 
   // ── Helpers ───────────────────────────────────────────────────────────────
@@ -286,14 +289,7 @@ export default function CurriculumTablePage({
           id: "name_en",
           label: t("ADMIN.UNIT_NAME"),
           render: (row) => (
-            <Stack sx={{ opacity: row.is_active ? 1 : 0.55 }}>
-              <Typography sx={{ fontSize: "0.875rem", fontWeight: 700 }}>
-                {row.name_en}
-              </Typography>
-              <Typography sx={{ fontSize: "0.75rem", color: "text.secondary" }}>
-                {row.name_kh}
-              </Typography>
-            </Stack>
+            <BilingualCell kh={row.name_kh} en={row.name_en} muted={!row.is_active} />
           ),
         },
         {
@@ -317,14 +313,7 @@ export default function CurriculumTablePage({
           id: "name_en",
           label: t("ADMIN.CHAPTER_NAME"),
           render: (row) => (
-            <Stack sx={{ opacity: row.is_active ? 1 : 0.55 }}>
-              <Typography sx={{ fontSize: "0.875rem", fontWeight: 700 }}>
-                {row.name_en}
-              </Typography>
-              <Typography sx={{ fontSize: "0.75rem", color: "text.secondary" }}>
-                {row.name_kh}
-              </Typography>
-            </Stack>
+            <BilingualCell kh={row.name_kh} en={row.name_en} muted={!row.is_active} />
           ),
         },
         {
@@ -342,14 +331,7 @@ export default function CurriculumTablePage({
           id: "name_en",
           label: isWordDetection ? t("ADMIN.WORD_EN") : t("ADMIN.LETTER_EN"),
           render: (row) => (
-            <Stack sx={{ opacity: row.is_active ? 1 : 0.55 }}>
-              <Typography sx={{ fontSize: "0.875rem", fontWeight: 700 }}>
-                {row.name_en}
-              </Typography>
-              <Typography sx={{ fontSize: "0.75rem", color: "text.secondary" }}>
-                {row.name_kh}
-              </Typography>
-            </Stack>
+            <BilingualCell kh={row.name_kh} en={row.name_en} muted={!row.is_active} />
           ),
         },
         {
@@ -436,8 +418,15 @@ export default function CurriculumTablePage({
 
   return (
     <>
-      <PageHeader
-        title={pageTitle}
+      <BilingualPageHeader
+        title={(tr) => `${tr(trackKey)}-${tr(entityKey)}`}
+        breadcrumbs={[
+          { label: "ADMIN.NAV_LEARNING_MANAGEMENT", navPath: navPathTo("learning-mgmt") },
+          isWordDetection
+            ? { label: "ADMIN.NAV_WORD_DETECTION", navPath: navPathTo("word-detection") }
+            : { label: "ADMIN.NAV_FINGER_SPELLING", navPath: navPathTo("finger-spelling") },
+          { label: entityKey },
+        ]}
         action={
           <Button variant="contained" startIcon={<Add />} onClick={openCreate}>
             {entity === "units"

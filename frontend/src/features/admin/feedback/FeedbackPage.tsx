@@ -13,7 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import DataTable, {
   type DataTableColumn,
 } from "../components/shared/DataTable";
-import PageHeader from "../components/shared/PageHeader";
+import BilingualPageHeader from "../components/shared/BilingualPageHeader";
 import RowActionsMenu from "../components/shared/RowActionsMenu";
 import PreviewDrawer from "../components/shared/PreviewDrawer";
 import ConfirmDialog from "../components/shared/ConfirmDialog";
@@ -289,8 +289,9 @@ export default function FeedbackPage() {
   // ── Render ───────────────────────────────────────────────────────────────
   return (
     <Stack spacing={3}>
-      <PageHeader
-        title={t("ADMIN.NAV_FEEDBACK")}
+      <BilingualPageHeader
+        title="ADMIN.NAV_FEEDBACK"
+        breadcrumbs={[{ label: "ADMIN.NAV_FEEDBACK" }]}
         subtitle={t("FEEDBACK_ADMIN.SUBTITLE")}
       />
 

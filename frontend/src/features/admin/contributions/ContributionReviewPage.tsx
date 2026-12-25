@@ -1,6 +1,5 @@
 "use client";
 
-import { KslFontSizes, KslRadii } from "@/theme/theme";
 import LoadError, { loadErrorState } from "../components/shared/LoadError";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -21,6 +20,7 @@ import {
 import ArrowBack from "@mui/icons-material/ArrowBack";
 import Check from "@mui/icons-material/Check";
 import Close from "@mui/icons-material/Close";
+import RestoreRounded from "@mui/icons-material/RestoreRounded";
 
 import { ApiError } from "@/utils/api/client";
 import { resolveApiAssetUrl } from "@/features/finger-spelling/api/config";
@@ -30,6 +30,11 @@ import { useTranslation } from "@/i18n/useTranslation";
 
 import type { ContributionDetail } from "../api/contributionsAdminApi";
 import * as contributionsApi from "../api/contributionsAdminApi";
+import BilingualPageHeader from "../components/shared/BilingualPageHeader";
+import ConfirmDialog from "../components/shared/ConfirmDialog";
+import { daysUntilPurge } from "./contributionFilters";
+import { contributionBreadcrumbs, useContributionTrail } from "./useContributionTrail";
+import { KslFontSizes, KslRadii } from "@/theme/theme";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -93,8 +98,13 @@ export default function ContributionReviewPage({
   const [showRejectForm, setShowRejectForm] = useState(false);
   const [rejectionReason, setRejectionReason] = useState("");
 
+  // Approve/reject asks for confirmation first.
+  const [confirmAction, setConfirmAction] = useState<"approve" | "reject" | null>(null);
+
   // Media state
   const [videoError, setVideoError] = useState(false);
+
+  const { trail, loading: trailLoading } = useContributionTrail(contribution?.word_id ?? null);
 
   // ── Fetch contribution detail ────────────────────────────────────────────
 
@@ -117,7 +127,8 @@ export default function ContributionReviewPage({
 
   // ── Handlers ─────────────────────────────────────────────────────────────
 
-  const wordListPath = contribution?.word_id
+  // Back to the word's contribution list; if the contribution hasn't loaded, fall back to history.
+  const wordListPath = contribution
     ? `/${locale}/admin/contributions/${contribution.word_id}`
     : null;
 
@@ -127,6 +138,7 @@ export default function ContributionReviewPage({
   };
 
   const handleApprove = async () => {
+    setConfirmAction(null);
     setActionLoading(true);
     setActionError(null);
     try {
@@ -144,6 +156,7 @@ export default function ContributionReviewPage({
   };
 
   const handleReject = async () => {
+    setConfirmAction(null);
     if (!rejectionReason.trim()) {
       setActionError(t("CONTRIBUTION.REJECTION_REQUIRED"));
       return;
@@ -161,6 +174,23 @@ export default function ContributionReviewPage({
         err instanceof ApiError
           ? err.message
           : t("CONTRIBUTION.REJECT_FAILED"),
+      );
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleRestore = async () => {
+    setActionLoading(true);
+    setActionError(null);
+    try {
+      const restored = await contributionsApi.restoreContribution(contributionId);
+      setContribution(restored);
+    } catch (err) {
+      setActionError(
+        err instanceof ApiError
+          ? err.message
+          : t("CONTRIBUTION.RESTORE_FAILED"),
       );
     } finally {
       setActionLoading(false);
@@ -230,21 +260,32 @@ export default function ContributionReviewPage({
         {t("CONTRIBUTION.BACK_TO_LIST")}
       </Button>
 
-      {/* Page Title */}
-      <Stack
-        direction="row"
-        sx={{ alignItems: "center", mb: 3, gap: 2, flexWrap: "wrap" }}
-      >
-        <Typography variant="h4">
-          {t("CONTRIBUTION.REVIEW_TITLE")}
-        </Typography>
-        <Chip
-          label={statusLabel(contribution.status)}
-          color={getStatusColor(contribution.status)}
-          size="small"
-          sx={{ fontWeight: 600 }}
-        />
-      </Stack>
+      <BilingualPageHeader
+        title="CONTRIBUTION.REVIEW_TITLE"
+        titleAdornment={
+          <Chip
+            label={statusLabel(contribution.status)}
+            color={getStatusColor(contribution.status)}
+            size="small"
+            sx={{ fontWeight: 600 }}
+          />
+        }
+        breadcrumbs={
+          trailLoading
+            ? undefined
+            : [
+                ...contributionBreadcrumbs(trail, locale, {
+                  linkWord: true,
+                  fallbackWord: {
+                    id: contribution.word_id,
+                    en: contribution.word_en,
+                    kh: contribution.word_kh,
+                  },
+                }),
+                { label: "CONTRIBUTION.REVIEW_TITLE" },
+              ]
+        }
+      />
 
       {/* Action Error */}
       {actionError && (
@@ -374,6 +415,21 @@ export default function ContributionReviewPage({
                   value={contribution.rejection_reason}
                 />
               )}
+              {contribution.status === "rejected" && contribution.purge_at && (
+                <DetailRow
+                  label={t("CONTRIBUTION.FIELD_DELETES_ON")}
+                  value={`${formatDateTime(contribution.purge_at, locale)} · ${
+                    (() => {
+                      const days = daysUntilPurge(contribution.purge_at) ?? 0;
+                      return days === 0
+                        ? t("CONTRIBUTION.DELETES_TODAY")
+                        : days === 1
+                          ? t("CONTRIBUTION.DELETES_IN_ONE_DAY")
+                          : t("CONTRIBUTION.DELETES_IN_DAYS").replace("{days}", String(days));
+                    })()
+                  }`}
+                />
+              )}
 
               <Divider />
 
@@ -387,8 +443,58 @@ export default function ContributionReviewPage({
         </Card>
       </Box>
 
-      {/* Action Section-only for pending contributions */}
-      {contribution.status === "pending" && (
+      {/* Restore Section-rejected contributions await auto-deletion */}
+      {contribution.status === "rejected" && (
+        <Card sx={{ mt: 3 }}>
+          <CardContent sx={{ p: 3 }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 1 }}>
+              {t("CONTRIBUTION.REVIEW_ACTIONS")}
+            </Typography>
+            <Typography sx={{ fontSize: KslFontSizes.sm, color: "text.secondary", mb: 2 }}>
+              {t("CONTRIBUTION.TRASH_NOTICE")}
+            </Typography>
+            <Button
+              variant="outlined"
+              color="warning"
+              startIcon={
+                actionLoading ? (
+                  <CircularProgress size={18} color="inherit" />
+                ) : (
+                  <RestoreRounded />
+                )
+              }
+              disabled={actionLoading}
+              onClick={handleRestore}
+              sx={{ textTransform: "none", fontWeight: 600 }}
+            >
+              {t("CONTRIBUTION.RESTORE")}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      <ConfirmDialog
+        open={confirmAction !== null}
+        onClose={() => setConfirmAction(null)}
+        onConfirm={confirmAction === "approve" ? handleApprove : handleReject}
+        confirmColor={confirmAction === "approve" ? "success" : "error"}
+        title={t(
+          confirmAction === "approve"
+            ? "CONTRIBUTION.CONFIRM_APPROVE_TITLE"
+            : "CONTRIBUTION.CONFIRM_REJECT_TITLE",
+        )}
+        message={t(
+          confirmAction === "approve"
+            ? "CONTRIBUTION.CONFIRM_APPROVE_MESSAGE"
+            : "CONTRIBUTION.CONFIRM_REJECT_MESSAGE",
+        ).replace("{name}", contribution.contributor_name)}
+        confirmLabel={t(
+          confirmAction === "approve" ? "CONTRIBUTION.APPROVE" : "CONTRIBUTION.REJECT",
+        )}
+      />
+
+      {/* Action Section-pending can be approved/rejected; approved can still be rejected */}
+      {(contribution.status === "pending" || contribution.status === "approved") && (
         <Card sx={{ mt: 3 }}>
           <CardContent sx={{ p: 3 }}>
             <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 2 }}>
@@ -397,22 +503,24 @@ export default function ContributionReviewPage({
 
             {!showRejectForm ? (
               <Stack direction="row" spacing={2}>
-                <Button
-                  variant="contained"
-                  color="success"
-                  startIcon={
-                    actionLoading ? (
-                      <CircularProgress size={18} color="inherit" />
-                    ) : (
-                      <Check />
-                    )
-                  }
-                  disabled={actionLoading}
-                  onClick={handleApprove}
-                  sx={{ textTransform: "none", fontWeight: 600 }}
-                >
-                  {t("CONTRIBUTION.APPROVE")}
-                </Button>
+                {contribution.status === "pending" && (
+                  <Button
+                    variant="contained"
+                    color="success"
+                    startIcon={
+                      actionLoading ? (
+                        <CircularProgress size={18} color="inherit" />
+                      ) : (
+                        <Check />
+                      )
+                    }
+                    disabled={actionLoading}
+                    onClick={() => setConfirmAction("approve")}
+                    sx={{ textTransform: "none", fontWeight: 600 }}
+                  >
+                    {t("CONTRIBUTION.APPROVE")}
+                  </Button>
+                )}
                 <Button
                   variant="contained"
                   color="error"
@@ -456,7 +564,7 @@ export default function ContributionReviewPage({
                       )
                     }
                     disabled={actionLoading || !rejectionReason.trim()}
-                    onClick={handleReject}
+                    onClick={() => setConfirmAction("reject")}
                     sx={{ textTransform: "none", fontWeight: 600 }}
                   >
                     {t("CONTRIBUTION.CONFIRM_REJECTION")}

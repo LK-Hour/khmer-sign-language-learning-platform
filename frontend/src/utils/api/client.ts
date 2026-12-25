@@ -97,6 +97,8 @@ export type ApiFetchOptions = RequestInit & {
   accessToken?: string;
   skipAuth?: boolean;
   retryOnUnauthorized?: boolean;
+  /** "response" hands back the raw Response (for file downloads) instead of parsed JSON. */
+  responseType?: "json" | "response";
 };
 
 let refreshPromise: Promise<string | null> | null = null;
@@ -221,6 +223,7 @@ export async function apiFetch<T>(
     accessToken,
     skipAuth,
     retryOnUnauthorized = true,
+    responseType = "json",
     headers: initHeaders,
     ...requestInit
   } = init;
@@ -275,6 +278,10 @@ export async function apiFetch<T>(
     // transient error.
     const { message, detail } = await extractResponseError(res);
     throw new ApiError(res.status, path, message, detail);
+  }
+
+  if (responseType === "response") {
+    return res as T;
   }
 
   if (res.status === 204) {

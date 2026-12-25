@@ -20,7 +20,7 @@ import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
-import PageHeader from "@/features/admin/components/shared/PageHeader";
+import BilingualPageHeader from "../components/shared/BilingualPageHeader";
 import AreaChart from "@/features/admin/components/charts/AreaChart";
 import EmptyState from "@/components/ui/EmptyState";
 import { useTranslation } from "@/i18n/useTranslation";
@@ -352,12 +352,12 @@ export default function AdminAnalyticsDashboard() {
   };
 
   const header = (
-    <PageHeader
-      title={t("ANALYTICS.TITLE")}
+    <BilingualPageHeader
+      title="ANALYTICS.TITLE"
       subtitle={t("ANALYTICS.SUBTITLE")}
       breadcrumbs={[
-        { label: t("PAGE.ANALYTICS"), href: `/${locale}/admin` },
-        { label: t("ANALYTICS.TITLE") },
+        { label: "PAGE.ANALYTICS", href: `/${locale}/admin` },
+        { label: "ANALYTICS.TITLE" },
       ]}
     />
   );

@@ -13,6 +13,10 @@ import { KslColors, KslFontSizes, KslRadii } from "@/theme/theme";
 
 import { createMismatchDetector } from "../ml/mismatchDetector";
 import { useSentenceRealtimePredictor } from "../ml/useSentenceRealtimePredictor";
+import {
+  HAND_CONNECTOR_STYLE,
+  HAND_POINT_STYLE,
+} from "@/features/shared/landmarkStyles";
 
 const SAMPLE_INTERVAL_MS = 100;
 /** Consecutive frames the live prediction must match the target character
@@ -183,16 +187,8 @@ export default function SentenceSpellingCameraPanel({
         }
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         for (const landmarks of detection.landmarks) {
-          drawingUtils.drawConnectors(landmarks, HandLandmarker.HAND_CONNECTIONS, {
-            color: "#21d07a",
-            lineWidth: 1.5,
-          });
-          drawingUtils.drawLandmarks(landmarks, {
-            color: "#ffffff",
-            fillColor: "#21d07a",
-            lineWidth: 1,
-            radius: 2,
-          });
+          drawingUtils.drawConnectors(landmarks, HandLandmarker.HAND_CONNECTIONS, HAND_CONNECTOR_STYLE);
+          drawingUtils.drawLandmarks(landmarks, HAND_POINT_STYLE);
         }
       }
     }, SAMPLE_INTERVAL_MS);

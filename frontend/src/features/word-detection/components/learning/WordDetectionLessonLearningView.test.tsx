@@ -6,9 +6,12 @@ import type WordDetectionLessonPracticeStep from "./WordDetectionLessonPracticeS
 import type { WdLessonDetail, WdChapter, WdUnit } from "../../types";
 
 const state = vi.hoisted(() => ({
-  prediction: { label: null as string | null, confidence: 0, seq: 0, sampledAt: 0 },
+  // The per-sign hook's latest options: tests deliver verdicts through onVerdict.
+  sign: null as { listening: boolean; targetLabel: string; onVerdict: (v: { label: string; confidence: number; seq: number }) => void } | null,
+  seq: 0,
+  feed: vi.fn(), signReset: vi.fn(), predictSign: vi.fn(),
   complete: vi.fn(), push: vi.fn(), prefetch: vi.fn(),
-  connect: vi.fn(), disconnect: vi.fn(), reset: vi.fn(), send: vi.fn(),
+  connect: vi.fn(), disconnect: vi.fn(), reset: vi.fn(),
   detect: vi.fn(), resetSequence: vi.fn(), stopRecording: vi.fn(),
   record: vi.fn(() => new Promise(() => {})), upload: vi.fn(),
   t: (key: string) => key,
@@ -27,21 +30,27 @@ vi.mock("@/features/word-detection/hooks/useWordDetectionPracticeActions", () =>
 vi.mock("@/features/word-detection/hooks/useWordRecording", () => ({ useWordRecording: () => ({ recordForDuration: state.record, stopRecording: state.stopRecording, isRecording: true }) }));
 vi.mock("@/features/word-detection/hooks/useWordContributionUpload", () => ({ useWordContributionUpload: () => ({ isUploading: true, uploadContribution: state.upload }) }));
 vi.mock("@/features/word-detection/ml/useWordDetectionLandmarker", () => ({ WORD_DETECTION_SEQUENCE_LENGTH: 30, WORD_DETECTION_TOTAL_FEATURES: 258, useWordDetectionLandmarker: () => ({ detectLandmarks: state.detect, resetSequence: state.resetSequence, isReady: true }) }));
-vi.mock("@/features/word-detection/ml/useWordRealtimePredictor", () => ({ useWordRealtimePredictor: () => ({ connect: state.connect, disconnect: state.disconnect, resetLivePrediction: state.reset, sendFeatures: state.send, livePrediction: state.prediction, connectionState: "ready" }) }));
+vi.mock("@/features/word-detection/ml/useWordRealtimePredictor", () => ({ useWordRealtimePredictor: () => ({ connect: state.connect, disconnect: state.disconnect, resetLivePrediction: state.reset, predictSign: state.predictSign, connectionState: "ready" }) }));
+vi.mock("@/features/word-detection/ml/useWordSignVerdict", () => ({ useWordSignVerdict: (options: NonNullable<typeof state.sign>) => {
+  state.sign = options;
+  return { feed: state.feed, reset: state.signReset, status: { state: "IDLE", progress: 0 },
+    hintKey: options.listening ? "WORD_DETECTION.LESSON.SIGN_IDLE" : null };
+} }));
 import WordDetectionLessonLearningView from "./WordDetectionLessonLearningView";
 const lesson = { id: 1, word: "hello", orderIndex: 2 } as WdLessonDetail;
 const props = { lesson, chapter: { orderIndex: 1 } as WdChapter, unit: { orderIndex: 1 } as WdUnit, nextLessonId: 2 };
-beforeEach(() => { vi.useFakeTimers(); state.prediction = { label: null, confidence: 0, seq: 0, sampledAt: 0 }; });
+beforeEach(() => { vi.useFakeTimers(); state.sign = null; });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks(); });
+const detection = { handDetected: true, handLandmarks: [], poseLandmarks: [], sequenceFeatures: null };
+/** One recorded sign -> one verdict from the per-sign hook. */
+async function verdict(label: string, confidence: number) {
+  await act(async () => { state.sign!.onVerdict({ label, confidence, seq: ++state.seq }); });
+}
 async function pass() {
   const rendered = render(<WordDetectionLessonLearningView {...props} />);
   await act(async () => {}); // initial attempt reset
-  act(() => state.step!.onDetection!({ handDetected: true, handLandmarks: [], poseLandmarks: [], sequenceFeatures: null }));
-  state.prediction = { label: "hello", confidence: 93, seq: 1, sampledAt: 100 };
-  rendered.rerender(<WordDetectionLessonLearningView {...props} />);
-  state.prediction = { label: "hello", confidence: 93, seq: 2, sampledAt: 500 };
-  rendered.rerender(<WordDetectionLessonLearningView {...props} />);
-  await act(async () => {});
+  act(() => state.step!.onDetection!(detection));
+  await verdict("hello", 93);
   return rendered;
 }
 it("Continue waits for the auto-save, while recording/upload states do not block it", async () => {
@@ -68,64 +77,58 @@ it("a failed auto-save stays on the lesson and Continue retries the successful s
   expect(state.push).toHaveBeenCalledOnce();
 });
 
-it.each(["before first response", "between responses"])("saves valid delayed predictions when hands leave %s", async (when) => {
+it("accepts a verdict that arrives after the hands left the frame", async () => {
   state.complete.mockResolvedValue(true);
-  const rendered = render(<WordDetectionLessonLearningView {...props} />);
+  render(<WordDetectionLessonLearningView {...props} />);
   await act(async () => {});
-  const detection = { handDetected: true, handLandmarks: [], poseLandmarks: [], sequenceFeatures: null };
   await act(async () => {
     state.step!.onRawStreamReady!({ active: true } as MediaStream);
     state.step!.onDetection!(detection);
     vi.advanceTimersByTime(300);
   });
   expect(state.record).toHaveBeenCalled(); // Recording is still pending.
-  const lowerHands = async () => {
-    await act(async () => {
-      state.step!.onDetection!({ ...detection, handDetected: false });
-      vi.advanceTimersByTime(100); // Previously reset accumulated prediction evidence.
-    });
-  };
-  if (when === "before first response") await lowerHands();
-  state.prediction = { label: "hello", confidence: 100, seq: 1, sampledAt: 100 };
-  rendered.rerender(<WordDetectionLessonLearningView {...props} />);
-  await act(async () => {});
-  expect(state.complete).not.toHaveBeenCalled(); // One confident frame is insufficient.
-  if (when === "between responses") await lowerHands();
-  state.prediction = { label: "hello", confidence: 100, seq: 2, sampledAt: 500 };
-  rendered.rerender(<WordDetectionLessonLearningView {...props} />);
-  await act(async () => {});
+  // The sign ends by lowering the hands; its verdict comes back afterwards.
+  await act(async () => {
+    state.step!.onDetection!({ ...detection, handDetected: false });
+    vi.advanceTimersByTime(300);
+  });
+  await verdict("hello", 100);
   expect(state.step!.continueEnabled).toBe(true);
   expect(state.complete).toHaveBeenCalledExactlyOnceWith(lesson, 100, true);
   expect(state.step!.progressSaveStatus).toBe("saved");
 });
 
-it("does not save an isolated 100% prediction followed by conflicting evidence", async () => {
-  state.complete.mockResolvedValue(true);
-  const rendered = render(<WordDetectionLessonLearningView {...props} />);
+it("feeds camera detections to the sign hook and listens for the lesson word", async () => {
+  render(<WordDetectionLessonLearningView {...props} />);
   await act(async () => {});
-  state.prediction = { label: "hello", confidence: 100, seq: 1, sampledAt: 100 };
-  rendered.rerender(<WordDetectionLessonLearningView {...props} />);
-  state.prediction = { label: "other", confidence: 100, seq: 2, sampledAt: 500 };
-  rendered.rerender(<WordDetectionLessonLearningView {...props} />);
-  await act(async () => {});
-  expect(state.step!.continueEnabled).toBe(false);
-  expect(state.complete).not.toHaveBeenCalled();
+  act(() => state.step!.onDetection!(detection));
+  expect(state.feed).toHaveBeenCalledWith(detection);
+  expect(state.sign).toMatchObject({ listening: true, targetLabel: "hello" });
+  expect(state.step!.signHint).toBe("WORD_DETECTION.LESSON.SIGN_IDLE");
 });
 
-it("expires a provisional result after a short pause and shows a fresh response", async () => {
-  const rendered = render(<WordDetectionLessonLearningView {...props} />);
+it("a wrong word is one failed attempt; listening resumes after the automatic retry", async () => {
+  render(<WordDetectionLessonLearningView {...props} />);
   await act(async () => {});
-  state.prediction = { label: "hello", confidence: 100, seq: 1, sampledAt: 100 };
-  rendered.rerender(<WordDetectionLessonLearningView {...props} />);
-  expect(state.step!.livePredictionVisible).toBe(true);
-  await act(async () => { vi.advanceTimersByTime(1499); });
-  expect(state.step!.livePredictionVisible).toBe(true);
-  await act(async () => { vi.advanceTimersByTime(1); });
-  expect(state.step!.livePredictionVisible).toBe(false);
+  act(() => state.step!.onDetection!(detection));
+  await verdict("other", 95);
+  expect(state.step!.continueEnabled).toBe(false);
   expect(state.complete).not.toHaveBeenCalled();
-  state.prediction = { label: "hello", confidence: 100, seq: 2, sampledAt: 200 };
-  rendered.rerender(<WordDetectionLessonLearningView {...props} />);
-  expect(state.step!.livePredictionVisible).toBe(true);
+  expect(state.sign!.listening).toBe(false); // verdict shown, retry pending
+  await act(async () => { vi.advanceTimersByTime(1600); });
+  expect(state.sign!.listening).toBe(true);
+  expect(state.signReset).toHaveBeenCalled();
+  await verdict("hello", 90);
+  expect(state.step!.continueEnabled).toBe(true);
+});
+
+it("ignores further verdicts once the lesson is passed", async () => {
+  state.complete.mockResolvedValue(true);
+  await pass();
+  expect(state.sign!.listening).toBe(false);
+  await verdict("other", 99);
+  expect(state.step!.predictedLabel).toBe("hello");
+  expect(state.complete).toHaveBeenCalledOnce();
 });
 
 it("keeps a confirmed prediction visible while progress is saving", async () => {

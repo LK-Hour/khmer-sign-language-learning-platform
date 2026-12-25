@@ -21,6 +21,8 @@ import { KslColors, KslFontSizes, KslLineHeights, KslRadii } from "@/theme/theme
 
 import { useFingerSpellingProgressStat } from "./hooks/useFingerSpellingProgressStat";
 import { useWordDetectionProgressStat } from "./hooks/useWordDetectionProgressStat";
+import ProfessionalBadge from "@/features/word-translation/components/ProfessionalBadge";
+
 import LearningModeCard from "./LearningModeCard";
 import Footer from "./FooterCard";
 
@@ -35,6 +37,7 @@ export default function LandingPage() {
   const fingerSpellingHref = `/${locale}${ROUTES.fingerSpelling.root}`;
   const wordDetectionHref = `/${locale}${ROUTES.words.root}`;
   const sentenceSpellingHref = `/${locale}${ROUTES.sentenceSpelling.root}`;
+  const wordTranslationHref = `/${locale}${ROUTES.wordTranslation.root}`;
 
   useEffect(() => {
     const { hasSeenLandingDialog } = usePermissionStore.getState();
@@ -205,13 +208,30 @@ export default function LandingPage() {
             />
           </Grid>
 
-          <Grid size={{ xs: 12 }}>
+          <Grid size={{ xs: 12, md: 6 }}>
             <LearningModeCard
               href={sentenceSpellingHref}
               modeLabel={t("HOME.MODE_03")}
               title={t("NAV.SENTENCE_SPELLING")}
               description={t("HOME.SENTENCE_SPELLING_DESC")}
               stat=""
+            />
+          </Grid>
+
+          <Grid size={{ xs: 12, md: 6 }}>
+            <LearningModeCard
+              href={wordTranslationHref}
+              modeLabel={t("HOME.MODE_04")}
+              title={t("NAV.WORD_TRANSLATION")}
+              description={t("HOME.WORD_TRANSLATION_DESC")}
+              stat=""
+              badge={
+                <ProfessionalBadge
+                  label={t("HOME.PROFESSIONAL_BADGE")}
+                  color={KslColors.primary}
+                  fontSize={KslFontSizes.sm}
+                />
+              }
             />
           </Grid>
         </Grid>

@@ -11,7 +11,11 @@ import {
   CircularProgress,
   Box,
 } from "@mui/material";
-import PageHeader from "../components/shared/PageHeader";
+import { navPathTo } from "../components/sidebar/navConfig";
+import BilingualPageHeader, {
+  type BilingualPageHeaderProps,
+} from "../components/shared/BilingualPageHeader";
+import BilingualCell from "../components/shared/BilingualCell";
 import DataTable, { type DataTableColumn } from "../components/shared/DataTable";
 import StatusChip from "../components/shared/StatusChip";
 import RowActionsMenu from "../components/shared/RowActionsMenu";
@@ -19,9 +23,11 @@ import ConfirmDialog from "../components/shared/ConfirmDialog";
 import { listExercises, deleteExercise } from "../api/adminApi";
 import type { AdminExercise, AdminTrack, PublishStatus } from "../api/types";
 import { ApiError } from "@/utils/api/client";
+import type { Locale } from "@/i18n/config";
 import { useLocale } from "@/i18n/locale-context";
 import { useTranslation } from "@/i18n/useTranslation";
 import type { TranslationKey } from "@/i18n/translations";
+import { KslFontSizes } from "@/theme/theme";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -31,6 +37,7 @@ export interface QuizExercise {
   id: number;
   question: string;
   question_kh: string;
+  question_en: string;
   type: string;
   options_count: number;
   status: PublishStatus;
@@ -50,6 +57,8 @@ const TYPE_LABEL_KEYS: Record<string, TranslationKey> = {
   image_select: "QUIZ_ADMIN.TYPE_IMAGE_SELECT",
   free_form: "QUIZ_ADMIN.TYPE_FREE_FORM",
   matching: "QUIZ_ADMIN.TYPE_MATCHING",
+  true_false: "QUIZ_ADMIN.TYPE_TRUE_FALSE",
+  multiple_answer: "QUIZ_ADMIN.TYPE_MULTIPLE_ANSWER",
 };
 
 function typeLabel(type: string, t: (key: TranslationKey) => string): string {
@@ -77,11 +86,15 @@ function typeChipColor(theme: Theme, type: string) {
   return { bgcolor: alpha(base, dark ? 0.16 : 0.08), color: dark ? darkText : base };
 }
 
-function mapExercises(data: AdminExercise[]): QuizExercise[] {
+function mapExercises(data: AdminExercise[], locale: Locale): QuizExercise[] {
   return data.map((ex) => ({
     id: ex.id,
-    question: ex.question_en || ex.question_kh,
+    question:
+      locale === "kh"
+        ? ex.question_kh || ex.question_en
+        : ex.question_en || ex.question_kh,
     question_kh: ex.question_kh,
+    question_en: ex.question_en,
     type: ex.exercise_type,
     options_count: ex.options?.length ?? 0,
     status: ex.publish_status,
@@ -112,13 +125,13 @@ export default function UnitExercisePage({ unitId, track }: UnitExercisePageProp
     setError(null);
     try {
       const data = await listExercises(track, { unit_id: unitId });
-      setExercises(mapExercises(data));
+      setExercises(mapExercises(data, locale));
     } catch (err) {
       setError(loadErrorState(err, "Failed to load exercises"));
     } finally {
       setLoading(false);
     }
-  }, [track, unitId]);
+  }, [track, unitId, locale]);
 
   useEffect(() => {
     fetchExercises();
@@ -151,7 +164,7 @@ export default function UnitExercisePage({ unitId, track }: UnitExercisePageProp
     } finally {
       setDeleting(false);
     }
-  }, [deleteTarget, track, fetchExercises]);
+  }, [deleteTarget, track, fetchExercises, t]);
 
   // Table columns: ID, Question, Type, Options count, Status, Actions
   const columns: DataTableColumn<QuizExercise>[] = useMemo(
@@ -160,7 +173,7 @@ export default function UnitExercisePage({ unitId, track }: UnitExercisePageProp
       {
         id: "question",
         label: t("QUIZ_ADMIN.QUESTION"),
-        render: (row) => row.question,
+        render: (row) => <BilingualCell kh={row.question_kh} en={row.question_en} />,
       },
       {
         id: "type",
@@ -173,7 +186,7 @@ export default function UnitExercisePage({ unitId, track }: UnitExercisePageProp
             sx={(theme) => ({
               ...typeChipColor(theme, row.type),
               height: 22,
-              fontSize: "0.6875rem",
+              fontSize: KslFontSizes["2xs"],
               fontWeight: 700,
               textTransform: "uppercase",
             })}
@@ -208,22 +221,26 @@ export default function UnitExercisePage({ unitId, track }: UnitExercisePageProp
     [handleEdit, t],
   );
 
-  const trackLabel = track === "finger" ? t("ADMIN.TRACK_FINGER") : t("ADMIN.TRACK_WORD_DETECTION");
+  const unitTitle = (key: "QUIZ_ADMIN.TITLE" | "QUIZ_ADMIN.UNIT_N") =>
+    (tr: (k: TranslationKey) => string) => tr(key).replace("{id}", String(unitId));
+  const headerProps: BilingualPageHeaderProps = {
+    title: unitTitle("QUIZ_ADMIN.TITLE"),
+    breadcrumbs: [
+      { label: "ADMIN.NAV_LEARNING_MANAGEMENT", navPath: navPathTo("learning-mgmt") },
+      { label: "ADMIN.NAV_UNIT_EXERCISE", navPath: navPathTo("unit-exercise") },
+      track === "finger"
+        ? { label: "ADMIN.NAV_FINGER_SPELLING", navPath: navPathTo("exercise-fs") }
+        : { label: "ADMIN.NAV_WORD_DETECTION", navPath: navPathTo("exercise-wd") },
+      { label: unitTitle("QUIZ_ADMIN.UNIT_N") },
+    ],
+  };
 
   // ── Loading state ──────────────────────────────────────────────────────────
 
   if (loading) {
     return (
       <>
-        <PageHeader
-          title={t("QUIZ_ADMIN.TITLE").replace("{id}", String(unitId))}
-          breadcrumbs={[
-            { label: t("ADMIN.NAV_SECTION_LEARNING") },
-            { label: trackLabel },
-            { label: t("PAGE.UNIT_EXERCISE") },
-            { label: t("QUIZ_ADMIN.UNIT_N").replace("{id}", String(unitId)) },
-          ]}
-        />
+        <BilingualPageHeader {...headerProps} />
         <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
           <CircularProgress />
         </Box>
@@ -236,15 +253,7 @@ export default function UnitExercisePage({ unitId, track }: UnitExercisePageProp
   if (error) {
     return (
       <>
-        <PageHeader
-          title={t("QUIZ_ADMIN.TITLE").replace("{id}", String(unitId))}
-          breadcrumbs={[
-            { label: t("ADMIN.NAV_SECTION_LEARNING") },
-            { label: trackLabel },
-            { label: t("PAGE.UNIT_EXERCISE") },
-            { label: t("QUIZ_ADMIN.UNIT_N").replace("{id}", String(unitId)) },
-          ]}
-        />
+        <BilingualPageHeader {...headerProps} />
         <Box sx={{ mx: 3, mt: 2 }}>
           <LoadError error={error} onRetry={fetchExercises} />
         </Box>
@@ -256,14 +265,8 @@ export default function UnitExercisePage({ unitId, track }: UnitExercisePageProp
 
   return (
     <>
-      <PageHeader
-        title={t("QUIZ_ADMIN.TITLE").replace("{id}", String(unitId))}
-        breadcrumbs={[
-          { label: t("ADMIN.NAV_SECTION_LEARNING") },
-          { label: trackLabel },
-          { label: t("PAGE.UNIT_EXERCISE") },
-          { label: t("QUIZ_ADMIN.UNIT_N").replace("{id}", String(unitId)) },
-        ]}
+      <BilingualPageHeader
+        {...headerProps}
         action={
           <Button
             variant="contained"
@@ -276,6 +279,7 @@ export default function UnitExercisePage({ unitId, track }: UnitExercisePageProp
       />
 
       <DataTable<QuizExercise>
+        entityLabel={t("ADMIN.NAV_UNIT_EXERCISE")}
         columns={columns}
         rows={pagedRows}
         onRowClick={(row) => handleEdit(row.id)}

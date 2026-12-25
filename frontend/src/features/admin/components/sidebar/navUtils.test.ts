@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { findAncestorIds, stripLocalePrefix, toggleAccordionPath } from "./navUtils";
+import { findAncestorIds, findNavPath, stripLocalePrefix, toggleAccordionPath } from "./navUtils";
+import { navPathTo } from "./navConfig";
 import type { NavTreeNodeConfig } from "./navTypes";
 
 describe("findAncestorIds", () => {
@@ -120,5 +121,42 @@ describe("toggleAccordionPath", () => {
   it("collapses older state that had several branches open", () => {
     expect(toggleAccordionPath(["learning-mgmt", "dictionary", "users"], "users", [])).toEqual([]);
     expect(toggleAccordionPath(["learning-mgmt", "dictionary"], "users", [])).toEqual(["users"]);
+  });
+});
+
+describe("findNavPath", () => {
+  const tree: NavTreeNodeConfig[] = [
+    {
+      id: "learning-mgmt",
+      title: "Learning Management",
+      children: [
+        {
+          id: "finger-spelling",
+          title: "Finger Spelling",
+          children: [{ id: "fs-units", title: "Units", path: "/admin/learning/finger-spelling/units" }],
+        },
+      ],
+    },
+    { id: "feedback", title: "Feedback", path: "/admin/feedback" },
+  ];
+
+  it("returns the path from the root down to the node, inclusive", () => {
+    expect(findNavPath(tree, "finger-spelling")).toEqual(["learning-mgmt", "finger-spelling"]);
+    expect(findNavPath(tree, "fs-units")).toEqual(["learning-mgmt", "finger-spelling", "fs-units"]);
+    expect(findNavPath(tree, "feedback")).toEqual(["feedback"]);
+  });
+
+  it("returns [] for a node that is not in the tree", () => {
+    expect(findNavPath(tree, "contrib-unit-1")).toEqual([]);
+  });
+});
+
+describe("navPathTo", () => {
+  it("resolves the breadcrumb sections against the real sidebar config", () => {
+    expect(navPathTo("learning-mgmt")).toEqual(["learning-mgmt"]);
+    expect(navPathTo("exercise-fs")).toEqual(["learning-mgmt", "unit-exercise", "exercise-fs"]);
+    for (const id of ["word-detection", "dictionary", "users", "media-library", "data-contribution"]) {
+      expect(navPathTo(id).at(-1)).toBe(id);
+    }
   });
 });

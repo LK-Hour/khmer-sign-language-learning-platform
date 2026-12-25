@@ -13,6 +13,8 @@ export interface NavTreeNodeConfig {
   path?: string;
   /** Icon-typically on top-level items */
   icon?: React.ElementType;
+  /** Pending-item count shown as a badge on the row */
+  badge?: number;
   /** Static child nodes */
   children?: NavTreeNodeConfig[];
   /**
