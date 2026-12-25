@@ -8,8 +8,9 @@ uploads. No additional npm packages are required.
 ## Options
 
 Learners open the ⋮ button in the camera's top-right corner (tooltip:
-"Privacy") and pick from the menu. There is no "Off" item: choosing the checked
-option again turns the mask off (the normal preview).
+"Privacy") and pick from the menu. The "Face cover" switch at the
+top turns the cover off (the normal preview) or back on with the last used
+style (blur the first time). Choosing a style also turns it on.
 
 | Option | Effect |
 | --- | --- |
@@ -76,7 +77,7 @@ instances do not load MediaPipe.
   margin. Tracks up to two faces; all returned outlines are covered.
 - Only face regions are painted. While loading, when no face is detected, or on
   a detector error, the camera stays visible and a small status pill is shown at
-  the top. Choosing another option and back retries an error.
+  the top. Switching the cover off and on retries an error.
 - Fast head movement: each face is kept as a track matched by nearest center.
   If a face is missed (motion blur, a quick turn), its last outline is held for
   `HOLD_MS` (800 ms), moved along its recent velocity (up to 150 ms ahead) and

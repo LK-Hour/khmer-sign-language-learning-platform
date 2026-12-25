@@ -6,37 +6,38 @@ import CheckRounded from "@mui/icons-material/CheckRounded";
 import FaceRetouchingOffRounded from "@mui/icons-material/FaceRetouchingOffRounded";
 import FaceRounded from "@mui/icons-material/FaceRounded";
 import MoreVertRounded from "@mui/icons-material/MoreVertRounded";
-import { IconButton, ListItemIcon, ListItemText, Menu, MenuItem, Tooltip } from "@mui/material";
+import { Divider, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, Tooltip } from "@mui/material";
 import { useId, useState, type ReactElement } from "react";
+import IosSwitch from "@/features/admin/components/shared/IosSwitch";
 import type { TranslationKey } from "@/i18n/translations";
 import { useTranslation } from "@/i18n/useTranslation";
 import { KslColors, KslFontSizes } from "@/theme/theme";
-import { FACE_MASK_OPTIONS, useFaceMaskPreference, type FaceMaskOption } from "./useFaceMaskPreference";
+import { FACE_MASK_OPTIONS, useFaceMaskPreference, type FaceMaskStyle } from "./useFaceMaskPreference";
 
-type MaskOption = Exclude<FaceMaskOption, "off">;
-
-const OPTIONS: Record<MaskOption, { label: TranslationKey; icon: ReactElement }> = {
+const OPTIONS: Record<FaceMaskStyle, { label: TranslationKey; icon: ReactElement }> = {
   blur: { label: "FACE_MASK.BLUR", icon: <BlurOnRounded fontSize="small" /> },
   avatar: { label: "FACE_MASK.AVATAR", icon: <FaceRounded fontSize="small" /> },
   solid: { label: "FACE_MASK.SOLID", icon: <FaceRetouchingOffRounded fontSize="small" /> },
   skeleton: { label: "FACE_MASK.SKELETON", icon: <AccessibilityNewRounded fontSize="small" /> },
 };
 
-const MASK_OPTIONS = FACE_MASK_OPTIONS.filter((option): option is MaskOption => option !== "off");
+const MASK_OPTIONS = FACE_MASK_OPTIONS.filter((option): option is FaceMaskStyle => option !== "off");
 
 /**
  * Privacy menu drawn over the camera's top-right corner: a vertical-dots button
  * opens the mask choices. Mount it inside the camera's positioned container.
  * Shares its value with every camera panel through useFaceMaskPreference.
- * There is no "Off" item: choosing the checked option again turns the mask off.
+ * The switch on top turns the cover off, or back on with the last used style;
+ * choosing a style also turns it on.
  */
 export default function FaceMaskPicker() {
   const { t } = useTranslation();
-  const [value, setValue] = useFaceMaskPreference();
+  const [value, setValue, setEnabled] = useFaceMaskPreference();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const buttonId = useId();
   const menuId = useId();
   const label = t("FACE_MASK.LABEL");
+  const enabled = value !== "off";
   const open = anchor !== null;
   // "Skeleton only" covers the camera with a dark layer: black dots would vanish on it.
   const onDarkCover = value === "skeleton";
@@ -89,16 +90,31 @@ export default function FaceMaskPicker() {
           },
         }}
       >
+        {/* The whole row is the control (the menu stays open); the switch only shows the state. */}
+        <MenuItem role="menuitemcheckbox" aria-checked={enabled} onClick={() => setEnabled(!enabled)}>
+          <ListItemText
+            primary={t("FACE_MASK.TOGGLE")}
+            slotProps={{ primary: { sx: { fontSize: KslFontSizes.sm, fontWeight: 600 } } }}
+          />
+          <IosSwitch
+            checked={enabled}
+            readOnly
+            aria-hidden="true"
+            slotProps={{ input: { tabIndex: -1 } }}
+            sx={{ ml: 2, pointerEvents: "none" }}
+          />
+        </MenuItem>
+        <Divider component="li" />
         {MASK_OPTIONS.map((option) => {
           const selected = option === value;
           return (
             <MenuItem
               key={option}
-              role="menuitemcheckbox"
+              role="menuitemradio"
               aria-checked={selected}
               selected={selected}
               onClick={() => {
-                setValue(selected ? "off" : option);
+                setValue(option);
                 setAnchor(null);
               }}
             >
