@@ -61,6 +61,18 @@ def record_practice_attempt(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lesson not found")
 
     progress = WordDetectionProgressService(db)
+    # A finished lesson can be repeated even if a new lesson now comes before it.
+    # No cache: it can lag behind progress written by another worker.
+    if progress.progress_status_for_lesson(
+        user.id, lesson_id
+    ) != "COMPLETED" and progress.is_lesson_locked_by_id(
+        user.id, lesson_id, is_admin=user.account_type == "admin", use_cache=False
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Lesson is locked. Complete the previous lesson first.",
+        )
+
     accuracy = body.accuracy
     passed = body.label_matched
     # Convert accuracy percentage (0-100) to a 0-1 confidence value for storage

@@ -79,10 +79,11 @@ class WordDetectionProgressService:
         *,
         active_only: bool = True,
         is_admin: bool = False,
+        use_cache: bool = True,
     ) -> bool:
         """Linear unlock: only the first curriculum lesson is free; each next needs the prior completed."""
         return WordDetectionLockingService(self.db).is_lesson_locked(
-            lesson_id, user_id, is_admin=is_admin
+            lesson_id, user_id, is_admin=is_admin, use_cache=use_cache
         )
 
     def progress_status_for_lesson(

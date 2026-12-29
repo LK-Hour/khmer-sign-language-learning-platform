@@ -83,7 +83,14 @@ class WordDetectionCurriculumService:
     def get_lesson(
         self, lesson_id: int, *, active_only: bool = True
     ) -> WordDetectionLesson | None:
-        return self.curriculum.get_lesson_by_id(lesson_id, active_only=active_only)
+        """With ``active_only`` the lesson's chapter and unit must be published too."""
+        lesson = self.curriculum.get_lesson_with_chapter(lesson_id, active_only=active_only)
+        if lesson is None or not active_only:
+            return lesson
+        chapter = lesson.chapter
+        if chapter is None or not is_live(chapter) or (chapter.unit and not is_live(chapter.unit)):
+            return None
+        return lesson
 
     def get_lesson_detail(
         self, lesson_id: int, *, active_only: bool = True
