@@ -1,4 +1,4 @@
-import { useAuthStore } from "@/store/auth.store";
+import { useAuthStore, type RefreshResponse } from "@/store/auth.store";
 import { API_BASE_URL, CSRF_HEADER_VALUE } from "./config";
 import { flushPendingLogout, isLogoutPending } from "./pendingLogout";
 
@@ -117,6 +117,34 @@ function markRefreshSucceeded(store: AuthStoreState) {
   store.setSessionCheckFailed(false);
 }
 
+/** The user id saved in this browser, which another tab may have changed. */
+function savedUserId(): string | undefined {
+  try {
+    const { name } = useAuthStore.persist.getOptions();
+    return JSON.parse(localStorage.getItem(name ?? "") ?? "null")?.state?.user?.id;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Accept a refreshed token, but only for the user this page belongs to. The
+ * cookie is shared by the whole browser, so it can turn out to be someone else's.
+ */
+function applyRefresh(userId: string, response: RefreshResponse): string | null {
+  const store = useAuthStore.getState();
+  // Someone logged in or out here while the request was on its way.
+  if (store.user?.id !== userId) return null;
+
+  if (store.setAccessToken(response)) {
+    markRefreshSucceeded(store);
+    return response.access_token;
+  }
+
+  store.clear();
+  return null;
+}
+
 export async function refreshAuthSession(
   options: { force?: boolean } = {}
 ): Promise<string | null> {
@@ -137,6 +165,15 @@ export async function refreshAuthSession(
     if (isLogoutPending()) {
       store.clear();
       await flushPendingLogout();
+      return null;
+    }
+
+    // Someone else logged in normally in another tab. Show their session here
+    // too, without sending the previous user's request under the new name.
+    // Checked before the store changes: every change overwrites the saved user.
+    const savedId = savedUserId();
+    if (savedId && savedId !== user.id) {
+      await useAuthStore.persist.rehydrate();
       return null;
     }
 
@@ -166,14 +203,7 @@ export async function refreshAuthSession(
             },
           });
           if (retryRes.ok) {
-            const retryToken = (await retryRes.json()) as {
-              access_token: string;
-              token_type: string;
-              user?: { id: string; email: string | null; first_name: string; last_name: string | null; picture: string | null; provider: string; account_type?: string; is_guest?: boolean } | null;
-            };
-            store.setAccessToken(retryToken);
-            markRefreshSucceeded(store);
-            return retryToken?.access_token;
+            return applyRefresh(user.id, (await retryRes.json()) as RefreshResponse);
           }
           // Only a second 401 means the session is gone; anything else
           // (e.g. 5xx while the database is down) must not log the user out.
@@ -188,14 +218,7 @@ export async function refreshAuthSession(
         return null;
       }
 
-      const tokenResp = (await res.json()) as {
-        access_token: string;
-        token_type: string;
-        user?: { id: string; email: string | null; first_name: string; last_name: string | null; picture: string | null; provider: string; account_type?: string; is_guest?: boolean } | null;
-      };
-      store.setAccessToken(tokenResp);
-      markRefreshSucceeded(store);
-      return tokenResp?.access_token;
+      return applyRefresh(user.id, (await res.json()) as RefreshResponse);
     } catch (err) {
       // Transient failure (e.g. the network is down). The caller treats a null
       // result as "could not refresh"; log so the failure isn't invisible.

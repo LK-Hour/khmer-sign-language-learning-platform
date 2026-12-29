@@ -79,7 +79,7 @@ describe('Bug Condition Exploration: Concurrent Refresh Deduplication Gap', () =
                 isTokenExpired: () => true,
                 setRefreshing: vi.fn(),
                 setSessionCheckFailed: vi.fn(),
-                setAccessToken: vi.fn(),
+                setAccessToken: vi.fn(() => true),
                 clear: vi.fn(),
               }),
             },

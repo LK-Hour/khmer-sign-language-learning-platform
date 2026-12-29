@@ -239,6 +239,7 @@ describe('Preservation: Successful single-caller refresh performs rotation', () 
                 setSessionCheckFailed: vi.fn(),
                 setAccessToken: (resp: { access_token: string; token_type: string }) => {
                   setAccessTokenCalledWith = resp;
+                  return true;
                 },
                 clear: vi.fn(),
               }),

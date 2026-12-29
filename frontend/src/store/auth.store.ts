@@ -24,6 +24,12 @@ export interface AuthTokenResponse {
   expires_in?: number | null;
 }
 
+export interface RefreshResponse {
+  access_token: string;
+  token_type: string;
+  user?: AuthUser | null;
+}
+
 interface AuthState {
   token: string | null;
   tokenExpiresAt: number | null;
@@ -40,8 +46,11 @@ interface AuthState {
   /** Start a local-only guest session. */
   setGuestAuth: () => void;
 
-  /** Update only the access token after a background refresh. Also updates user if present. */
-  setAccessToken: (response: { access_token: string; token_type: string; user?: AuthUser | null }) => void;
+  /**
+   * Update only the access token after a background refresh. Also updates user if present.
+   * Returns false, and changes nothing, when the token belongs to a different user.
+   */
+  setAccessToken: (response: RefreshResponse) => boolean;
 
   setRefreshing: (isRefreshing: boolean) => void;
 
@@ -138,7 +147,9 @@ export const useAuthStore = create<AuthState>()(
           isAuthenticated: true,
         }),
 
-      setAccessToken: (response) =>
+      setAccessToken: (response) => {
+        const currentId = get().user?.id;
+        if (!currentId || (response.user && response.user.id !== currentId)) return false;
         set((state) => {
           if (!state.user) return state;
           // If the refresh response includes user data, merge it to pick up role changes
@@ -155,7 +166,9 @@ export const useAuthStore = create<AuthState>()(
             user: updatedUser,
             isAuthenticated: true,
           };
-        }),
+        });
+        return true;
+      },
 
       setRefreshing: (isRefreshing) => set({ isRefreshing }),
 
