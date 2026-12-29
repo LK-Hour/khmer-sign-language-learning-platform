@@ -14,6 +14,7 @@ import { useWordRealtimePredictor } from "@/features/word-detection/ml/useWordRe
 import { useWordSignVerdict, type WordSignVerdict } from "@/features/word-detection/ml/useWordSignVerdict";
 import { useWordLessonSave } from "@/features/word-detection/hooks/useWordLessonSave";
 import { submitWdRecording } from "@/features/word-detection/api/practiceRecordings";
+import { ApiError } from "@/utils/api/client";
 import { labelsMatch, usePredictionRetry } from "@/features/shared/usePredictionRetry";
 import { useWordContributionUpload } from "@/features/word-detection/hooks/useWordContributionUpload";
 import { useWordRecording } from "@/features/word-detection/hooks/useWordRecording";
@@ -200,6 +201,12 @@ export default function WordDetectionLessonLearningView({
       });
     } catch (error) {
       if (session.canceled) return;
+      // The donation limit is reached. That is fine, and trying again would not
+      // help, so do not interrupt the lesson for it.
+      if (error instanceof ApiError && (error.status === 429 || error.status === 507)) {
+        console.info("Word contribution not saved:", error.message);
+        return;
+      }
       if (!session.active) {
         console.warn("Background word contribution upload failed", error);
         return;

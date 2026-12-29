@@ -1,9 +1,12 @@
-"""Trash lifecycle for rejected word-detection contributions.
+"""Automatic deletion of old word-detection contributions.
 
 Rejecting a contribution moves it to the trash (``trashed_at`` is stamped).
 Trashed contributions can be restored to ``pending`` by an admin; otherwise
 they are hard-deleted — DB row, orphaned ``contribution_medias`` row and the
 video file on disk — once they are older than the retention window.
+
+Pending contributions that nobody reviews are deleted the same way, after a
+longer time. That time restarts when a contribution is restored from the trash.
 """
 
 from __future__ import annotations
@@ -11,61 +14,41 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import datetime, timedelta
-from pathlib import Path
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from src.core.config import settings
 from src.db.session import SessionLocal
 from src.models.contribution_media import ContributionMedia
 from src.models.word_detection import WordDetectionContribution
+from src.services.word_detection.contribution_storage import contribution_video_path
 
 logger = logging.getLogger(__name__)
 
-_CONTRIBUTIONS_URL_PREFIX = "/data_set/word_detection_contributions/"
-
-
-def purge_at(trashed_at: datetime | None) -> datetime | None:
-    """When a contribution trashed at ``trashed_at`` will be hard-deleted."""
-    if trashed_at is None:
-        return None
-    return trashed_at + timedelta(days=settings.contribution_trash_retention_days)
-
-
-def contribution_video_path(contribution: WordDetectionContribution) -> Path | None:
-    """Resolve the contribution's video file on disk, confined to the contributions dir."""
-    root = settings.word_detection_contributions_dir.resolve()
-    relative: str | None = None
-
-    media = contribution.contribution_media
-    if media is not None and media.file_url.startswith(_CONTRIBUTIONS_URL_PREFIX):
-        relative = media.file_url[len(_CONTRIBUTIONS_URL_PREFIX):]
-    elif contribution.filename and contribution.word is not None:
-        from src.services.word_detection.word_detection_contribution_service import (
-            _safe_path_part,
+def purge_at(contribution: WordDetectionContribution) -> datetime | None:
+    """When this contribution will be hard-deleted, if nobody acts before."""
+    if contribution.status == "rejected" and contribution.trashed_at is not None:
+        return contribution.trashed_at + timedelta(
+            days=settings.contribution_trash_retention_days
         )
-
-        relative = f"{_safe_path_part(contribution.word.word_kh)}/{contribution.filename}"
-
-    if not relative:
-        return None
-    path = (root / relative).resolve()
-    # Never touch anything outside the contributions directory.
-    if not path.is_relative_to(root):
-        logger.warning("Refusing contribution file outside root: %s", path)
-        return None
-    return path
+    if contribution.status == "pending":
+        # updated_at: the last status change, so a restored one gets full time.
+        return contribution.updated_at + timedelta(
+            days=settings.contribution_pending_retention_days
+        )
+    return None
 
 
 def purge_expired_trash(db: Session) -> int:
-    """Hard-delete trashed contributions past the retention window.
+    """Hard-delete trashed and never-reviewed contributions past their time.
 
     Returns the number of contributions deleted. Files are removed only after
     the DB transaction commits, so a failed commit never loses a video whose
     row still exists.
     """
-    cutoff = func.now() - timedelta(days=settings.contribution_trash_retention_days)
+    trash_cutoff = func.now() - timedelta(days=settings.contribution_trash_retention_days)
+    pending_cutoff = func.now() - timedelta(days=settings.contribution_pending_retention_days)
     expired = (
         db.execute(
             select(WordDetectionContribution)
@@ -73,9 +56,18 @@ def purge_expired_trash(db: Session) -> int:
                 joinedload(WordDetectionContribution.contribution_media),
                 joinedload(WordDetectionContribution.word),
             )
-            .where(WordDetectionContribution.status == "rejected")
-            .where(WordDetectionContribution.trashed_at.isnot(None))
-            .where(WordDetectionContribution.trashed_at < cutoff)
+            .where(
+                or_(
+                    and_(
+                        WordDetectionContribution.status == "rejected",
+                        WordDetectionContribution.trashed_at < trash_cutoff,
+                    ),
+                    and_(
+                        WordDetectionContribution.status == "pending",
+                        WordDetectionContribution.updated_at < pending_cutoff,
+                    ),
+                )
+            )
         )
         .unique()
         .scalars()
@@ -109,7 +101,7 @@ def purge_expired_trash(db: Session) -> int:
         except OSError:
             logger.exception("Failed to delete purged contribution video %s", path)
 
-    logger.info("Purged %d expired trashed contribution(s)", len(expired_ids))
+    logger.info("Purged %d expired contribution(s)", len(expired_ids))
     return len(expired_ids)
 
 

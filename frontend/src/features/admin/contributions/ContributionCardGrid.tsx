@@ -7,20 +7,23 @@ import {
   ButtonBase,
   Card,
   Grid,
+  Pagination,
   Skeleton,
   Stack,
-  Typography,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import EmptyState from "@/components/ui/EmptyState";
 import type { TranslationKey } from "@/i18n/translations";
 import { useTranslation } from "@/i18n/useTranslation";
 import { ApiError } from "@/utils/api/client";
 
-import type { ContributionDetail } from "../api/contributionsAdminApi";
+import type {
+  ContributionPage,
+  ContributionStatusFilter as StatusFilter,
+} from "../api/contributionsAdminApi";
 import * as contributionsApi from "../api/contributionsAdminApi";
 import BilingualPageHeader from "../components/shared/BilingualPageHeader";
 import ConfirmDialog from "../components/shared/ConfirmDialog";
@@ -30,16 +33,20 @@ import { statusTone, type StatusTone } from "../theme/tones";
 import ContributionCard from "./ContributionCard";
 import ContributionExportMenu from "./ContributionExportMenu";
 import { contributionBreadcrumbs, useContributionTrail } from "./useContributionTrail";
-import {
-  filterContributionsByStatus,
-  type ContributionStatusFilter as StatusFilter,
-} from "./contributionFilters";
 import { KslFontSizes, KslRadii } from "@/theme/theme";
+
+const PAGE_SIZE = 12;
+const SEARCH_DELAY_MS = 300;
+const EMPTY_PAGE: ContributionPage = {
+  items: [],
+  total: 0,
+  counts: { all: 0, pending: 0, approved: 0, rejected: 0 },
+};
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
 export interface ContributionCardGridProps {
-  wordId: number;
+  lessonId: number;
 }
 
 const STATUS_TABS: Array<{ value: StatusFilter; labelKey: TranslationKey; tone: StatusTone }> = [
@@ -57,13 +64,17 @@ const EMPTY_STATUS_KEYS: Record<Exclude<StatusFilter, "all">, TranslationKey> = 
 
 // ── Component ────────────────────────────────────────────────────────────────
 
-export default function ContributionCardGrid({ wordId }: ContributionCardGridProps) {
-  const [contributions, setContributions] = useState<ContributionDetail[]>([]);
+export default function ContributionCardGrid({ lessonId }: ContributionCardGridProps) {
+  const [result, setResult] = useState<ContributionPage>(EMPTY_PAGE);
+  const { items: contributions, counts } = result;
+  const [page, setPage] = useState(0);
+  const latestRequest = useRef(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [actionError, setActionError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   // Approve/reject waits for the admin to confirm in a dialog.
   const [pendingAction, setPendingAction] = useState<
@@ -71,50 +82,57 @@ export default function ContributionCardGrid({ wordId }: ContributionCardGridPro
   >(null);
   const router = useRouter();
   const { t, locale } = useTranslation();
-  const { trail, loading: trailLoading } = useContributionTrail(wordId);
+  const { trail, loading: trailLoading } = useContributionTrail(lessonId);
 
   // ── Data fetching ────────────────────────────────────────────────────────
 
   const fetchContributions = useCallback(async (opts?: { silent?: boolean }) => {
+    const request = ++latestRequest.current;
     // Silent refreshes (after approve/reject) keep the grid on screen instead
     // of flashing back to skeletons.
     if (!opts?.silent) setLoading(true);
     setError(null);
     try {
-      const data = await contributionsApi.listContributions({ word_id: wordId, status: "all" });
-      // Fetch full detail for each contribution to get video_url
-      const detailed: ContributionDetail[] = await Promise.all(
-        data.map(async (item) => {
-          try {
-            const detail = await contributionsApi.getContribution(item.id);
-            return detail;
-          } catch {
-            // Fallback: use list item data without video
-            return {
-              ...item,
-              video_url: null,
-              word_id: wordId,
-              user_id: null,
-              guest_id: null,
-              reviewed_by: null,
-              reviewer_name: null,
-              reviewed_at: null,
-              rejection_reason: null,
-            };
-          }
-        }),
-      );
-      setContributions(detailed);
+      const data = await contributionsApi.listContributions({
+        lesson_id: lessonId,
+        status: statusFilter,
+        search: debouncedSearch || undefined,
+        skip: page * PAGE_SIZE,
+        limit: PAGE_SIZE,
+      });
+      // A slow answer for an earlier tab or page must not replace a newer one.
+      if (request !== latestRequest.current) return;
+      const lastPage = Math.max(0, Math.ceil(data.total / PAGE_SIZE) - 1);
+      if (page > lastPage) {
+        // The last item of the last page was just approved or rejected.
+        setPage(lastPage);
+        return;
+      }
+      setResult(data);
+      setLoading(false);
     } catch (err) {
+      if (request !== latestRequest.current) return;
       setError(loadErrorState(err, t("CONTRIBUTION.LOAD_FAILED")));
-    } finally {
       setLoading(false);
     }
-  }, [wordId, t]);
+  }, [lessonId, statusFilter, debouncedSearch, page, t]);
 
   useEffect(() => {
     fetchContributions();
   }, [fetchContributions]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(0);
+    }, SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const changeStatus = (status: StatusFilter) => {
+    setStatusFilter(status);
+    setPage(0);
+  };
 
   // ── Handlers ─────────────────────────────────────────────────────────────
 
@@ -208,39 +226,11 @@ export default function ContributionCardGrid({ wordId }: ContributionCardGridPro
     setPendingAction(null);
   }, [pendingAction, handleApprove, handleReject]);
 
-  // ── Derived state ────────────────────────────────────────────────────────
-
-  const searchedContributions = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return contributions;
-    return contributions.filter((c) =>
-      [c.contributor_name, c.word_kh, c.word_en ?? ""].some((field) =>
-        field.toLowerCase().includes(q),
-      ),
-    );
-  }, [contributions, search]);
-
-  const counts = useMemo(() => {
-    const result: Record<StatusFilter, number> = {
-      all: searchedContributions.length,
-      pending: 0,
-      approved: 0,
-      rejected: 0,
-    };
-    for (const c of searchedContributions) result[c.status] += 1;
-    return result;
-  }, [searchedContributions]);
-
-  const filteredContributions = useMemo(
-    () => filterContributionsByStatus(searchedContributions, statusFilter),
-    [searchedContributions, statusFilter],
-  );
-
   // ── Header: the word in both languages, under Data Contribution › Unit › Chapter ──
 
   const wordNode = trail[trail.length - 1];
   const sample = contributions[0];
-  const fallbackWord = sample ? { id: wordId, en: sample.word_en, kh: sample.word_kh } : undefined;
+  const fallbackWord = sample ? { id: lessonId, en: sample.word_en, kh: sample.word_kh } : undefined;
   const header = (
     <BilingualPageHeader
       loading={trailLoading || (trail.length === 0 && loading)}
@@ -254,24 +244,6 @@ export default function ContributionCardGrid({ wordId }: ContributionCardGridPro
       breadcrumbs={contributionBreadcrumbs(trail, locale, { fallbackWord })}
     />
   );
-
-  // ── Loading state ──────────────────────────────────────────────────────
-
-  if (loading) {
-    return (
-      <Box>
-        {header}
-        <Skeleton variant="rounded" height={68} sx={{ mb: 3, borderRadius: `${KslRadii.xl}px` }} />
-        <Grid container spacing={2.5}>
-          {[1, 2, 3, 4, 5, 6].map((i) => (
-            <Grid key={i} size={{ xs: 12, sm: 6, md: 4 }}>
-              <Skeleton variant="rounded" height={320} sx={{ borderRadius: `${KslRadii.xl}px` }} />
-            </Grid>
-          ))}
-        </Grid>
-      </Box>
-    );
-  }
 
   // ── Error state ────────────────────────────────────────────────────────
 
@@ -346,7 +318,7 @@ export default function ContributionCardGrid({ wordId }: ContributionCardGridPro
                 key={tab.value}
                 role="tab"
                 aria-selected={active}
-                onClick={() => setStatusFilter(tab.value)}
+                onClick={() => changeStatus(tab.value)}
                 sx={(theme) => ({
                   gap: 1,
                   height: 32,
@@ -402,7 +374,7 @@ export default function ContributionCardGrid({ wordId }: ContributionCardGridPro
             placeholder={t("CONTRIBUTION.SEARCH_PLACEHOLDER")}
             sx={{ width: { xs: "100%", md: 260 }, height: 40, bgcolor: "background.neutral" }}
           />
-          <ContributionExportMenu lessonId={wordId} />
+          <ContributionExportMenu lessonId={lessonId} />
         </Stack>
       </Card>
 
@@ -419,20 +391,28 @@ export default function ContributionCardGrid({ wordId }: ContributionCardGridPro
       )}
 
       {/* Contribution cards grid */}
-      {filteredContributions.length === 0 ? (
+      {loading ? (
+        <Grid container spacing={2.5}>
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <Grid key={i} size={{ xs: 12, sm: 6, md: 4 }}>
+              <Skeleton variant="rounded" height={320} sx={{ borderRadius: `${KslRadii.xl}px` }} />
+            </Grid>
+          ))}
+        </Grid>
+      ) : contributions.length === 0 ? (
         <EmptyState
           size="lg"
           title={
-            contributions.length === 0
-              ? t("CONTRIBUTION.EMPTY_WORD")
-              : search.trim() || statusFilter === "all"
-                ? t("CONTRIBUTION.EMPTY_SEARCH")
+            debouncedSearch
+              ? t("CONTRIBUTION.EMPTY_SEARCH")
+              : statusFilter === "all"
+                ? t("CONTRIBUTION.EMPTY_WORD")
                 : t(EMPTY_STATUS_KEYS[statusFilter])
           }
         />
       ) : (
         <Grid container spacing={2.5}>
-          {filteredContributions.map((contribution) => (
+          {contributions.map((contribution) => (
             <Grid key={contribution.id} size={{ xs: 12, sm: 6, md: 4 }}>
               <ContributionCard
                 contribution={contribution}
@@ -445,6 +425,15 @@ export default function ContributionCardGrid({ wordId }: ContributionCardGridPro
             </Grid>
           ))}
         </Grid>
+      )}
+
+      {result.total > PAGE_SIZE && (
+        <Pagination
+          count={Math.ceil(result.total / PAGE_SIZE)}
+          page={page + 1}
+          onChange={(_, next) => setPage(next - 1)}
+          sx={{ mt: 3, display: "flex", justifyContent: "center" }}
+        />
       )}
     </Box>
   );

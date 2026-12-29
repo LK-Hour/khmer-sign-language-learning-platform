@@ -70,6 +70,9 @@ frontend/vitest.config.ts
 # every model lives under backend/ml/models.
 data_set
 
+# Recordings of real people.
+backend/private_uploads
+
 # --- Unused ML checkpoints ---------------------------------------------
 # Models no setting points at. mlp_khmer_model.h5 and best_mlp_khmer_model.h5
 # are byte-identical duplicates; v1 and v3 are superseded by the Keras 3 model

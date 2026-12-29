@@ -25,28 +25,28 @@ function findTrail(
  * tree the sidebar shows. `trail` is empty when the word is not in the tree or the
  * tree failed to load; the page then falls back to its own data.
  */
-export function useContributionTrail(wordId: number | null) {
-  const [result, setResult] = useState<{ wordId: number; trail: ContributionTreeNode[] } | null>(
+export function useContributionTrail(lessonId: number | null) {
+  const [result, setResult] = useState<{ lessonId: number; trail: ContributionTreeNode[] } | null>(
     null,
   );
 
   useEffect(() => {
-    if (wordId === null) return;
+    if (lessonId === null) return;
     let cancelled = false;
     contributionsApi
       .getContributionTree()
-      .then((tree) => findTrail(tree, wordId) ?? [])
+      .then((tree) => findTrail(tree, lessonId) ?? [])
       .catch(() => [])
       .then((trail) => {
-        if (!cancelled) setResult({ wordId, trail });
+        if (!cancelled) setResult({ lessonId, trail });
       });
     return () => {
       cancelled = true;
     };
-  }, [wordId]);
+  }, [lessonId]);
 
-  const ready = result !== null && result.wordId === wordId;
-  return { trail: ready ? result.trail : [], loading: wordId !== null && !ready };
+  const ready = result !== null && result.lessonId === lessonId;
+  return { trail: ready ? result.trail : [], loading: lessonId !== null && !ready };
 }
 
 /** Breadcrumbs for a contribution page: Data Contribution › Unit › Chapter › Word. */
@@ -57,7 +57,7 @@ export function contributionBreadcrumbs(
     /** Link the word crumb back to the word's contribution list (for pages below it). */
     linkWord?: boolean;
     /** Used when the word is not in the tree. */
-    fallbackWord?: { id: number; en: string | null; kh: string };
+    fallbackWord?: { id: number | null; en: string | null; kh: string };
   } = {},
 ): BilingualBreadcrumb[] {
   // Sidebar IDs mirror DynamicContributionNav: contrib-unit-{id} › contrib-chapter-{id}.
@@ -79,7 +79,10 @@ export function contributionBreadcrumbs(
   if (trail.length === 0 && fallback) {
     crumbs.push({
       label: { en: fallback.en, kh: fallback.kh },
-      href: options.linkWord ? `/${locale}/admin/contributions/${fallback.id}` : undefined,
+      href:
+        options.linkWord && fallback.id !== null
+          ? `/${locale}/admin/contributions/${fallback.id}`
+          : undefined,
     });
   }
   return crumbs;

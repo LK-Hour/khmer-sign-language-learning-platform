@@ -249,7 +249,6 @@ class WordSignStatusResponse(BaseModel):
 class WdContributionUploadResponse(BaseModel):
     id: uuid.UUID
     contribution_media_id: int
-    file_url: str
     status: str
 
 

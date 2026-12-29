@@ -76,6 +76,9 @@ Thumbs.db
 .dmypy.json
 dmypy.json
 
+# Recordings of real people
+private_uploads/
+
 # Project Specific
 instance/
 .webassets-cache

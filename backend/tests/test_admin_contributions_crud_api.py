@@ -88,7 +88,7 @@ class TestListContributions:
         response = client.get("/api/admin/contributions", headers=admin_headers)
         assert response.status_code == 200
 
-        data = response.json()
+        data = response.json()["items"]
         assert all(c["status"] == "pending" for c in data)
 
     def test_list_filter_by_status(self, client, db, admin_headers):
@@ -101,7 +101,7 @@ class TestListContributions:
             "/api/admin/contributions?status=approved", headers=admin_headers
         )
         assert response.status_code == 200
-        data = response.json()
+        data = response.json()["items"]
         assert all(c["status"] == "approved" for c in data)
 
     def test_list_filter_all_returns_all(self, client, db, admin_headers):
@@ -114,7 +114,7 @@ class TestListContributions:
             "/api/admin/contributions?status=all", headers=admin_headers
         )
         assert response.status_code == 200
-        data = response.json()
+        data = response.json()["items"]
         ids = {c["id"] for c in data}
         assert str(c1.id) in ids
         assert str(c2.id) in ids
@@ -131,9 +131,9 @@ class TestListContributions:
             headers=admin_headers,
         )
         assert response.status_code == 200
-        data = response.json()
+        data = response.json()["items"]
         assert len(data) >= 1
-        assert all(str(c1.id) == c["id"] or c["word_kh"] == word1.word_kh for c in data)
+        assert [c["id"] for c in data] == [str(c1.id)]
 
     def test_list_pagination(self, client, db, admin_headers):
         """Pagination via skip and limit works."""
@@ -145,7 +145,7 @@ class TestListContributions:
             "/api/admin/contributions?skip=0&limit=2", headers=admin_headers
         )
         assert response.status_code == 200
-        assert len(response.json()) <= 2
+        assert len(response.json()["items"]) == 2
 
     def test_list_shows_contributor_name_guest(self, client, db, admin_headers):
         """Contributions with guest_id show 'Guest (id)' as contributor name."""
@@ -154,7 +154,7 @@ class TestListContributions:
 
         response = client.get("/api/admin/contributions", headers=admin_headers)
         assert response.status_code == 200
-        data = response.json()
+        data = response.json()["items"]
         guest_contribs = [c for c in data if "abc123" in c.get("contributor_name", "")]
         assert len(guest_contribs) >= 1
         assert guest_contribs[0]["contributor_name"] == "Guest (abc123)"
@@ -205,9 +205,8 @@ class TestGetContribution:
         )
         assert response.status_code == 200
         data = response.json()
-        # Video URL should be constructed from filename
-        assert data["video_url"] is not None
-        assert contribution.filename in data["video_url"]
+        assert data["video_url"].startswith(f"/api/admin/contributions/{contribution.id}/video?")
+        assert contribution.filename not in data["video_url"]
 
 
 class TestApproveContribution:
@@ -365,7 +364,7 @@ class TestRestoreContribution:
         data = response.json()
         assert data["status"] == "pending"
         assert data["trashed_at"] is None
-        assert data["purge_at"] is None
+        assert data["purge_at"] is not None  # pending again: the 90 days start now
         assert data["rejection_reason"] is None
         assert data["reviewed_by"] is None
         assert data["reviewed_at"] is None

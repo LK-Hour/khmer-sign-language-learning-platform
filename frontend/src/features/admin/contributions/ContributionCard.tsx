@@ -21,8 +21,8 @@ import { useState, type ReactNode } from "react";
 
 import type { ContributionDetail } from "../api/contributionsAdminApi";
 import { statusTone, type StatusTone } from "../theme/tones";
-import { daysUntilPurge } from "./contributionFilters";
-import { resolveApiAssetUrl } from "@/features/finger-spelling/api/config";
+import { visibleDaysLeft } from "./contributionFilters";
+import { useContributionVideo } from "./useContributionVideo";
 import type { Locale } from "@/i18n/config";
 import type { TranslationKey } from "@/i18n/translations";
 import { useTranslation } from "@/i18n/useTranslation";
@@ -125,8 +125,7 @@ export default function ContributionCard({
   busy = false,
 }: ContributionCardProps) {
   const { t, locale } = useTranslation();
-  const daysLeft =
-    contribution.status === "rejected" ? daysUntilPurge(contribution.purge_at) : null;
+  const daysLeft = visibleDaysLeft(contribution);
   const daysLeftLabel =
     daysLeft === null
       ? null
@@ -137,9 +136,8 @@ export default function ContributionCard({
           : t("CONTRIBUTION.DELETES_IN_DAYS").replace("{days}", String(daysLeft));
   const [playing, setPlaying] = useState(false);
   const [duration, setDuration] = useState<number | null>(null);
-  const videoUrl = contribution.video_url
-    ? resolveApiAssetUrl(contribution.video_url) ?? contribution.video_url
-    : null;
+  const video = useContributionVideo(contribution.id, contribution.video_url);
+  const videoUrl = video.failed ? null : video.url;
   const status = STATUS_META[contribution.status] ?? STATUS_META.pending;
   const canPlay = Boolean(videoUrl) && !playing;
 
@@ -202,6 +200,7 @@ export default function ContributionCard({
             controls={playing}
             preload={playing ? "auto" : "metadata"}
             src={playing ? videoUrl : `${videoUrl}#t=0.5`}
+            onError={video.onError}
             onLoadedMetadata={(e) => {
               const d = e.currentTarget.duration;
               if (Number.isFinite(d)) setDuration(d);

@@ -17,7 +17,7 @@ from src.models.word_detection import (
     WordDetectionUnit,
     WordDetectionWord,
 )
-from src.services.word_detection.word_detection_contribution_service import _safe_path_part
+from src.services.word_detection.contribution_storage import safe_path_part
 from tests.helpers import safe_order_index, unique_suffix
 
 
@@ -68,7 +68,7 @@ def _lesson_word(db, chapter):
 def _contribution(db, root, word, lesson, *, status="approved", write_file=True, link_lesson=True):
     filename = f"clip_{unique_suffix()}.webm"
     if write_file:
-        folder = root / _safe_path_part(word.word_kh)
+        folder = root / safe_path_part(word.word_kh)
         folder.mkdir(parents=True, exist_ok=True)
         (folder / filename).write_bytes(b"video-bytes")
     c = WordDetectionContribution(
@@ -111,7 +111,7 @@ def test_export_lesson_only_includes_approved_in_that_lesson(client, db, admin_h
     assert f"lesson-{lesson.id}" in response.headers["content-disposition"]
     archive, rows = _read_zip(response)
     assert [r["contribution_id"] for r in rows] == [str(approved.id)]
-    assert rows[0]["file"] == f"{_safe_path_part(word.word_kh)}/{approved.filename}"
+    assert rows[0]["file"] == f"{safe_path_part(word.word_kh)}/{approved.filename}"
     assert rows[0]["file"] in archive.namelist()
     assert rows[0]["level"] == "Level 1"
 

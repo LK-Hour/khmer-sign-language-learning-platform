@@ -69,6 +69,5 @@ def upload_contribution(
     return WdContributionUploadResponse(
         id=contribution.id,
         contribution_media_id=contribution.contribution_media_id or 0,
-        file_url=contribution.contribution_media.file_url if contribution.contribution_media else "",
         status=contribution.status,
     )

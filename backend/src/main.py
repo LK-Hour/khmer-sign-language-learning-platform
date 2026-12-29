@@ -105,12 +105,23 @@ register_exception_handlers(app)
 # Include routes
 app.include_router(api_router)
 
-# Serve local dataset files for browser previews (e.g., /data_set/...png)
+# Media that anyone may see. Only these folders of data_set are public: the rest
+# is training data. User recordings are private (see contribution_storage.py).
 _BACKEND_DIR = os.path.dirname(os.path.dirname(__file__))
 _REPO_ROOT_DIR = os.path.dirname(_BACKEND_DIR)
-_DATASET_DIR = os.path.join(_REPO_ROOT_DIR, "data_set")
-if os.path.isdir(_DATASET_DIR):
-    app.mount("/data_set", StaticFiles(directory=_DATASET_DIR), name="data_set")
+settings.media_upload_dir.mkdir(parents=True, exist_ok=True)
+app.mount(
+    "/data_set/media_uploads",
+    StaticFiles(directory=settings.media_upload_dir),
+    name="media_uploads",
+)
+_PRACTICE_IMAGES_DIR = os.path.join(_REPO_ROOT_DIR, "data_set", "finger_spelling_practice")
+if os.path.isdir(_PRACTICE_IMAGES_DIR):
+    app.mount(
+        "/data_set/finger_spelling_practice",
+        StaticFiles(directory=_PRACTICE_IMAGES_DIR),
+        name="practice_images",
+    )
 # Curated lesson media (finger spelling images, word videos) seeded from dataset/.
 _CURATED_DATASET_DIR = os.path.join(_REPO_ROOT_DIR, "dataset")
 if os.path.isdir(_CURATED_DATASET_DIR):

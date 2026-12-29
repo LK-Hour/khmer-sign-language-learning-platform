@@ -29,8 +29,9 @@ _DEFAULT_ML_CLASS_MAPPING = (
 )
 # Per-sign models (NumPy runtime, src/ml/sign_word), exported by scripts/export_sign_word_model.py.
 _SIGN_WORD_MODEL_DIR = _BACKEND_ROOT / "ml" / "models" / "word_detection" / "sign"
+# Recordings of real people: never inside a folder that main.py serves.
 _DEFAULT_WORD_CONTRIBUTIONS_DIR = (
-    _REPO_ROOT / "data_set" / "word_detection_contributions"
+    _BACKEND_ROOT / "private_uploads" / "word_detection_contributions"
 )
 _DEFAULT_MEDIA_UPLOAD_DIR = _REPO_ROOT / "data_set" / "media_uploads"
 _DEFAULT_SENTENCE_ML_MODEL = (
@@ -90,6 +91,15 @@ class Settings(BaseSettings):
     word_detection_contributions_dir: Path = Field(
         default=_DEFAULT_WORD_CONTRIBUTIONS_DIR,
         validation_alias="WORD_DETECTION_CONTRIBUTIONS_DIR",
+    )
+    contribution_max_pending_per_person: int = Field(
+        default=20, ge=1, validation_alias="CONTRIBUTION_MAX_PENDING_PER_PERSON"
+    )
+    contribution_max_storage_mb: int = Field(
+        default=5 * 1024, ge=1, validation_alias="CONTRIBUTION_MAX_STORAGE_MB"
+    )
+    contribution_pending_retention_days: int = Field(
+        default=90, ge=1, validation_alias="CONTRIBUTION_PENDING_RETENTION_DAYS"
     )
     contribution_trash_retention_days: int = Field(
         default=30, ge=1, validation_alias="CONTRIBUTION_TRASH_RETENTION_DAYS"

@@ -33,8 +33,10 @@ from src.models.word_detection import (
     WordDetectionLessonWord,
     WordDetectionUnit,
 )
-from src.services.word_detection.contribution_trash_service import contribution_video_path
-from src.services.word_detection.word_detection_contribution_service import _safe_path_part
+from src.services.word_detection.contribution_storage import (
+    contribution_video_path,
+    safe_path_part,
+)
 
 MANIFEST_COLUMNS = [
     "contribution_id",
@@ -184,7 +186,7 @@ def build_contribution_export(
                 source = contribution_video_path(c)
                 archive_name = ""
                 if source is not None and source.is_file():
-                    folder = _safe_path_part(c.word.word_kh) if c.word else "unknown"
+                    folder = safe_path_part(c.word.word_kh) if c.word else "unknown"
                     archive_name = f"{folder}/{source.name}"
                     archive.write(source, archive_name)
                     video_count += 1

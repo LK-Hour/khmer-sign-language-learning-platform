@@ -62,9 +62,8 @@ COPY backend/ml/models/sentence_spelling ./ml/models/sentence_spelling
 # BiLSTM/GRU weights next to them are not needed.
 COPY backend/ml/models/word_detection/sign ./ml/models/word_detection/sign
 
-# Runtime write targets also default under /data_set, which the app user
-# cannot create. Bind-mount or volume-mount /app/data in production so
-# uploads do not accumulate in the container's writable layer.
+# The default upload folders are ones the app user cannot create. Mount /app/data
+# in production so uploads do not pile up in the container's writable layer.
 ENV WORD_DETECTION_CONTRIBUTIONS_DIR=/app/data/word_detection_contributions \
     MEDIA_UPLOAD_DIR=/app/data/media_uploads
 RUN mkdir -p /app/data/word_detection_contributions /app/data/media_uploads && \

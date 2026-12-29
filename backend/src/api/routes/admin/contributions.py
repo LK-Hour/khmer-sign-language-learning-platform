@@ -8,6 +8,7 @@ pending contribution counts per node.
     /api/admin/contributions               GET
     /api/admin/contributions/export        GET   (approved videos as ZIP)
     /api/admin/contributions/{id}          GET
+    /api/admin/contributions/{id}/video    GET   (signed link, no login header)
     /api/admin/contributions/{id}/approve  PUT   (from pending)
     /api/admin/contributions/{id}/reject   PUT   (from pending or approved)
     /api/admin/contributions/{id}/restore  PUT   (trash -> pending)
@@ -20,12 +21,13 @@ Rejected contributions live in the trash (``status == "rejected"``, list with
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 import redis as redis_lib
@@ -38,17 +40,26 @@ from src.models.word_detection import (
     WordDetectionChapter,
     WordDetectionContribution,
     WordDetectionLesson,
+    WordDetectionLessonWord,
     WordDetectionUnit,
+    WordDetectionWord,
 )
 from src.services.word_detection.contribution_export_service import (
     ExportScope,
     ScopeNotFoundError,
     build_contribution_export,
 )
+from src.services.word_detection.contribution_storage import (
+    contribution_video_path,
+    is_valid_video_link,
+    media_type_for,
+    signed_video_url,
+)
 from src.services.word_detection.contribution_trash_service import purge_at
 from src.schemas.admin.contributions import (
+    ContributionCounts,
     ContributionDetail,
-    ContributionListItem,
+    ContributionPage,
     ContributionTreeNode,
     RejectContributionRequest,
 )
@@ -58,6 +69,8 @@ router = APIRouter(
     tags=["admin-contributions"],
     dependencies=[Depends(get_admin_user)],
 )
+# Without the admin check: the signature in the link takes its place.
+video_router = APIRouter(prefix="/api/admin/contributions", tags=["admin-contributions"])
 
 
 def _get_contributor_name(contribution: WordDetectionContribution) -> str:
@@ -67,21 +80,6 @@ def _get_contributor_name(contribution: WordDetectionContribution) -> str:
     if contribution.guest_id:
         return f"Guest ({contribution.guest_id})"
     return "Unknown"
-
-
-def _get_video_url(contribution: WordDetectionContribution) -> str | None:
-    """Construct video URL from the associated contribution_media or filename."""
-    if contribution.contribution_media is not None:
-        return contribution.contribution_media.file_url
-    # Fallback: construct from filename and word
-    if contribution.filename and contribution.word:
-        from src.services.word_detection.word_detection_contribution_service import (
-            _safe_path_part,
-        )
-
-        word_part = _safe_path_part(contribution.word.word_kh)
-        return f"/data_set/word_detection_contributions/{word_part}/{contribution.filename}"
-    return None
 
 
 def _build_contribution_detail(contribution: WordDetectionContribution) -> ContributionDetail:
@@ -94,9 +92,12 @@ def _build_contribution_detail(contribution: WordDetectionContribution) -> Contr
         status=contribution.status,
         created_at=contribution.created_at,
         trashed_at=contribution.trashed_at,
-        purge_at=purge_at(contribution.trashed_at),
-        video_url=_get_video_url(contribution),
+        purge_at=purge_at(contribution),
+        video_url=signed_video_url(contribution.id)
+        if contribution_video_path(contribution) is not None
+        else None,
         word_id=contribution.word_id,
+        lesson_id=contribution.word_detection_lesson_id,
         user_id=contribution.user_id,
         guest_id=contribution.guest_id,
         reviewed_by=contribution.reviewed_by,
@@ -220,50 +221,89 @@ def get_contribution_tree(
     return tree
 
 
-@router.get("", response_model=list[ContributionListItem])
+def _lesson_filter(lesson_id: int):
+    """This lesson's contributions, as the export counts them: also the ones
+    recorded without a lesson, when the lesson teaches their word."""
+    words = select(WordDetectionLessonWord.word_id).where(
+        WordDetectionLessonWord.lesson_id == lesson_id
+    )
+    return or_(
+        WordDetectionContribution.word_detection_lesson_id == lesson_id,
+        and_(
+            WordDetectionContribution.word_detection_lesson_id.is_(None),
+            WordDetectionContribution.word_id.in_(words),
+        ),
+    )
+
+
+def _search_filter(search: str):
+    return or_(
+        WordDetectionContribution.guest_id.icontains(search, autoescape=True),
+        WordDetectionContribution.user.has(User.display_name.icontains(search, autoescape=True)),
+        WordDetectionContribution.word.has(
+            or_(
+                WordDetectionWord.word_kh.icontains(search, autoescape=True),
+                WordDetectionWord.word_en.icontains(search, autoescape=True),
+            )
+        ),
+    )
+
+
+@router.get("", response_model=ContributionPage)
 def list_contributions(
-    status_filter: str = Query("pending", alias="status"),
+    status_filter: Literal["all", "pending", "approved", "rejected"] = Query(
+        "pending", alias="status"
+    ),
+    lesson_id: int | None = Query(None),
     word_id: int | None = Query(None),
+    search: str | None = Query(None, max_length=100),
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
 ):
-    """List contributions with optional status and word_id filters.
+    """One page of contributions, newest first, pending ones by default.
 
-    Defaults to showing pending contributions. Supports pagination via skip/limit.
+    ``counts`` covers every status, so the tabs are right whichever is open.
     """
+    filters = []
+    if lesson_id is not None:
+        filters.append(_lesson_filter(lesson_id))
+    if word_id is not None:
+        filters.append(WordDetectionContribution.word_id == word_id)
+    term = (search or "").replace("\x00", "").strip()
+    if term:
+        filters.append(_search_filter(term))
+
+    rows = db.execute(
+        select(WordDetectionContribution.status, func.count(WordDetectionContribution.id))
+        .where(*filters)
+        .group_by(WordDetectionContribution.status)
+    ).all()
+    counts = ContributionCounts(**{name: count for name, count in rows})
+    counts.all = counts.pending + counts.approved + counts.rejected
+
     query = (
         select(WordDetectionContribution)
         .options(
             joinedload(WordDetectionContribution.user),
             joinedload(WordDetectionContribution.word),
+            joinedload(WordDetectionContribution.contribution_media),
+            joinedload(WordDetectionContribution.reviewer),
         )
+        .where(*filters)
+        # The id settles ties, so that no row shows up on two pages.
+        .order_by(WordDetectionContribution.created_at.desc(), WordDetectionContribution.id)
+        .offset(skip)
+        .limit(limit)
     )
-
-    if status_filter and status_filter != "all":
+    if status_filter != "all":
         query = query.where(WordDetectionContribution.status == status_filter)
 
-    if word_id is not None:
-        query = query.where(WordDetectionContribution.word_id == word_id)
-
-    query = query.order_by(WordDetectionContribution.created_at.desc())
-    query = query.offset(skip).limit(limit)
-
-    contributions = db.execute(query).unique().scalars().all()
-
-    return [
-        ContributionListItem(
-            id=c.id,
-            contributor_name=_get_contributor_name(c),
-            word_kh=c.word.word_kh if c.word else "",
-            word_en=c.word.word_en if c.word else None,
-            status=c.status,
-            created_at=c.created_at,
-            trashed_at=c.trashed_at,
-            purge_at=purge_at(c.trashed_at),
-        )
-        for c in contributions
-    ]
+    return ContributionPage(
+        items=[_build_contribution_detail(c) for c in db.execute(query).unique().scalars()],
+        total=getattr(counts, status_filter),
+        counts=counts,
+    )
 
 
 @router.get("/export", response_class=FileResponse)
@@ -478,3 +518,26 @@ def reject_contribution(
 
     cache_invalidate(rc, "ksl:cache:contributions:tree")
     return _build_contribution_detail(contribution)
+
+
+@video_router.get("/{contribution_id}/video", response_class=FileResponse)
+def stream_contribution_video(
+    contribution_id: UUID,
+    expires: int = Query(...),
+    signature: str = Query(..., max_length=64),
+    db: Session = Depends(get_db),
+):
+    """The recording itself, for a signed link from the endpoints above."""
+    if not is_valid_video_link(contribution_id, expires, signature):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="This link is invalid or has expired"
+        )
+    contribution = db.get(WordDetectionContribution, contribution_id)
+    path = contribution_video_path(contribution) if contribution is not None else None
+    if path is None or not path.is_file():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Video not found")
+    return FileResponse(
+        path,
+        media_type=media_type_for(path),
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+    )

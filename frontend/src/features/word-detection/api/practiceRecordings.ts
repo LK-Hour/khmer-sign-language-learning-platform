@@ -4,8 +4,7 @@ import { getOrCreateLocalGuestId } from "@/utils/localGuest";
 
 export type WdContributionUploadResponse = {
   id: string;
-  media_id: number;
-  file_url: string;
+  contribution_media_id: number;
   status: "pending" | string;
 };
 

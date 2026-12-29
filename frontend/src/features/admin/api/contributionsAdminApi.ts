@@ -26,13 +26,16 @@ export interface ContributionListItem {
   created_at: string;
   /** When the contribution was rejected (its auto-delete countdown start). */
   trashed_at: string | null;
-  /** When a rejected contribution will be permanently deleted. */
+  /** When a rejected or never-reviewed contribution will be permanently deleted. */
   purge_at: string | null;
 }
 
 export interface ContributionDetail extends ContributionListItem {
+  /** Signed link that stops working after 10 minutes. */
   video_url: string | null;
   word_id: number;
+  /** The lesson it was recorded in. The review screens are per lesson. */
+  lesson_id: number | null;
   user_id: string | null;
   guest_id: string | null;
   reviewed_by: string | null;
@@ -42,9 +45,19 @@ export interface ContributionDetail extends ContributionListItem {
   rejection_reason: string | null;
 }
 
+export type ContributionStatusFilter = "all" | ContributionListItem["status"];
+
+export interface ContributionPage {
+  items: ContributionDetail[];
+  /** How many match the open status, on all pages together. */
+  total: number;
+  counts: Record<ContributionStatusFilter, number>;
+}
+
 export interface ContributionListParams {
-  status?: string;
-  word_id?: number;
+  status?: ContributionStatusFilter;
+  lesson_id?: number;
+  search?: string;
   skip?: number;
   limit?: number;
 }
@@ -65,9 +78,9 @@ function buildQuery(params: Record<string, unknown>): string {
 export const getContributionTree = () =>
   apiFetch<ContributionTreeNode[]>("/api/admin/contributions/tree");
 
-/** List contributions with optional status and word_id filters. */
+/** One page of contributions, newest first, with the number in each status. */
 export const listContributions = (params: ContributionListParams = {}) =>
-  apiFetch<ContributionListItem[]>(
+  apiFetch<ContributionPage>(
     `/api/admin/contributions${buildQuery(params as Record<string, unknown>)}`,
   );
 

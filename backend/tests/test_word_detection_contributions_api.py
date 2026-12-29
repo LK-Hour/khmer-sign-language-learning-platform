@@ -67,7 +67,7 @@ def _create_word_lesson(db):
 
 
 def _video_file():
-    return {"video": ("sample.webm", BytesIO(b"fake-webm-data"), "video/webm")}
+    return {"video": ("sample.webm", BytesIO(b"\x1a\x45\xdf\xa3fake-webm-data"), "video/webm")}
 
 
 def test_upload_word_contribution_allows_guest(client, db):
@@ -88,7 +88,7 @@ def test_upload_word_contribution_allows_guest(client, db):
     assert response.status_code == 200, response.text
     data = response.json()
     assert data["status"] == "pending"
-    assert data["file_url"].endswith(".webm")
+    assert "file_url" not in data
 
     contribution = db.query(WordDetectionContribution).filter_by(id=data["id"]).one()
     assert contribution.user_id is None

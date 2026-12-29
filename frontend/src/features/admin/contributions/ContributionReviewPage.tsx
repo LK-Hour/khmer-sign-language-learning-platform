@@ -23,7 +23,6 @@ import Close from "@mui/icons-material/Close";
 import RestoreRounded from "@mui/icons-material/RestoreRounded";
 
 import { ApiError } from "@/utils/api/client";
-import { resolveApiAssetUrl } from "@/features/finger-spelling/api/config";
 import type { Locale } from "@/i18n/config";
 import type { TranslationKey } from "@/i18n/translations";
 import { useTranslation } from "@/i18n/useTranslation";
@@ -34,6 +33,7 @@ import BilingualPageHeader from "../components/shared/BilingualPageHeader";
 import ConfirmDialog from "../components/shared/ConfirmDialog";
 import { daysUntilPurge } from "./contributionFilters";
 import { contributionBreadcrumbs, useContributionTrail } from "./useContributionTrail";
+import { useContributionVideo } from "./useContributionVideo";
 import { KslFontSizes, KslRadii } from "@/theme/theme";
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -75,6 +75,44 @@ function getStatusColor(status: string): "warning" | "success" | "error" | "defa
   }
 }
 
+// ── Video ────────────────────────────────────────────────────────────────────
+
+function ContributionVideo({ contribution }: { contribution: ContributionDetail }) {
+  const { t } = useTranslation();
+  const { url, failed, onError } = useContributionVideo(contribution.id, contribution.video_url);
+
+  if (!url || failed) {
+    return (
+      <Box
+        sx={{
+          p: 4,
+          borderRadius: `${KslRadii.sm}px`,
+          bgcolor: "action.hover",
+          textAlign: "center",
+        }}
+      >
+        <Typography sx={{ fontSize: KslFontSizes.sm, color: "text.secondary" }}>
+          {failed ? t("CONTRIBUTION.MEDIA_FAILED") : t("CONTRIBUTION.MEDIA_NONE")}
+        </Typography>
+      </Box>
+    );
+  }
+  return (
+    <Box sx={{ borderRadius: `${KslRadii.sm}px`, overflow: "hidden", bgcolor: "#000" }}>
+      <video
+        controls
+        crossOrigin="anonymous"
+        preload="metadata"
+        onError={onError}
+        style={{ width: "100%", maxHeight: 400, display: "block" }}
+        src={url}
+      >
+        {t("CONTRIBUTION.VIDEO_NOT_SUPPORTED")}
+      </video>
+    </Box>
+  );
+}
+
 // ── Component ────────────────────────────────────────────────────────────────
 
 export default function ContributionReviewPage({
@@ -101,10 +139,7 @@ export default function ContributionReviewPage({
   // Approve/reject asks for confirmation first.
   const [confirmAction, setConfirmAction] = useState<"approve" | "reject" | null>(null);
 
-  // Media state
-  const [videoError, setVideoError] = useState(false);
-
-  const { trail, loading: trailLoading } = useContributionTrail(contribution?.word_id ?? null);
+  const { trail, loading: trailLoading } = useContributionTrail(contribution?.lesson_id ?? null);
 
   // ── Fetch contribution detail ────────────────────────────────────────────
 
@@ -128,8 +163,8 @@ export default function ContributionReviewPage({
   // ── Handlers ─────────────────────────────────────────────────────────────
 
   // Back to the word's contribution list; if the contribution hasn't loaded, fall back to history.
-  const wordListPath = contribution
-    ? `/${locale}/admin/contributions/${contribution.word_id}`
+  const wordListPath = contribution?.lesson_id
+    ? `/${locale}/admin/contributions/${contribution.lesson_id}`
     : null;
 
   const handleBack = () => {
@@ -236,17 +271,6 @@ export default function ContributionReviewPage({
     );
   }
 
-  // ── Resolve media URL ──────────────────────────────────────────────────
-
-  const mediaUrl = contribution.video_url
-    ? resolveApiAssetUrl(contribution.video_url) ?? contribution.video_url
-    : null;
-
-  const isVideo = contribution.video_url
-    ? /\.(mp4|webm|ogg|mov)$/i.test(contribution.video_url) ||
-      contribution.video_url.includes("video")
-    : false;
-
   // ── Main content ───────────────────────────────────────────────────────
 
   return (
@@ -277,7 +301,7 @@ export default function ContributionReviewPage({
                 ...contributionBreadcrumbs(trail, locale, {
                   linkWord: true,
                   fallbackWord: {
-                    id: contribution.word_id,
+                    id: contribution.lesson_id,
                     en: contribution.word_en,
                     kh: contribution.word_kh,
                   },
@@ -308,60 +332,7 @@ export default function ContributionReviewPage({
               {t("CONTRIBUTION.CONTRIBUTED_MEDIA")}
             </Typography>
 
-            {mediaUrl && !videoError ? (
-              <Box
-                sx={{
-                  borderRadius: `${KslRadii.sm}px`,
-                  overflow: "hidden",
-                  bgcolor: "#000",
-                }}
-              >
-                {isVideo ? (
-                  <video
-                    controls
-                    crossOrigin="anonymous"
-                    preload="metadata"
-                    onError={() => setVideoError(true)}
-                    style={{
-                      width: "100%",
-                      maxHeight: 400,
-                      display: "block",
-                    }}
-                    src={mediaUrl}
-                  >
-                    {t("CONTRIBUTION.VIDEO_NOT_SUPPORTED")}
-                  </video>
-                ) : (
-                  <Box
-                    component="img"
-                    src={mediaUrl}
-                    alt={t("CONTRIBUTION.MEDIA_ALT").replace("{name}", contribution.contributor_name)}
-                    onError={() => setVideoError(true)}
-                    sx={{
-                      width: "100%",
-                      maxHeight: 400,
-                      objectFit: "contain",
-                      display: "block",
-                    }}
-                  />
-                )}
-              </Box>
-            ) : (
-              <Box
-                sx={{
-                  p: 4,
-                  borderRadius: `${KslRadii.sm}px`,
-                  bgcolor: "action.hover",
-                  textAlign: "center",
-                }}
-              >
-                <Typography sx={{ fontSize: KslFontSizes.sm, color: "text.secondary" }}>
-                  {videoError
-                    ? t("CONTRIBUTION.MEDIA_FAILED")
-                    : t("CONTRIBUTION.MEDIA_NONE")}
-                </Typography>
-              </Box>
-            )}
+            <ContributionVideo key={contribution.id} contribution={contribution} />
           </CardContent>
         </Card>
 
@@ -415,7 +386,7 @@ export default function ContributionReviewPage({
                   value={contribution.rejection_reason}
                 />
               )}
-              {contribution.status === "rejected" && contribution.purge_at && (
+              {contribution.purge_at && (
                 <DetailRow
                   label={t("CONTRIBUTION.FIELD_DELETES_ON")}
                   value={`${formatDateTime(contribution.purge_at, locale)} · ${

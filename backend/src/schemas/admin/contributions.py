@@ -43,7 +43,7 @@ class ContributionListItem(BaseModel):
     created_at: datetime
     # Set while the contribution is in the trash (i.e. rejected).
     trashed_at: datetime | None = None
-    # When a trashed contribution will be permanently deleted.
+    # When a rejected or never-reviewed contribution will be permanently deleted.
     purge_at: datetime | None = None
 
     model_config = {"from_attributes": True}
@@ -52,14 +52,31 @@ class ContributionListItem(BaseModel):
 class ContributionDetail(ContributionListItem):
     """Full contribution detail including review metadata."""
 
+    # A signed link that stops working after 10 minutes.
     video_url: str | None = None
     word_id: int
+    lesson_id: int | None = None
     user_id: UUID | None = None
     guest_id: str | None = None
     reviewed_by: UUID | None = None
     reviewer_name: str | None = None
     reviewed_at: datetime | None = None
     rejection_reason: str | None = None
+
+
+class ContributionCounts(BaseModel):
+    all: int = 0
+    pending: int = 0
+    approved: int = 0
+    rejected: int = 0
+
+
+class ContributionPage(BaseModel):
+    """One page of contributions, plus how many match in each status."""
+
+    items: List[ContributionDetail]
+    total: int
+    counts: ContributionCounts
 
 
 class RejectContributionRequest(BaseModel):

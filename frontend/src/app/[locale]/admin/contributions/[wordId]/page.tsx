@@ -11,5 +11,6 @@ export default async function ContributionWordPage({ params }: PageProps) {
   const id = Number(wordId);
   if (Number.isNaN(id)) notFound();
 
-  return <ContributionCardGrid wordId={id} />;
+  // The sidebar links each word by the id of the lesson that teaches it.
+  return <ContributionCardGrid key={id} lessonId={id} />;
 }
