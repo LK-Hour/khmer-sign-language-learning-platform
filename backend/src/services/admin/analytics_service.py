@@ -293,7 +293,7 @@ class AnalyticsService:
         )
 
     def _ai_recognition_accuracy(self) -> KpiValue:
-        """AVG(predicted_confidence * 100) where NOT NULL across both tables.
+        """AVG(predicted_confidence * 100) where it is 0-1, across both tables.
 
         Change is in percentage points vs the same days of last month.
         """
@@ -308,7 +308,7 @@ class AnalyticsService:
                 )
                 .join(User, User.id == model.user_id)
                 .filter(
-                    model.predicted_confidence.isnot(None),
+                    model.predicted_confidence.between(0, 1),
                     model.created_at >= start,
                     self.STUDENT_FILTER,
                 )
@@ -542,7 +542,7 @@ class AnalyticsService:
         """Top 5 lessons by difficulty over the last ``DIFFICULT_WINDOW_DAYS`` days.
 
         Difficulty score = 100 - (avg_confidence * 100), averaged over
-        progress rows practiced in the window (WHERE confidence NOT NULL),
+        progress rows practiced in the window (WHERE confidence is 0-1),
         so old data doesn't dominate. Joined with lesson name_kh.
         """
         cutoff = datetime.now(timezone.utc) - timedelta(days=self.DIFFICULT_WINDOW_DAYS)
@@ -556,7 +556,7 @@ class AnalyticsService:
             .join(FingerLesson, FingerLesson.id == FingerUserLessonProgress.finger_lesson_id)
             .join(User, User.id == FingerUserLessonProgress.user_id)
             .filter(
-                FingerUserLessonProgress.predicted_confidence.isnot(None),
+                FingerUserLessonProgress.predicted_confidence.between(0, 1),
                 FingerUserLessonProgress.last_practiced_at >= cutoff,
                 self.STUDENT_FILTER,
             )
@@ -575,7 +575,7 @@ class AnalyticsService:
             )
             .join(User, User.id == WordDetectionUserLessonProgress.user_id)
             .filter(
-                WordDetectionUserLessonProgress.predicted_confidence.isnot(None),
+                WordDetectionUserLessonProgress.predicted_confidence.between(0, 1),
                 WordDetectionUserLessonProgress.last_practiced_at >= cutoff,
                 self.STUDENT_FILTER,
             )

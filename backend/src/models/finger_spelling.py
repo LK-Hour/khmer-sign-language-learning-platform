@@ -12,6 +12,7 @@ if TYPE_CHECKING:
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    CheckConstraint,
     DateTime,
     Enum as SQLEnum,
     Float,
@@ -306,6 +307,10 @@ class FingerUserLessonProgress(Base):
 
     __table_args__ = (
         UniqueConstraint("user_id", "finger_lesson_id", name="uq_finger_user_lesson_progress_user_lesson"),
+        CheckConstraint(
+            "predicted_confidence >= 0 AND predicted_confidence <= 1",
+            name="ck_finger_user_lesson_progress_confidence",
+        ),
         Index("ix_finger_user_lesson_progress_user_id", "user_id"),
         Index("ix_finger_user_lesson_progress_lesson_id", "finger_lesson_id"),
         Index("ix_finger_user_lesson_progress_completed", "is_completed", "completed_at"),

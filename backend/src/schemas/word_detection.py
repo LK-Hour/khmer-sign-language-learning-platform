@@ -16,6 +16,7 @@ from typing import List, Literal, Optional
 from pydantic import BaseModel, Field
 
 from .media import MediaResponse
+from .percent import Percent
 from .prediction_input import ShortText, SignFrame
 
 
@@ -157,7 +158,7 @@ class WdExerciseSubmitResponse(BaseModel):
 # ── Practice schemas ──────────────────────────────────────────────────────────
 
 class WdPracticeAttemptRequest(BaseModel):
-    accuracy: float | None = None
+    accuracy: Percent | None = None
     label_matched: bool = False
 
 
@@ -194,7 +195,7 @@ class WdChapterPracticeResponse(BaseModel):
 
 
 class WdChapterPracticeResultRequest(BaseModel):
-    avgScore: float
+    avgScore: Percent
     isComplete: bool
 
 

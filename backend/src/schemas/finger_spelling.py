@@ -4,6 +4,7 @@ from pydantic import AfterValidator, BaseModel, Field, field_validator
 from typing import Annotated, Optional, List
 from datetime import datetime
 from .media import MediaResponse
+from .percent import Percent
 from .prediction_input import HandFeatures, ShortText
 
 
@@ -183,7 +184,7 @@ class ExerciseResponse(BaseModel):
 
 
 class PracticeAttemptRequest(BaseModel):
-    accuracy: float | None = None
+    accuracy: Percent | None = None
     label_matched: bool = False
 
 
@@ -272,7 +273,7 @@ class FsChapterPracticeResponse(BaseModel):
 
 
 class ChapterPracticeResultRequest(BaseModel):
-    avgScore: float
+    avgScore: Percent
     isComplete: bool
 
 

@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    CheckConstraint,
     DateTime,
     Enum as SQLEnum,
     Float,
@@ -321,6 +322,10 @@ class WordDetectionUserLessonProgress(Base):
         UniqueConstraint(
             "user_id", "word_detection_lesson_id",
             name="uq_word_detection_user_lesson_progress_user_lesson",
+        ),
+        CheckConstraint(
+            "predicted_confidence >= 0 AND predicted_confidence <= 1",
+            name="ck_word_detection_user_lesson_progress_confidence",
         ),
         Index("ix_word_detection_user_lesson_progress_user_id", "user_id"),
         Index("ix_word_detection_user_lesson_progress_lesson_id", "word_detection_lesson_id"),

@@ -1,10 +1,18 @@
-"""Phase 7: word lesson locks."""
+"""Phase 7: scores and word lesson locks."""
 
 import uuid
 
 import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 
 from src.core.rate_limit import RateLimiter
+from src.models.finger_spelling import (
+    FingerChapter,
+    FingerLesson,
+    FingerUnit,
+    FingerUserLessonProgress as Lesson,
+)
 from src.models.user import User
 from src.models.word_detection import (
     WordDetectionChapter,
@@ -12,6 +20,7 @@ from src.models.word_detection import (
     WordDetectionUnit,
     WordDetectionUserLessonProgress as WordLesson,
 )
+from src.services.admin.analytics_service import AnalyticsService
 from src.services.word_detection import WordDetectionLockingService
 from src.utils.jwt_utils import create_access_token
 
@@ -55,8 +64,56 @@ def _track(db, unit_cls, chapter_cls, lesson_cls, count, order=-1000):
 
 
 @pytest.fixture
+def finger(db):
+    return _track(db, FingerUnit, FingerChapter, FingerLesson, 3)
+
+
+@pytest.fixture
 def words(db):
     return _track(db, WordDetectionUnit, WordDetectionChapter, WordDetectionLesson, 3)
+
+
+# ------------------------------------------------------------ 7.1 accuracy
+@pytest.mark.parametrize("value", ["NaN", "Infinity", "-Infinity", "1e200", "100.1", "-1"])
+@pytest.mark.parametrize("path,field", [
+    ("/api/finger_spelling/practice/lessons/{lesson}/attempt", "accuracy"),
+    ("/api/word_detection/progress/lessons/{word}/practice", "accuracy"),
+    ("/api/finger_spelling/chapters/{chapter}/practice/result", "avgScore"),
+    ("/api/word_detection/chapters/{wordchapter}/practice/result", "avgScore"),
+])
+def test_impossible_scores_are_refused(client, db, auth, finger, words, path, field, value):
+    url = path.format(lesson=finger[2][0].id, word=words[2][0].id,
+                      chapter=finger[1].id, wordchapter=words[1].id)
+
+    def send(number):
+        body = f'{{"{field}": {number}, "isComplete": true, "label_matched": true}}'
+        return client.post(url, content=body,
+                           headers={**auth, "Content-Type": "application/json"}).status_code
+    assert send(value) == 422
+    assert send(100) == 200
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), 1.5, -0.1])
+def test_the_database_refuses_impossible_confidence(db, user, finger, words, bad):
+    for row in (Lesson(user_id=user.id, finger_lesson_id=finger[2][0].id, predicted_confidence=bad),
+                WordLesson(user_id=user.id, word_detection_lesson_id=words[2][0].id,
+                           predicted_confidence=bad)):
+        with pytest.raises(IntegrityError), db.begin_nested():
+            db.add(row)
+            db.flush()
+
+
+def test_statistics_ignore_impossible_confidence(db, user, words):
+    db.execute(text(
+        "ALTER TABLE word_detection_user_lesson_progress "
+        "DROP CONSTRAINT ck_word_detection_user_lesson_progress_confidence"))
+    for lesson, value in zip(words[2], (0.8, float("nan"), 1e9)):
+        db.add(WordLesson(user_id=user.id, word_detection_lesson_id=lesson.id,
+                          predicted_confidence=value))
+    db.flush()
+    service = AnalyticsService(db)
+    assert 0 <= service._ai_recognition_accuracy().value <= 100
+    assert all(0 <= e.value <= 100 for e in service._most_difficult())
 
 
 # --------------------------------------------------------------- 7.3 locks
