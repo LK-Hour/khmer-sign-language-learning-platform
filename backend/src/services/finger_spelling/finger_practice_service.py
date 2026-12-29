@@ -14,7 +14,6 @@ from src.models.finger_spelling import FingerUserLessonProgress
 from src.repositories.finger_spelling.finger_curriculum_repository import (
     FingerCurriculumRepository,
 )
-from src.services.finger_spelling.finger_locking_service import FingerLockingService
 from src.services.finger_spelling.finger_progress_service import FingerProgressService
 
 logger = logging.getLogger(__name__)
@@ -51,12 +50,7 @@ class FingerPracticeService:
                 logger.warning(f"[record_attempt] lesson {lesson_id} not found or inactive")
                 return None
 
-            # Bypass the in-memory lock cache: it can lag behind progress written
-            # by another worker or by the guest-progress import, which would
-            # wrongly reject a learner who has legitimately unlocked this lesson.
-            if FingerLockingService(self.db).is_lesson_locked(
-                lesson_id, user_id, is_admin=is_admin, use_cache=False
-            ):
+            if self.progress.is_lesson_locked_by_id(user_id, lesson_id, is_admin=is_admin):
                 logger.warning(f"[record_attempt] lesson {lesson_id} is locked for user {user_id}")
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,

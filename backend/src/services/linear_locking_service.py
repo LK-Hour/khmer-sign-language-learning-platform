@@ -1,58 +1,35 @@
 """Shared business logic for linear curriculum locking (unit -> chapter -> lesson).
 
 Both the finger-spelling and word-detection tracks unlock content linearly along
-the full curriculum tree. This module holds the shared traversal + caching logic;
-each track subclasses :class:`LinearLockingService` and wires in its own
-repositories.
+the full curriculum tree. Each track subclasses :class:`LinearLockingService` and
+wires in its own repositories.
 """
 
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
-from typing import ClassVar, Dict, Protocol, Tuple
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
+from typing import ClassVar, Protocol
 
 from sqlalchemy.orm import Session
 
 
-class _LessonRow(Protocol):
-    id: int
-
-
-class _LessonProgressRow(Protocol):
-    is_completed: bool
-
-
 class CurriculumLockingRepository(Protocol):
-    """Curriculum lookups required to compute lock state."""
-
-    def get_lesson_by_id(self, lesson_id: int) -> object | None: ...
-
-    def is_first_lesson_in_curriculum(self, lesson_id: int) -> bool: ...
-
-    def get_prior_lesson_in_curriculum_order(
-        self, lesson_id: int
-    ) -> _LessonRow | None: ...
-
-    def list_lessons_by_chapter(
-        self, chapter_id: int, *, active_only: bool = ...
-    ) -> list[_LessonRow]: ...
-
-    def list_chapters_by_unit(
-        self, unit_id: int, *, active_only: bool = ...
-    ) -> list[_LessonRow]: ...
+    def list_outline(self) -> Sequence: ...
 
 
 class ProgressLockingRepository(Protocol):
-    """Progress lookups required to compute lock state."""
-
-    def get_lesson_progress(
-        self, user_id: uuid.UUID, lesson_id: int
-    ) -> _LessonProgressRow | None: ...
+    def list_lesson_states(self, user_id: uuid.UUID) -> Sequence: ...
 
 
-_CacheKey = Tuple["uuid.UUID | None", int]
-_Cache = Dict[_CacheKey, Tuple[bool, datetime]]
+@dataclass
+class _Outline:
+    # Lesson id -> the lesson before it (None for the very first one). Lessons
+    # that learners cannot reach are left out.
+    prior: dict[int, int | None] = field(default_factory=dict)
+    chapter_lessons: dict[int, list[int]] = field(default_factory=dict)
+    unit_chapters: dict[int, list[int]] = field(default_factory=dict)
 
 
 class LinearLockingService:
@@ -66,136 +43,120 @@ class LinearLockingService:
     A chapter is locked when every lesson inside it is locked.
     A unit is locked when every chapter inside it is locked.
 
-    Uses in-memory caching (5 minutes TTL) to avoid repeated queries. Each
-    subclass gets its own set of caches so tracks never share lock state.
-
-    Subclasses must set :attr:`curriculum_repository_cls` and
-    :attr:`progress_repository_cls`.
+    One instance serves one request. It reads the curriculum once and each
+    learner's progress once, then answers everything from memory. Nothing is
+    shared between requests, so an answer is never out of date.
     """
 
     curriculum_repository_cls: ClassVar[type[CurriculumLockingRepository]]
     progress_repository_cls: ClassVar[type[ProgressLockingRepository]]
 
-    CACHE_TTL_SECONDS: ClassVar[int] = 300
-
-    _lesson_cache: ClassVar[_Cache]
-    _chapter_cache: ClassVar[_Cache]
-    _unit_cache: ClassVar[_Cache]
-
-    def __init_subclass__(cls, **kwargs: object) -> None:
-        super().__init_subclass__(**kwargs)
-        # Fresh, per-subclass caches so finger-spelling and word-detection lock
-        # states never collide on shared lesson/chapter/unit ids.
-        cls._lesson_cache = {}
-        cls._chapter_cache = {}
-        cls._unit_cache = {}
-
     def __init__(self, db: Session) -> None:
-        self.db = db
         self.curriculum = self.curriculum_repository_cls(db)
         self.progress = self.progress_repository_cls(db)
+        self._outline: _Outline | None = None
+        self._statuses: dict[uuid.UUID, dict[int, str]] = {}
 
-    @classmethod
-    def clear_cache(cls) -> None:
-        """Clear cached lock states (call after progress updates)."""
-        cls._lesson_cache.clear()
-        cls._chapter_cache.clear()
-        cls._unit_cache.clear()
+    def forget_progress(self) -> None:
+        """Call after writing progress, so the next answer reads it again."""
+        self._statuses.clear()
 
-    @classmethod
-    def _is_cache_expired(cls, timestamp: datetime) -> bool:
-        now = datetime.now()
-        return (now - timestamp).total_seconds() > cls.CACHE_TTL_SECONDS
+    # ── What is loaded once ──────────────────────────────────────────────────
 
-    def _get_cached(self, cache: _Cache, key: _CacheKey) -> bool | None:
-        if key in cache:
-            value, timestamp = cache[key]
-            if not self._is_cache_expired(timestamp):
-                return value
-            del cache[key]
-        return None
+    def _get_outline(self) -> _Outline:
+        if self._outline is None:
+            outline = _Outline()
+            previous: int | None = None
+            for row in self.curriculum.list_outline():
+                lessons = outline.chapter_lessons.setdefault(row.chapter_id, [])
+                if row.lesson_id is not None:
+                    lessons.append(row.lesson_id)
+                    if row.unit_live and row.chapter_live:
+                        outline.prior[row.lesson_id] = previous
+                        previous = row.lesson_id
+                if row.chapter_live:
+                    chapters = outline.unit_chapters.setdefault(row.unit_id, [])
+                    if row.chapter_id not in chapters:
+                        chapters.append(row.chapter_id)
+            self._outline = outline
+        return self._outline
 
-    def _set_cached(self, cache: _Cache, key: _CacheKey, value: bool) -> None:
-        cache[key] = (value, datetime.now())
+    def _get_statuses(self, user_id: uuid.UUID) -> dict[int, str]:
+        if user_id not in self._statuses:
+            self._statuses[user_id] = {
+                row.lesson_id: (
+                    "COMPLETED" if row.is_completed
+                    else "IN_PROGRESS" if row.last_practiced_at is not None or row.attempts
+                    else "NOT_STARTED"
+                )
+                for row in self.progress.list_lesson_states(user_id)
+            }
+        return self._statuses[user_id]
 
-    def _compute_lesson_locked(self, lesson_id: int, user_id: uuid.UUID | None) -> bool:
-        if self.curriculum.get_lesson_by_id(lesson_id) is None:
-            return True
-
-        if self.curriculum.is_first_lesson_in_curriculum(lesson_id):
-            return False
-
-        prior = self.curriculum.get_prior_lesson_in_curriculum_order(lesson_id)
-        if prior is None:
-            return True
-
-        if user_id is None:
-            return True
-
-        prior_progress = self.progress.get_lesson_progress(user_id, prior.id)
-        return prior_progress is None or not prior_progress.is_completed
+    # ── Locks ────────────────────────────────────────────────────────────────
 
     def is_lesson_locked(
-        self,
-        lesson_id: int,
-        user_id: uuid.UUID | None,
-        is_admin: bool = False,
-        *,
-        use_cache: bool = True,
+        self, lesson_id: int, user_id: uuid.UUID | None, is_admin: bool = False
     ) -> bool:
         if is_admin:
             return False
-
-        cache_key = (user_id, lesson_id)
-        if use_cache:
-            cached = self._get_cached(self._lesson_cache, cache_key)
-            if cached is not None:
-                return cached
-
-        is_locked = self._compute_lesson_locked(lesson_id, user_id)
-        self._set_cached(self._lesson_cache, cache_key, is_locked)
-        return is_locked
+        prior = self._get_outline().prior
+        if lesson_id not in prior:
+            return True
+        prior_id = prior[lesson_id]
+        return prior_id is not None and self.lesson_status(user_id, prior_id) != "COMPLETED"
 
     def is_chapter_locked(
         self, chapter_id: int, user_id: uuid.UUID | None, is_admin: bool = False
     ) -> bool:
         if is_admin:
             return False
-
-        cache_key = (user_id, chapter_id)
-        cached = self._get_cached(self._chapter_cache, cache_key)
-        if cached is not None:
-            return cached
-
-        lessons = self.curriculum.list_lessons_by_chapter(chapter_id, active_only=True)
-        if not lessons:
-            is_locked = False
-        else:
-            is_locked = all(
-                self.is_lesson_locked(lesson.id, user_id) for lesson in lessons
-            )
-
-        self._set_cached(self._chapter_cache, cache_key, is_locked)
-        return is_locked
+        lessons = self._get_outline().chapter_lessons.get(chapter_id)
+        # An empty chapter is not locked.
+        return bool(lessons) and all(
+            self.is_lesson_locked(lesson_id, user_id) for lesson_id in lessons
+        )
 
     def is_unit_locked(
         self, unit_id: int, user_id: uuid.UUID | None, is_admin: bool = False
     ) -> bool:
         if is_admin:
             return False
+        chapters = self._get_outline().unit_chapters.get(unit_id)
+        return bool(chapters) and all(
+            self.is_chapter_locked(chapter_id, user_id) for chapter_id in chapters
+        )
 
-        cache_key = (user_id, unit_id)
-        cached = self._get_cached(self._unit_cache, cache_key)
-        if cached is not None:
-            return cached
+    # ── Progress ─────────────────────────────────────────────────────────────
 
-        chapters = self.curriculum.list_chapters_by_unit(unit_id, active_only=True)
-        if not chapters:
-            is_locked = False
-        else:
-            is_locked = all(
-                self.is_chapter_locked(chapter.id, user_id) for chapter in chapters
-            )
+    def lesson_status(self, user_id: uuid.UUID | None, lesson_id: int) -> str:
+        if user_id is None:
+            return "NOT_STARTED"
+        return self._get_statuses(user_id).get(lesson_id, "NOT_STARTED")
 
-        self._set_cached(self._unit_cache, cache_key, is_locked)
-        return is_locked
+    def count_completed(self, user_id: uuid.UUID | None, lesson_ids: Iterable[int]) -> int:
+        return sum(self.lesson_status(user_id, i) == "COMPLETED" for i in lesson_ids)
+
+    def is_chapter_completed(
+        self, user_id: uuid.UUID | None, chapter_id: int, is_admin: bool = False
+    ) -> bool:
+        """Every lesson is done, which unlocks the chapter's exercise and practice."""
+        return is_admin or self._all_completed(
+            user_id, self._get_outline().chapter_lessons.get(chapter_id, [])
+        )
+
+    def is_unit_completed(
+        self, user_id: uuid.UUID | None, unit_id: int, is_admin: bool = False
+    ) -> bool:
+        """Every lesson is done, which unlocks the unit's exercise."""
+        if is_admin:
+            return True
+        outline = self._get_outline()
+        return self._all_completed(user_id, [
+            lesson_id
+            for chapter_id in outline.unit_chapters.get(unit_id, [])
+            for lesson_id in outline.chapter_lessons[chapter_id]
+        ])
+
+    def _all_completed(self, user_id: uuid.UUID | None, lesson_ids: list[int]) -> bool:
+        return bool(lesson_ids) and self.count_completed(user_id, lesson_ids) == len(lesson_ids)

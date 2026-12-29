@@ -112,10 +112,11 @@ def get_full_tree(
     # Overlay per-user progress
     user_id = user.id if user else None
     is_admin = bool(user and user.account_type == "admin")
-    progress = WordDetectionProgressService(db) if user_id else None
     locking = WordDetectionLockingService(db) if user_id else None
-    practice_svc = WordDetectionChapterPracticeService(db) if user_id else None
-    curriculum_svc = WordDetectionCurriculumService(db)
+    practised = (
+        WordDetectionChapterPracticeService(db).practice_repo.list_completed_chapter_ids(user_id)
+        if user_id else set()
+    )
 
     units_result = []
     for unit_s in structure:
@@ -124,7 +125,7 @@ def get_full_tree(
         for ch_s in unit_s["chapters"]:
             ch_lesson_ids = ch_s["lesson_ids"]
             all_lesson_ids.extend(ch_lesson_ids)
-            ch_completed = progress.progress.count_completed_lessons(user_id, ch_lesson_ids) if progress else 0
+            ch_completed = locking.count_completed(user_id, ch_lesson_ids) if locking else 0
 
             lessons_result = []
             for l_s in ch_s["lessons"]:
@@ -135,8 +136,8 @@ def get_full_tree(
                     "wordEn": l_s["word_en"],
                     "videoUrl": l_s["video_url"],
                     "orderIndex": l_s["order_index"],
-                    "isLocked": progress.is_lesson_locked_by_id(user_id, l_s["id"], is_admin=is_admin) if progress else False,
-                    "progressStatus": progress.progress_status_for_lesson(user_id, l_s["id"]) if progress else "NOT_STARTED",
+                    "isLocked": locking.is_lesson_locked(l_s["id"], user_id, is_admin=is_admin) if locking else False,
+                    "progressStatus": locking.lesson_status(user_id, l_s["id"]) if locking else "NOT_STARTED",
                 })
 
             chapters_result.append({
@@ -151,8 +152,8 @@ def get_full_tree(
                 "lessonCount": len(ch_lesson_ids),
                 "completedLessonCount": ch_completed,
                 "isLocked": locking.is_chapter_locked(ch_s["id"], user_id, is_admin=is_admin) if locking else False,
-                "isPracticeUnlocked": practice_svc.is_practice_unlocked(user_id, ch_s["id"], is_admin=is_admin) if practice_svc else False,
-                "isPracticeComplete": practice_svc.is_practice_complete(user_id, ch_s["id"]) if practice_svc else False,
+                "isPracticeUnlocked": locking.is_chapter_completed(user_id, ch_s["id"], is_admin) if locking else False,
+                "isPracticeComplete": ch_s["id"] in practised,
                 "lessons": lessons_result,
             })
 
@@ -162,10 +163,10 @@ def get_full_tree(
             "titleKh": unit_s["name_kh"],
             "orderIndex": unit_s["order_index"],
             "chapterCount": len(unit_s["chapters"]),
-            "completedLessonCount": progress.progress.count_completed_lessons(user_id, all_lesson_ids) if progress else 0,
+            "completedLessonCount": locking.count_completed(user_id, all_lesson_ids) if locking else 0,
             "totalLessonCount": len(all_lesson_ids),
             "isLocked": locking.is_unit_locked(unit_s["id"], user_id, is_admin=is_admin) if locking else False,
-            "isExerciseUnlocked": curriculum_svc.is_unit_exercise_unlocked(user_id, unit_s["id"], is_admin=is_admin),
+            "isExerciseUnlocked": locking.is_unit_completed(user_id, unit_s["id"], is_admin) if locking else False,
             "chapters": chapters_result,
         })
 
@@ -203,14 +204,12 @@ def list_units(
     # Overlay per-user fields (cheap)
     user_id = user.id if user else None
     is_admin = bool(user and user.account_type == "admin")
-    progress = WordDetectionProgressService(db) if user_id else None
     locking = WordDetectionLockingService(db) if user_id else None
-    curriculum_svc = WordDetectionCurriculumService(db)
 
     result: list[WdUnitResponse] = []
     for s in structure:
         lesson_ids = s["lessonIds"]
-        completed = progress.progress.count_completed_lessons(user_id, lesson_ids) if progress else 0
+        completed = locking.count_completed(user_id, lesson_ids) if locking else 0
         result.append(
             WdUnitResponse(
                 id=s["id"],
@@ -223,7 +222,7 @@ def list_units(
                 completedLessonCount=completed,
                 totalLessonCount=s["totalLessonCount"],
                 isLocked=locking.is_unit_locked(s["id"], user_id, is_admin=is_admin) if locking else False,
-                isExerciseUnlocked=curriculum_svc.is_unit_exercise_unlocked(user_id, s["id"], is_admin=is_admin),
+                isExerciseUnlocked=locking.is_unit_completed(user_id, s["id"], is_admin) if locking else False,
             )
         )
     return result
@@ -281,17 +280,14 @@ def list_chapters(
 
     user_id = user.id if user else None
     is_admin = bool(user and user.account_type == "admin")
-    progress_svc = WordDetectionProgressService(db)
     locking = WordDetectionLockingService(db)
-    practice_svc = WordDetectionChapterPracticeService(db)
+    practised = (
+        WordDetectionChapterPracticeService(db).practice_repo.list_completed_chapter_ids(user_id)
+        if user_id else set()
+    )
     result: list[WdChapterResponse] = []
     for chapter in chapters:
         lesson_ids = curriculum.curriculum.list_lesson_ids_for_chapter(chapter.id)
-        completed = (
-            progress_svc.progress.count_completed_lessons(user_id, lesson_ids)
-            if user_id
-            else 0
-        )
         result.append(
             WdChapterResponse(
                 id=chapter.id,
@@ -303,10 +299,10 @@ def list_chapters(
                 orderIndex=chapter.order_index,
                 level=chapter.level,
                 lessonCount=len(lesson_ids),
-                completedLessonCount=completed,
+                completedLessonCount=locking.count_completed(user_id, lesson_ids),
                 isLocked=locking.is_chapter_locked(chapter.id, user_id, is_admin=is_admin),
-                isPracticeUnlocked=practice_svc.is_practice_unlocked(user_id, chapter.id, is_admin=is_admin),
-                isPracticeComplete=practice_svc.is_practice_complete(user_id, chapter.id),
+                isPracticeUnlocked=locking.is_chapter_completed(user_id, chapter.id, is_admin),
+                isPracticeComplete=chapter.id in practised,
             )
         )
 

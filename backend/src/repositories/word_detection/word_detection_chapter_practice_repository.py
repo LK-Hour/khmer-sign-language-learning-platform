@@ -104,3 +104,12 @@ class WordDetectionChapterPracticeRepository:
             return False
         progress = self.get_user_progress(user_id, practice.id)
         return progress is not None and progress.is_complete
+
+    def list_completed_chapter_ids(self, user_id: uuid.UUID) -> set[int]:
+        """Chapters whose practice the user finished."""
+        stmt = (
+            select(WordDetectionPractice.chapter_id)
+            .join(WordDetectionUserPracticeProgress, WordDetectionUserPracticeProgress.word_detection_practice_id == WordDetectionPractice.id)
+            .where(WordDetectionUserPracticeProgress.user_id == user_id, WordDetectionUserPracticeProgress.is_complete.is_(True))
+        )
+        return set(self.db.scalars(stmt).all())

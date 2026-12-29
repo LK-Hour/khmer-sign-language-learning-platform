@@ -105,11 +105,15 @@ def get_full_tree(
     # Overlay per-user progress
     user_id = user.id if user else None
     is_admin = bool(user and user.account_type == "admin")
-    progress = FingerProgressService(db) if user_id else None
     locking = FingerLockingService(db) if user_id else None
-    exercise_svc = FingerExerciseAttemptService(db) if user_id else None
-    practice_svc = FingerChapterPracticeService(db) if user_id else None
-    curriculum_svc = FingerCurriculumService(db)
+    best_attempts = (
+        FingerExerciseAttemptService(db).attempt_repo.list_best_completed_attempts(user_id)
+        if user_id else {}
+    )
+    practised = (
+        FingerChapterPracticeService(db).practice_repo.list_completed_chapter_ids(user_id)
+        if user_id else set()
+    )
 
     units_result = []
     for unit_s in structure:
@@ -118,7 +122,7 @@ def get_full_tree(
         for ch_s in unit_s["chapters"]:
             ch_lesson_ids = ch_s["lesson_ids"]
             all_lesson_ids.extend(ch_lesson_ids)
-            ch_completed = progress.progress.count_completed_lessons(user_id, ch_lesson_ids) if progress else 0
+            ch_completed = locking.count_completed(user_id, ch_lesson_ids) if locking else 0
 
             lessons_result = []
             for l_s in ch_s["lessons"]:
@@ -132,10 +136,11 @@ def get_full_tree(
                     "letterNameKh": l_s["letter_kh"],
                     "imageUrl": l_s["image_url"],
                     "orderIndex": l_s["order_index"],
-                    "isLocked": progress.is_lesson_locked_by_id(user_id, l_s["id"], is_admin=is_admin) if progress else False,
-                    "progressStatus": progress.progress_status_for_lesson(user_id, l_s["id"]) if progress else "NOT_STARTED",
+                    "isLocked": locking.is_lesson_locked(l_s["id"], user_id, is_admin=is_admin) if locking else False,
+                    "progressStatus": locking.lesson_status(user_id, l_s["id"]) if locking else "NOT_STARTED",
                 })
 
+            chapter_done = bool(locking) and locking.is_chapter_completed(user_id, ch_s["id"], is_admin)
             chapters_result.append({
                 "id": ch_s["id"],
                 "unitId": ch_s["unit_id"],
@@ -146,14 +151,16 @@ def get_full_tree(
                 "orderIndex": ch_s["order_index"],
                 "lessonCount": len(ch_lesson_ids),
                 "completedLessonCount": ch_completed,
-                "isExerciseUnlocked": curriculum_svc.is_chapter_exercise_unlocked(user_id, ch_s["id"], is_admin=is_admin),
-                "isPracticeUnlocked": practice_svc.is_practice_unlocked(user_id, ch_s["id"], is_admin=is_admin) if practice_svc else False,
-                "isPracticeComplete": practice_svc.is_practice_complete(user_id, ch_s["id"]) if practice_svc else False,
+                "isExerciseUnlocked": chapter_done,
+                "isPracticeUnlocked": chapter_done,
+                "isPracticeComplete": ch_s["id"] in practised,
                 "isLocked": locking.is_chapter_locked(ch_s["id"], user_id, is_admin=is_admin) if locking else False,
                 "lessons": lessons_result,
             })
 
-        exercise_status = exercise_svc.get_unit_exercise_status(user_id, unit_s["id"], is_admin=is_admin) if exercise_svc else {
+        exercise_status = FingerExerciseAttemptService.exercise_status(
+            locking.is_unit_completed(user_id, unit_s["id"], is_admin), best_attempts.get(unit_s["id"])
+        ) if locking else {
             "isExerciseUnlocked": False, "isExerciseCompleted": False, "bestScore": 0, "maxScore": 0
         }
         units_result.append({
@@ -162,7 +169,7 @@ def get_full_tree(
             "titleKh": unit_s["name_kh"],
             "orderIndex": unit_s["order_index"],
             "chapterCount": len(unit_s["chapters"]),
-            "completedLessonCount": progress.progress.count_completed_lessons(user_id, all_lesson_ids) if progress else 0,
+            "completedLessonCount": locking.count_completed(user_id, all_lesson_ids) if locking else 0,
             "totalLessonCount": len(all_lesson_ids),
             "isLocked": locking.is_unit_locked(unit_s["id"], user_id, is_admin=is_admin) if locking else False,
             "isExerciseUnlocked": exercise_status["isExerciseUnlocked"],
@@ -207,15 +214,19 @@ def list_units(
     # CHEAP: overlay per-user fields
     user_id = user.id if user else None
     is_admin = bool(user and user.account_type == "admin")
-    progress = FingerProgressService(db) if user_id else None
     locking = FingerLockingService(db) if user_id else None
-    exercise_svc = FingerExerciseAttemptService(db) if user_id else None
+    best_attempts = (
+        FingerExerciseAttemptService(db).attempt_repo.list_best_completed_attempts(user_id)
+        if user_id else {}
+    )
 
     result: list[FsUnitResponse] = []
     for s in structure:
         lesson_ids = s["lessonIds"]
-        completed = progress.progress.count_completed_lessons(user_id, lesson_ids) if progress else 0
-        exercise_status = exercise_svc.get_unit_exercise_status(user_id, s["id"], is_admin=is_admin) if exercise_svc else {
+        completed = locking.count_completed(user_id, lesson_ids) if locking else 0
+        exercise_status = FingerExerciseAttemptService.exercise_status(
+            locking.is_unit_completed(user_id, s["id"], is_admin), best_attempts.get(s["id"])
+        ) if locking else {
             "isExerciseUnlocked": False, "isExerciseCompleted": False, "bestScore": 0, "maxScore": 0
         }
         result.append(
@@ -294,13 +305,15 @@ def list_chapters(
 
     user_id = user.id if user else None
     is_admin = bool(user and user.account_type == "admin")
-    progress_svc = FingerProgressService(db)
     locking = FingerLockingService(db)
-    practice_svc = FingerChapterPracticeService(db)
+    practised = (
+        FingerChapterPracticeService(db).practice_repo.list_completed_chapter_ids(user_id)
+        if user_id else set()
+    )
     result: list[FsChapterResponse] = []
     for chapter in chapters:
         lesson_ids = curriculum.curriculum.list_lesson_ids_for_chapter(chapter.id)
-        completed = progress_svc.progress.count_completed_lessons(user_id, lesson_ids) if user_id else 0
+        chapter_done = locking.is_chapter_completed(user_id, chapter.id, is_admin)
         result.append(
             FsChapterResponse(
                 id=chapter.id,
@@ -311,10 +324,10 @@ def list_chapters(
                 descriptionKh=chapter.description_kh,
                 orderIndex=chapter.order_index,
                 lessonCount=len(lesson_ids),
-                completedLessonCount=completed,
-                isExerciseUnlocked=curriculum.is_chapter_exercise_unlocked(user_id, chapter.id, is_admin=is_admin),
-                isPracticeUnlocked=practice_svc.is_practice_unlocked(user_id, chapter.id, is_admin=is_admin),
-                isPracticeComplete=practice_svc.is_practice_complete(user_id, chapter.id),
+                completedLessonCount=locking.count_completed(user_id, lesson_ids),
+                isExerciseUnlocked=chapter_done,
+                isPracticeUnlocked=chapter_done,
+                isPracticeComplete=chapter.id in practised,
                 isLocked=locking.is_chapter_locked(chapter.id, user_id, is_admin=is_admin),
             )
         )

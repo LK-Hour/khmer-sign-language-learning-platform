@@ -150,6 +150,10 @@ class FingerExerciseAttemptService:
         best: FingerUserExerciseProgress | None = None
         if user_id:
             best = self.attempt_repo.get_best_completed_attempt(user_id, unit_id)
+        return self.exercise_status(unlocked, best)
+
+    @staticmethod
+    def exercise_status(unlocked: bool, best: FingerUserExerciseProgress | None) -> dict:
         return {
             "isExerciseUnlocked": unlocked,
             "isExerciseCompleted": best is not None,

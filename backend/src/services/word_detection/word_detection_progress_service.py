@@ -26,6 +26,7 @@ class WordDetectionProgressService:
     def __init__(self, db: Session) -> None:
         self.db = db
         self.progress = WordDetectionProgressRepository(db)
+        self.locking = WordDetectionLockingService(db)
 
     def get_lesson_progress(
         self, user_id: uuid.UUID, lesson_id: int
@@ -69,33 +70,14 @@ class WordDetectionProgressService:
 
         self.db.commit()
         # The practice response does not read this row; avoid an extra SELECT.
-        WordDetectionLockingService.clear_cache()
+        self.locking.forget_progress()
         return progress
 
     def is_lesson_locked_by_id(
-        self,
-        user_id: uuid.UUID | None,
-        lesson_id: int,
-        *,
-        active_only: bool = True,
-        is_admin: bool = False,
-        use_cache: bool = True,
+        self, user_id: uuid.UUID | None, lesson_id: int, *, is_admin: bool = False
     ) -> bool:
         """Linear unlock: only the first curriculum lesson is free; each next needs the prior completed."""
-        return WordDetectionLockingService(self.db).is_lesson_locked(
-            lesson_id, user_id, is_admin=is_admin, use_cache=use_cache
-        )
+        return self.locking.is_lesson_locked(lesson_id, user_id, is_admin=is_admin)
 
-    def progress_status_for_lesson(
-        self, user_id: uuid.UUID | None, lesson_id: int
-    ) -> str:
-        if user_id is None:
-            return "NOT_STARTED"
-        row = self.progress.get_lesson_progress(user_id, lesson_id)
-        if row is None:
-            return "NOT_STARTED"
-        if row.is_completed:
-            return "COMPLETED"
-        if row.last_practiced_at is not None or (row.attempts or 0) > 0:
-            return "IN_PROGRESS"
-        return "NOT_STARTED"
+    def progress_status_for_lesson(self, user_id: uuid.UUID | None, lesson_id: int) -> str:
+        return self.locking.lesson_status(user_id, lesson_id)

@@ -6,7 +6,7 @@ both active (not soft-deleted) and published (confirm-publish workflow).
 
 from __future__ import annotations
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session, joinedload
 
 from src.models.finger_spelling import (
@@ -297,17 +297,29 @@ class FingerCurriculumRepository:
         lessons = self.list_lessons_in_curriculum_order(active_only=active_only)
         return lessons[0] if lessons else None
 
-    def get_prior_lesson_in_curriculum_order(
-        self, lesson_id: int, *, active_only: bool = True
-    ) -> FingerLesson | None:
-        lessons = self.list_lessons_in_curriculum_order(active_only=active_only)
-        for index, lesson in enumerate(lessons):
-            if lesson.id == lesson_id:
-                return lessons[index - 1] if index > 0 else None
-        return None
+    def list_outline(self) -> list:
+        """Ids of every chapter with its live lessons, in curriculum order.
 
-    def is_first_lesson_in_curriculum(
-        self, lesson_id: int, *, active_only: bool = True
-    ) -> bool:
-        first = self.get_first_lesson_in_curriculum(active_only=active_only)
-        return first is not None and first.id == lesson_id
+        Hidden units and chapters are included but marked, and a chapter without
+        live lessons has one row with an empty ``lesson_id``.
+        """
+        stmt = (
+            select(
+                FingerUnit.id.label("unit_id"),
+                live(FingerUnit).label("unit_live"),
+                FingerChapter.id.label("chapter_id"),
+                live(FingerChapter).label("chapter_live"),
+                FingerLesson.id.label("lesson_id"),
+            )
+            .join(FingerChapter, FingerChapter.unit_id == FingerUnit.id)
+            .outerjoin(
+                FingerLesson,
+                and_(FingerLesson.chapter_id == FingerChapter.id, live(FingerLesson)),
+            )
+            .order_by(
+                FingerUnit.order_index,
+                FingerChapter.order_index,
+                FingerLesson.order_index,
+            )
+        )
+        return list(self.db.execute(stmt).all())

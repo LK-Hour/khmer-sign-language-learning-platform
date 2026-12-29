@@ -26,6 +26,16 @@ class WordDetectionProgressRepository:
         )
         return self.db.scalars(stmt).first()
 
+    def list_lesson_states(self, user_id: uuid.UUID) -> list:
+        """How far the user got in each lesson they started."""
+        stmt = select(
+            WordDetectionUserLessonProgress.word_detection_lesson_id.label("lesson_id"),
+            WordDetectionUserLessonProgress.is_completed,
+            WordDetectionUserLessonProgress.last_practiced_at,
+            WordDetectionUserLessonProgress.attempts,
+        ).where(WordDetectionUserLessonProgress.user_id == user_id)
+        return list(self.db.execute(stmt).all())
+
     def get_or_create_lesson_progress(
         self, user_id: uuid.UUID, lesson_id: int
     ) -> WordDetectionUserLessonProgress:

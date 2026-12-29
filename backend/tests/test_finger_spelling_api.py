@@ -364,11 +364,11 @@ class TestFingerLessonLockEnforcement:
         )
         assert response.status_code == 401
 
-    def test_enforcement_ignores_a_stale_lock_cache(
+    def test_progress_written_elsewhere_unlocks_at_once(
         self, client, admin_headers, seed_user, test_user_data, db
     ):
-        """Progress written without clear_cache() (e.g. by another worker or the
-        guest import) must not leave a legitimate learner locked out."""
+        """Progress written by another worker or the guest import must not leave
+        a legitimate learner locked out."""
         from src.repositories.finger_spelling.finger_progress_repository import (
             FingerProgressRepository,
         )
@@ -378,14 +378,10 @@ class TestFingerLessonLockEnforcement:
 
         first_id, second_id = _first_two_lesson_ids(client, admin_headers, db)
         user = seed_user(test_user_data)
-        locking = FingerLockingService(db)
-
-        assert locking.is_lesson_locked(second_id, user.id) is True  # now cached
+        assert FingerLockingService(db).is_lesson_locked(second_id, user.id) is True
 
         row = FingerProgressRepository(db).get_or_create_lesson_progress(user.id, first_id)
         row.is_completed = True
         db.flush()
 
-        assert locking.is_lesson_locked(second_id, user.id) is True  # stale cache
-        assert locking.is_lesson_locked(second_id, user.id, use_cache=False) is False
-        assert locking.is_lesson_locked(second_id, user.id) is False  # cache refreshed
+        assert FingerLockingService(db).is_lesson_locked(second_id, user.id) is False

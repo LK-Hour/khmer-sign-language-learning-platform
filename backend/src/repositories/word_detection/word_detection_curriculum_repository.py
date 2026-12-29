@@ -6,7 +6,7 @@ both active (not soft-deleted) and published (confirm-publish workflow).
 
 from __future__ import annotations
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session, joinedload
 
 from src.models.word_detection import (
@@ -288,45 +288,29 @@ class WordDetectionCurriculumRepository:
             )
         return list(self.db.scalars(stmt).all())
 
-    def list_lessons_in_curriculum_order(
-        self, *, active_only: bool = True
-    ) -> list[WordDetectionLesson]:
-        """All lessons flattened in unit -> chapter -> lesson order."""
+    def list_outline(self) -> list:
+        """Ids of every chapter with its live lessons, in curriculum order.
+
+        Hidden units and chapters are included but marked, and a chapter without
+        live lessons has one row with an empty ``lesson_id``.
+        """
         stmt = (
-            select(WordDetectionLesson)
-            .join(WordDetectionChapter, WordDetectionLesson.chapter_id == WordDetectionChapter.id)
-            .join(WordDetectionUnit, WordDetectionChapter.unit_id == WordDetectionUnit.id)
+            select(
+                WordDetectionUnit.id.label("unit_id"),
+                live(WordDetectionUnit).label("unit_live"),
+                WordDetectionChapter.id.label("chapter_id"),
+                live(WordDetectionChapter).label("chapter_live"),
+                WordDetectionLesson.id.label("lesson_id"),
+            )
+            .join(WordDetectionChapter, WordDetectionChapter.unit_id == WordDetectionUnit.id)
+            .outerjoin(
+                WordDetectionLesson,
+                and_(WordDetectionLesson.chapter_id == WordDetectionChapter.id, live(WordDetectionLesson)),
+            )
             .order_by(
                 WordDetectionUnit.order_index,
                 WordDetectionChapter.order_index,
                 WordDetectionLesson.order_index,
             )
         )
-        if active_only:
-            stmt = stmt.where(
-                live(WordDetectionLesson),
-                live(WordDetectionChapter),
-                live(WordDetectionUnit),
-            )
-        return list(self.db.scalars(stmt).all())
-
-    def get_first_lesson_in_curriculum(
-        self, *, active_only: bool = True
-    ) -> WordDetectionLesson | None:
-        lessons = self.list_lessons_in_curriculum_order(active_only=active_only)
-        return lessons[0] if lessons else None
-
-    def get_prior_lesson_in_curriculum_order(
-        self, lesson_id: int, *, active_only: bool = True
-    ) -> WordDetectionLesson | None:
-        lessons = self.list_lessons_in_curriculum_order(active_only=active_only)
-        for index, lesson in enumerate(lessons):
-            if lesson.id == lesson_id:
-                return lessons[index - 1] if index > 0 else None
-        return None
-
-    def is_first_lesson_in_curriculum(
-        self, lesson_id: int, *, active_only: bool = True
-    ) -> bool:
-        first = self.get_first_lesson_in_curriculum(active_only=active_only)
-        return first is not None and first.id == lesson_id
+        return list(self.db.execute(stmt).all())

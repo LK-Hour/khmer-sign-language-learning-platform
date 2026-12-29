@@ -26,7 +26,6 @@ from src.models.word_detection import (
     WordDetectionUserLessonProgress as WordLesson,
 )
 from src.services.admin.analytics_service import AnalyticsService
-from src.services.word_detection import WordDetectionLockingService
 from src.utils.jwt_utils import create_access_token
 
 IMPORT = "/api/auth/import-guest-progress"
@@ -35,7 +34,6 @@ IMPORT = "/api/auth/import-guest-progress"
 @pytest.fixture(autouse=True)
 def _setup(monkeypatch):
     monkeypatch.setattr(RateLimiter, "hit", lambda *_: None)
-    WordDetectionLockingService.clear_cache()
 
 
 @pytest.fixture

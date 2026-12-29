@@ -23,7 +23,12 @@ class FingerExerciseAttemptRepository:
     def get_best_completed_attempt(
         self, user_id: uuid.UUID, unit_id: int
     ) -> FingerUserExerciseProgress | None:
-        """Best finished attempt by percent (score/max_score)."""
+        return self.list_best_completed_attempts(user_id, unit_id).get(unit_id)
+
+    def list_best_completed_attempts(
+        self, user_id: uuid.UUID, unit_id: int | None = None
+    ) -> dict[int, FingerUserExerciseProgress]:
+        """Best finished attempt of each unit, by percent (score/max_score)."""
         percent = case(
             (FingerUserExerciseProgress.max_score > 0,
              cast(FingerUserExerciseProgress.score, Float)
@@ -34,13 +39,18 @@ class FingerExerciseAttemptRepository:
             select(FingerUserExerciseProgress)
             .where(
                 FingerUserExerciseProgress.user_id == user_id,
-                FingerUserExerciseProgress.unit_id == unit_id,
                 FingerUserExerciseProgress.is_completed.is_(True),
             )
-            .order_by(percent.desc(), FingerUserExerciseProgress.score.desc())
-            .limit(1)
+            .distinct(FingerUserExerciseProgress.unit_id)
+            .order_by(
+                FingerUserExerciseProgress.unit_id,
+                percent.desc(),
+                FingerUserExerciseProgress.score.desc(),
+            )
         )
-        return self.db.scalars(stmt).first()
+        if unit_id is not None:
+            stmt = stmt.where(FingerUserExerciseProgress.unit_id == unit_id)
+        return {row.unit_id: row for row in self.db.scalars(stmt)}
 
     def create_completed_attempt(
         self,

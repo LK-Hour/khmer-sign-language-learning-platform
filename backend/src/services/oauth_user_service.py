@@ -26,7 +26,6 @@ from ..models.finger_spelling import (
 )
 from ..models.publishable import live
 from ..schemas.oauth import MAX_IMPORT_ATTEMPTS, GuestProgressImportRequest
-from .finger_spelling.finger_locking_service import FingerLockingService
 
 
 def _find_user_by_email(db: Session, email: str) -> User | None:
@@ -273,8 +272,6 @@ def import_local_guest_progress(
     chapters = _import_chapter_practices(db, target_user_id, payload)
     units = _import_unit_exercises(db, target_user_id, payload)
     db.commit()
-    # Imported lessons can unlock the next ones.
-    FingerLockingService.clear_cache()
     return imported, skipped, chapters, units
 
 

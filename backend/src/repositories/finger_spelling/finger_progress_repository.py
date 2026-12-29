@@ -23,6 +23,16 @@ class FingerProgressRepository:
         )
         return self.db.scalars(stmt).first()
 
+    def list_lesson_states(self, user_id: uuid.UUID) -> list:
+        """How far the user got in each lesson they started."""
+        stmt = select(
+            FingerUserLessonProgress.finger_lesson_id.label("lesson_id"),
+            FingerUserLessonProgress.is_completed,
+            FingerUserLessonProgress.last_practiced_at,
+            FingerUserLessonProgress.attempts,
+        ).where(FingerUserLessonProgress.user_id == user_id)
+        return list(self.db.execute(stmt).all())
+
     def get_or_create_lesson_progress(
         self, user_id: uuid.UUID, lesson_id: int
     ) -> FingerUserLessonProgress:

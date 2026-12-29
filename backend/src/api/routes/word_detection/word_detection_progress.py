@@ -62,11 +62,10 @@ def record_practice_attempt(
 
     progress = WordDetectionProgressService(db)
     # A finished lesson can be repeated even if a new lesson now comes before it.
-    # No cache: it can lag behind progress written by another worker.
     if progress.progress_status_for_lesson(
         user.id, lesson_id
     ) != "COMPLETED" and progress.is_lesson_locked_by_id(
-        user.id, lesson_id, is_admin=user.account_type == "admin", use_cache=False
+        user.id, lesson_id, is_admin=user.account_type == "admin"
     ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
