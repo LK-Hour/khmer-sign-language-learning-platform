@@ -10,6 +10,9 @@ from src.models.sentence_spelling import SentenceSpellingPracticeAttempt, Senten
 from src.repositories.sentence_spelling import SentencePracticeRepository
 from src.services.sentence_spelling.sentence_spelling_service import SentenceSpellingService
 
+# Only the latest ones are ever shown.
+MAX_ATTEMPTS_PER_USER = 500
+
 
 class SentencePracticeService:
     def __init__(self, db: Session) -> None:
@@ -44,6 +47,7 @@ class SentencePracticeService:
             character_count=character_count,
             accuracy_percent=accuracy_percent,
         )
+        self.repository.delete_all_but_newest(user_id, keep=MAX_ATTEMPTS_PER_USER)
         self.db.commit()
         self.db.refresh(attempt)
         return attempt

@@ -1,11 +1,11 @@
-"""Data access for sentence-spelling practice attempts (append-only history)."""
+"""Data access for sentence-spelling practice attempts (the newest per user)."""
 
 from __future__ import annotations
 
 import uuid
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from src.models.sentence_spelling import SentenceSpellingPracticeAttempt, SentenceSpellingSource
@@ -20,6 +20,22 @@ class SentencePracticeRepository:
         self.db.add(attempt)
         self.db.flush()
         return attempt
+
+    def delete_all_but_newest(self, user_id: uuid.UUID, *, keep: int) -> None:
+        old = (
+            select(SentenceSpellingPracticeAttempt.id)
+            .where(SentenceSpellingPracticeAttempt.user_id == user_id)
+            .order_by(
+                SentenceSpellingPracticeAttempt.completed_at.desc(),
+                SentenceSpellingPracticeAttempt.id,
+            )
+            .offset(keep)
+        )
+        self.db.execute(
+            delete(SentenceSpellingPracticeAttempt)
+            .where(SentenceSpellingPracticeAttempt.id.in_(old))
+            .execution_options(synchronize_session=False)
+        )
 
     def get_most_recent_for_user(
         self, user_id: uuid.UUID

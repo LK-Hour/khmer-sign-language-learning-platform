@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .prediction_input import HandFeatures, ShortText
 
@@ -14,11 +15,12 @@ class SentenceResponse(BaseModel):
 
 
 class PracticeAttemptRequest(BaseModel):
-    source: str  # "sample" | "custom"
+    source: Literal["sample", "custom"]
     sentence_id: int | None = None
-    practiced_text: str
-    character_count: int
-    accuracy_percent: float
+    # The database cannot store NUL characters.
+    practiced_text: str = Field(max_length=500, pattern=r"^[^\x00]*$")
+    character_count: int = Field(ge=0, le=500)
+    accuracy_percent: float = Field(ge=0, le=100, allow_inf_nan=False)
 
 
 class PracticeAttemptResponse(BaseModel):

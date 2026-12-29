@@ -28,18 +28,10 @@ def record_practice_attempt(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> PracticeAttemptResponse:
-    try:
-        source = SentenceSpellingSource(body.source)
-    except ValueError:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="source must be 'sample' or 'custom'",
-        )
-
     service = SentencePracticeService(db)
     attempt = service.record_attempt(
         user_id=user.id,
-        source=source,
+        source=SentenceSpellingSource(body.source),
         sentence_id=body.sentence_id,
         practiced_text=body.practiced_text,
         character_count=body.character_count,
