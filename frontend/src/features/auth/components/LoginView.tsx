@@ -32,7 +32,9 @@ import {
   loginWithEmail,
   loginWithFacebook,
   loginWithGoogle,
+  startTelegramLogin,
 } from '@/features/auth/api/auth';
+import { loginErrorKey } from '@/features/auth/utils/loginErrors';
 import { safeRedirectPath } from '@/features/auth/utils/safeRedirectPath';
 import type { AuthTokenResponse } from '@/store/auth.store';
 import { useLocaleStore } from '@/store/locale.store';
@@ -190,7 +192,7 @@ export function LoginView() {
 
     if (error) {
       queueMicrotask(() => {
-        setAuthError(decodeURIComponent(error));
+        setAuthError(t(loginErrorKey(error)));
       });
       return;
     }
@@ -215,29 +217,50 @@ export function LoginView() {
 
   useEffect(() => {
     const container = telegramContainerRef.current;
-    if (!container || container.querySelector('script')) return;
+    // The button is not on the Management tab.
+    if (mode !== 'learner' || !container) return;
 
-    const script = document.createElement('script');
-    script.async = true;
-    script.src = 'https://telegram.org/js/telegram-widget.js?22';
-    script.setAttribute('data-telegram-login', telegramBotName);
-    script.setAttribute('data-size', 'large');
-    script.setAttribute(
-      'data-auth-url',
-      `${apiBaseUrl}/api/auth/login/telegram?redirect_to=${encodeURIComponent(
-        `${window.location.origin}${localizedPath('/login')}`
-      )}`
-    );
-    script.setAttribute('data-request-access', 'write');
-    script.onload = () => setTelegramReady(true);
-    script.onerror = () =>
-      setAuthError(t("LOGIN.TELEGRAM_LOAD_ERROR"));
-    container.appendChild(script);
+    let isCancelled = false;
+    const showLoadError = () => {
+      if (isCancelled) return;
+      // Keep an error that is already shown, such as the reason a login failed.
+      setAuthError((current) => current || t("LOGIN.TELEGRAM_LOAD_ERROR"));
+    };
+
+    // The state ties this login to this browser: a link that someone else
+    // prepared does not carry it, so it cannot log this visitor in.
+    startTelegramLogin()
+      .then(({ state }) => {
+        if (isCancelled) return;
+        const params = new URLSearchParams({
+          redirect_to: `${window.location.origin}${localizedPath('/login')}`,
+          state,
+        });
+        const script = document.createElement('script');
+        script.async = true;
+        script.src = 'https://telegram.org/js/telegram-widget.js?22';
+        script.setAttribute('data-telegram-login', telegramBotName);
+        script.setAttribute('data-size', 'large');
+        script.setAttribute(
+          'data-auth-url',
+          `${apiBaseUrl}/api/auth/login/telegram?${params}`
+        );
+        script.setAttribute('data-request-access', 'write');
+        script.onload = () => {
+          if (!isCancelled) setTelegramReady(true);
+        };
+        script.onerror = showLoadError;
+        container.appendChild(script);
+      })
+      .catch(showLoadError);
 
     return () => {
-      script.remove();
+      isCancelled = true;
+      setTelegramReady(false);
+      // Telegram's script puts its button next to itself; remove both.
+      container.replaceChildren();
     };
-  }, [localizedPath, t]);
+  }, [localizedPath, mode, t]);
 
   const handleGuestLogin = async () => {
     setAuthError('');
@@ -490,7 +513,6 @@ export function LoginView() {
                   facebookReady={facebookReady}
                   telegramContainerRef={telegramContainerRef}
                   telegramReady={telegramReady}
-                  isTelegramDisabled={authError.includes(t("LOGIN.BOT_DOMAIN_ERROR"))}
                   onGoogleLogin={handleGoogleLogin}
                   onFacebookLogin={handleFacebookLogin}
                   onGuestLogin={handleGuestLogin}
@@ -689,7 +711,6 @@ type LearnerLoginProps = {
   facebookReady: boolean;
   telegramContainerRef: RefObject<HTMLDivElement | null>;
   telegramReady: boolean;
-  isTelegramDisabled?: boolean;
   onGoogleLogin: () => void;
   onFacebookLogin: () => void;
   onGuestLogin: () => void;
@@ -705,7 +726,6 @@ function LearnerLogin({
   facebookReady,
   telegramContainerRef,
   telegramReady,
-  isTelegramDisabled = false,
   onGoogleLogin,
   onFacebookLogin,
   onGuestLogin,
@@ -755,7 +775,6 @@ function LearnerLogin({
         />
         <TelegramLoginButton
           ready={telegramReady}
-          disabled={isTelegramDisabled}
           telegramContainerRef={telegramContainerRef}
           onFallbackClick={onTelegramFallback}
         />
@@ -1054,7 +1073,6 @@ type SocialButtonProps = {
 
 type TelegramLoginButtonProps = {
   ready: boolean;
-  disabled?: boolean;
   telegramContainerRef: RefObject<HTMLDivElement | null>;
   onFallbackClick: () => void;
 };
@@ -1123,7 +1141,6 @@ function FacebookLoginButton({
 
 function TelegramLoginButton({
   ready,
-  disabled = false,
   telegramContainerRef,
   onFallbackClick,
 }: TelegramLoginButtonProps) {
@@ -1131,9 +1148,9 @@ function TelegramLoginButton({
   return (
     <SocialButton
       icon="logos:telegram"
-      disabled={!ready || disabled}
+      disabled={!ready}
       onClick={onFallbackClick}
-      overlayActive={ready && !disabled}
+      overlayActive={ready}
       overlayRef={telegramContainerRef}
     >
       {t("LOGIN.TELEGRAM_BTN")}

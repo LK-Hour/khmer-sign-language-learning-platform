@@ -91,6 +91,25 @@ export function loginWithFacebook(code: string): Promise<AuthTokenResponse> {
   });
 }
 
+let telegramStart: Promise<{ state: string }> | null = null;
+
+/**
+ * Starts a Telegram login in this browser: the server sets a cookie and returns
+ * the same value for the widget's return address.
+ *
+ * Calls made at the same time share one request. Two answers could arrive in the
+ * wrong order and leave a cookie that does not match the address.
+ */
+export function startTelegramLogin(): Promise<{ state: string }> {
+  telegramStart ??= apiFetch<{ state: string }>('/api/auth/login/telegram/start', {
+    method: 'POST',
+    skipAuth: true,
+  }).finally(() => {
+    telegramStart = null;
+  });
+  return telegramStart;
+}
+
 /**
  * Exchanges the short-lived one-time code from the Telegram widget redirect
  * for the real access token. Keeps the token out of the URL/browser history.

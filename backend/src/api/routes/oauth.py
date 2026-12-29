@@ -3,8 +3,11 @@ OAuth Routes
 Handles authentication endpoints for Google, Facebook, and Telegram
 """
 
+import hashlib
+import hmac
 import json
 import logging
+import re
 import secrets
 import uuid
 from datetime import datetime, timezone
@@ -13,29 +16,35 @@ from urllib.parse import urlencode, urlparse
 import redis as redis_lib
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from src.api.deps import get_db
 from src.api.deps import get_current_user
 from src.core.config import settings
-from src.core.errors import (
-    DATABASE_UNAVAILABLE_DETAIL,
-    DATABASE_UNAVAILABLE_ERRORS,
-    error_detail,
-)
+from src.core.errors import DATABASE_UNAVAILABLE_ERRORS, error_detail
 from src.core.rate_limit import auth_rate_limiter, oauth_rate_limiter
 from src.core.redis import get_redis
 from src.schemas.oauth import OAuthLoginRequest, AuthTokenResponse, EmailLoginRequest
 from src.schemas.user import UserResponse
 from src.services.google_oauth_service import google_oauth_service
 from src.services.facebook_oauth_service import facebook_oauth_service
-from src.services.telegram_oauth_service import telegram_oauth_service
+from src.services.telegram_oauth_service import (
+    WIDGET_LOGIN_CLOCK_SKEW_SECONDS,
+    WIDGET_LOGIN_MAX_AGE_SECONDS,
+    TelegramLoginError,
+    telegram_oauth_service,
+)
 from src.services.oauth_user_service import find_or_create_oauth_user, migrate_guest_progress_to_user
 from src.services.user_service import UserService
 from src.models.refresh_token import RefreshToken
 from src.models.user import User
-from src.utils.cookies import set_session_cookie
+from src.utils.cookies import (
+    TELEGRAM_STATE_COOKIE_NAME,
+    clear_telegram_state_cookie,
+    set_session_cookie,
+    set_telegram_state_cookie,
+)
 from src.utils.jwt_utils import create_access_token, verify_token
 from src.utils.password import verify_password_or_dummy
 from src.utils.refresh_tokens import start_session
@@ -46,6 +55,9 @@ router = APIRouter(prefix="/api/auth/login", tags=["auth"])
 
 FRONTEND_URL = settings.frontend_url
 TELEGRAM_REDIRECT_PARAM = "redirect_to"
+TELEGRAM_STATE_PARAM = "state"
+# Ours, not Telegram's: they are not part of what Telegram signed.
+_TELEGRAM_OWN_PARAMS = {TELEGRAM_REDIRECT_PARAM, TELEGRAM_STATE_PARAM}
 
 # Short-lived, single-use exchange codes for the Telegram widget redirect flow.
 # Avoids putting the real access token in the URL (browser history, referrer
@@ -54,16 +66,47 @@ TELEGRAM_REDIRECT_PARAM = "redirect_to"
 _TELEGRAM_EXCHANGE_PREFIX = "ksl:auth:telegram_exchange:"
 _TELEGRAM_EXCHANGE_TTL_SECONDS = 60
 
+# Remembers used logins for as long as Telegram's signature would be accepted.
+_TELEGRAM_USED_PREFIX = "ksl:auth:telegram_used:"
+_TELEGRAM_USED_TTL_SECONDS = (
+    WIDGET_LOGIN_MAX_AGE_SECONDS + WIDGET_LOGIN_CLOCK_SKEW_SECONDS + 30
+)
+
 
 class TelegramExchangeRequest(BaseModel):
-    code: str
+    code: str = Field(max_length=128)
+
+
+class TelegramStartResponse(BaseModel):
+    state: str
+
+
+def _is_telegram_state(value: str | None) -> bool:
+    return bool(value) and re.fullmatch(r"[A-Za-z0-9_-]{43}", value) is not None
+
+
+def _same_telegram_state(request: Request, expected: str | None) -> bool:
+    """True if this browser is the one that started the login."""
+    cookie = request.cookies.get(TELEGRAM_STATE_COOKIE_NAME)
+    return (
+        _is_telegram_state(cookie)
+        and _is_telegram_state(expected)
+        and hmac.compare_digest(cookie, expected)
+    )
+
+
+def _claim_telegram_login(rc: redis_lib.Redis, signature: str) -> None:
+    """Allow each login that Telegram signed once."""
+    key = _TELEGRAM_USED_PREFIX + hashlib.sha256(signature.encode()).hexdigest()
+    if not rc.set(key, "1", nx=True, ex=_TELEGRAM_USED_TTL_SECONDS):
+        raise TelegramLoginError("telegram_expired", "login was already used")
 
 
 def _store_telegram_exchange_code(
-    rc: redis_lib.Redis, *, access_token: str, user: dict
+    rc: redis_lib.Redis, *, access_token: str, user: dict, state: str
 ) -> str:
     code = secrets.token_urlsafe(32)
-    payload = json.dumps({"access_token": access_token, "user": user})
+    payload = json.dumps({"access_token": access_token, "user": user, "state": state})
     rc.set(
         f"{_TELEGRAM_EXCHANGE_PREFIX}{code}",
         payload,
@@ -74,11 +117,9 @@ def _store_telegram_exchange_code(
 
 def _consume_telegram_exchange_code(rc: redis_lib.Redis, code: str) -> dict | None:
     """Fetch and immediately delete the exchange payload (single use)."""
-    key = f"{_TELEGRAM_EXCHANGE_PREFIX}{code}"
-    raw = rc.get(key)
+    raw = rc.getdel(f"{_TELEGRAM_EXCHANGE_PREFIX}{code}")
     if raw is None:
         return None
-    rc.delete(key)
     try:
         return json.loads(raw)
     except (json.JSONDecodeError, TypeError):
@@ -193,6 +234,21 @@ def _auth_response_for_user(
     return AuthTokenResponse(access_token=access_token, token_type="bearer", user=_user_response(user))
 
 
+@router.post("/telegram/start", response_model=TelegramStartResponse)
+def telegram_start(request: Request, response: Response):
+    """
+    Tie the Telegram login to this browser. The state goes into the widget's
+    return address and into a cookie; the login only works where both match.
+    """
+    # Keep a state that is already there, or a second login tab would break the first.
+    state = request.cookies.get(TELEGRAM_STATE_COOKIE_NAME)
+    if not _is_telegram_state(state):
+        state = secrets.token_urlsafe(32)
+    set_telegram_state_cookie(response, state)
+    response.headers["Cache-Control"] = "no-store"
+    return TelegramStartResponse(state=state)
+
+
 @router.get("/telegram")
 def telegram_widget_redirect(
     request: Request,
@@ -209,12 +265,17 @@ def telegram_widget_redirect(
     redirect_url = _telegram_redirect_url(request)
 
     try:
+        state = request.query_params.get(TELEGRAM_STATE_PARAM)
+        if not _same_telegram_state(request, state):
+            raise TelegramLoginError("telegram_expired", "login was not started in this browser")
+
         query_data = {
             key: value
             for key, value in dict(request.query_params).items()
-            if key != TELEGRAM_REDIRECT_PARAM
+            if key not in _TELEGRAM_OWN_PARAMS
         }
         verified_data = telegram_oauth_service.verify_widget_auth(query_data)
+        _claim_telegram_login(rc, query_data["hash"])
         user_info = telegram_oauth_service.extract_user_info(verified_data)
 
         user = find_or_create_oauth_user(
@@ -234,7 +295,7 @@ def telegram_widget_redirect(
         db.commit()
 
         exchange_code = _store_telegram_exchange_code(
-            rc, access_token=access_token, user=_user_response(user)
+            rc, access_token=access_token, user=_user_response(user), state=state
         )
 
         redirect_params = {
@@ -244,20 +305,23 @@ def telegram_widget_redirect(
         response = _redirect_with_params(redirect_url, redirect_params)
         set_session_cookie(response, record, refresh_token)
         return response
-    except ValueError as e:
-        return _redirect_with_params(redirect_url, {"error": str(e)})
-    except DATABASE_UNAVAILABLE_ERRORS:
-        return _redirect_with_params(redirect_url, {"error": DATABASE_UNAVAILABLE_DETAIL})
-    except Exception as exc:
+    # Only fixed codes go into the URL; the login page has the text for them.
+    except TelegramLoginError as exc:
+        logger.warning("Telegram login refused: %s", exc)
+        return _redirect_with_params(redirect_url, {"error": exc.code})
+    except (*DATABASE_UNAVAILABLE_ERRORS, redis_lib.RedisError):
+        logger.exception("Telegram login failed: database or Redis unavailable")
+        return _redirect_with_params(redirect_url, {"error": "service_unavailable"})
+    except Exception:
         logger.exception("Telegram redirect login failed")
-        return _redirect_with_params(
-            redirect_url, {"error": error_detail(exc, "Telegram login failed")}
-        )
+        return _redirect_with_params(redirect_url, {"error": "telegram_failed"})
 
 
 @router.post("/telegram/exchange", response_model=AuthTokenResponse)
 def telegram_exchange(
     body: TelegramExchangeRequest,
+    request: Request,
+    response: Response,
     rc: redis_lib.Redis = Depends(get_redis),
 ):
     """
@@ -265,11 +329,12 @@ def telegram_exchange(
     real access token. Keeps the access token out of the URL/browser history.
     """
     payload = _consume_telegram_exchange_code(rc, body.code)
-    if payload is None:
+    if payload is None or not _same_telegram_state(request, payload.get("state")):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid or expired exchange code",
         )
+    clear_telegram_state_cookie(response)
     return AuthTokenResponse(
         access_token=payload["access_token"],
         token_type="bearer",
@@ -416,8 +481,11 @@ def telegram_login(
             response=response,
             request=request,
         )
-    except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(e))
+    except TelegramLoginError as exc:
+        logger.warning("Telegram login refused: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Telegram login failed"
+        ) from exc
     except HTTPException:
         raise
     except DATABASE_UNAVAILABLE_ERRORS:

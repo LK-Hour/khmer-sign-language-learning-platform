@@ -252,7 +252,11 @@ def test_provider_logins_have_the_same_limits(client, db, monkeypatch, make_user
         monkeypatch.setattr(service, name, lambda *_: {}, raising=False)
     monkeypatch.setattr(service, "extract_user_info", lambda *_: info)
     if provider == "telegram-widget":
-        response = client.get("/api/auth/login/telegram?id=1", follow_redirects=False)
+        state = "s" * 43
+        client.cookies.set("telegram_login_state", state,
+                           domain="testserver.local", path="/api/auth/login/telegram")
+        response = client.get(f"/api/auth/login/telegram?hash={uuid.uuid4().hex}&state={state}",
+                              follow_redirects=False)
         assert response.status_code == 302 and "exchange_code" in response.headers["location"]
     else:
         response = client.post(f"/api/auth/login/{provider}", json={"code": "x"})

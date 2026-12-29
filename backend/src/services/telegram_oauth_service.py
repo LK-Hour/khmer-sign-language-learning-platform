@@ -5,9 +5,10 @@ Supports both:
 - Legacy widget hash verification (redirect flow)
 """
 
-import os
 import hashlib
 import hmac
+import logging
+import os
 import time
 from typing import Dict, Any
 
@@ -19,7 +20,21 @@ TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 TELEGRAM_BOT_ID = TELEGRAM_BOT_TOKEN.split(":")[0] if TELEGRAM_BOT_TOKEN else None
 
 TELEGRAM_JWKS_URL = "https://oauth.telegram.org/.well-known/jwks.json"
-jwks_client = PyJWKClient(TELEGRAM_JWKS_URL)
+jwks_client = PyJWKClient(TELEGRAM_JWKS_URL, timeout=5)
+
+WIDGET_LOGIN_MAX_AGE_SECONDS = 5 * 60
+# Telegram's clock and ours may differ slightly.
+WIDGET_LOGIN_CLOCK_SKEW_SECONDS = 30
+
+logger = logging.getLogger(__name__)
+
+
+class TelegramLoginError(ValueError):
+    """A refused Telegram login. ``code`` is what the login page may show."""
+
+    def __init__(self, code: str, reason: str):
+        super().__init__(reason)
+        self.code = code
 
 
 class TelegramOAuthService:
@@ -51,9 +66,9 @@ class TelegramOAuthService:
             )
             return payload
         except jwt.ExpiredSignatureError:
-            raise ValueError("Telegram ID token has expired")
+            raise TelegramLoginError("telegram_expired", "ID token has expired")
         except jwt.InvalidTokenError as e:
-            raise ValueError(f"Invalid Telegram ID token: {e}")
+            raise TelegramLoginError("telegram_failed", f"invalid ID token ({type(e).__name__})")
 
     @staticmethod
     def verify_widget_auth(data: Dict[str, Any]) -> Dict[str, Any]:
@@ -69,15 +84,7 @@ class TelegramOAuthService:
 
         received_hash = data.get("hash")
         if not received_hash:
-            raise ValueError("Missing hash in Telegram auth data")
-
-        auth_date = data.get("auth_date")
-        if auth_date is None:
-            raise ValueError("Missing auth_date in Telegram auth data")
-
-        # Check expiry (24 hours)
-        if time.time() - int(auth_date) > 86400:
-            raise ValueError("Telegram auth data has expired")
+            raise TelegramLoginError("telegram_failed", "missing hash")
 
         # Build check string: sorted key=value pairs, excluding hash
         check_string = "\n".join(
@@ -88,8 +95,17 @@ class TelegramOAuthService:
         secret_key = hashlib.sha256(TELEGRAM_BOT_TOKEN.encode()).digest()
         computed_hash = hmac.new(secret_key, check_string.encode(), hashlib.sha256).hexdigest()
 
-        if not hmac.compare_digest(computed_hash, received_hash):
-            raise ValueError("Invalid Telegram auth hash")
+        if not hmac.compare_digest(computed_hash.encode(), str(received_hash).encode()):
+            raise TelegramLoginError("telegram_failed", "wrong hash")
+
+        try:
+            age = time.time() - int(data["auth_date"])
+        except (KeyError, ValueError):
+            raise TelegramLoginError("telegram_failed", "missing or malformed auth_date")
+        if age < -WIDGET_LOGIN_CLOCK_SKEW_SECONDS:
+            raise TelegramLoginError("telegram_failed", "auth_date is in the future")
+        if age > WIDGET_LOGIN_MAX_AGE_SECONDS:
+            raise TelegramLoginError("telegram_expired", "auth_date is too old")
 
         return data
 

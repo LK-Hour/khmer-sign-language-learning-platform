@@ -13,6 +13,11 @@ from src.models.refresh_token import RefreshToken
 REFRESH_COOKIE_NAME = "refresh_token"
 REFRESH_COOKIE_PATH = "/api/auth"
 
+TELEGRAM_STATE_COOKIE_NAME = "telegram_login_state"
+TELEGRAM_STATE_COOKIE_PATH = "/api/auth/login/telegram"
+# How long the login page may stay open before its Telegram button stops working.
+TELEGRAM_STATE_MAX_AGE_SECONDS = 60 * 60
+
 
 def set_session_cookie(response: Response, record: RefreshToken, refresh_token: str) -> None:
     """Send a refresh token to the browser, for as long as its record is valid."""
@@ -43,4 +48,28 @@ def clear_refresh_cookie(response: Response) -> None:
         path=REFRESH_COOKIE_PATH,
         secure=settings.cookie_secure,
         samesite=settings.cookie_samesite,
+    )
+
+
+def set_telegram_state_cookie(response: Response, state: str) -> None:
+    response.set_cookie(
+        key=TELEGRAM_STATE_COOKIE_NAME,
+        value=state,
+        max_age=TELEGRAM_STATE_MAX_AGE_SECONDS,
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite=settings.cookie_samesite,
+        domain=settings.cookie_domain,
+        path=TELEGRAM_STATE_COOKIE_PATH,
+    )
+
+
+def clear_telegram_state_cookie(response: Response) -> None:
+    response.delete_cookie(
+        key=TELEGRAM_STATE_COOKIE_NAME,
+        domain=settings.cookie_domain,
+        path=TELEGRAM_STATE_COOKIE_PATH,
+        secure=settings.cookie_secure,
+        samesite=settings.cookie_samesite,
+        httponly=True,
     )
