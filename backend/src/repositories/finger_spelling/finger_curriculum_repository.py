@@ -251,6 +251,30 @@ class FingerCurriculumRepository:
             )
         return list(self.db.execute(stmt).all())
 
+    def list_lesson_paths_for_letters(
+        self, letter_ids: list[int]
+    ) -> dict[int, list[tuple[FingerLesson, FingerChapter, FingerUnit]]]:
+        """Live lesson paths of many letters in one query, keyed by letter_id."""
+        result: dict[int, list] = {letter_id: [] for letter_id in letter_ids}
+        if not letter_ids:
+            return result
+        stmt = (
+            select(FingerLessonLetter.letter_id, FingerLesson, FingerChapter, FingerUnit)
+            .join(FingerLesson, FingerLessonLetter.lesson_id == FingerLesson.id)
+            .join(FingerChapter, FingerLesson.chapter_id == FingerChapter.id)
+            .join(FingerUnit, FingerChapter.unit_id == FingerUnit.id)
+            .where(
+                FingerLessonLetter.letter_id.in_(letter_ids),
+                live(FingerLesson),
+                live(FingerChapter),
+                live(FingerUnit),
+            )
+            .order_by(FingerUnit.order_index, FingerChapter.order_index, FingerLesson.order_index)
+        )
+        for letter_id, lesson, chapter, unit in self.db.execute(stmt).all():
+            result[letter_id].append((lesson, chapter, unit))
+        return result
+
     def list_lesson_ids_for_chapter(self, chapter_id: int, *, active_only: bool = True) -> list[int]:
         lessons = self.list_lessons_by_chapter(chapter_id, active_only=active_only)
         return [lesson.id for lesson in lessons]

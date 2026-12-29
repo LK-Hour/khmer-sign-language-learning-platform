@@ -240,31 +240,29 @@ class WordDetectionCurriculumRepository:
             result.setdefault(junction.lesson_id, word)
         return result
 
-    def list_lesson_paths_for_word(
-        self, word_id: int, *, active_only: bool = True
-    ) -> list[tuple[WordDetectionLesson, WordDetectionChapter, WordDetectionUnit]]:
+    def list_lesson_paths_for_words(
+        self, word_ids: list[int]
+    ) -> dict[int, list[tuple[WordDetectionLesson, WordDetectionChapter, WordDetectionUnit]]]:
+        """Live lesson paths of many words in one query, keyed by word_id."""
+        result: dict[int, list] = {word_id: [] for word_id in word_ids}
+        if not word_ids:
+            return result
         stmt = (
-            select(WordDetectionLesson, WordDetectionChapter, WordDetectionUnit)
-            .join(
-                WordDetectionLessonWord,
-                WordDetectionLessonWord.lesson_id == WordDetectionLesson.id,
-            )
+            select(WordDetectionLessonWord.word_id, WordDetectionLesson, WordDetectionChapter, WordDetectionUnit)
+            .join(WordDetectionLesson, WordDetectionLessonWord.lesson_id == WordDetectionLesson.id)
             .join(WordDetectionChapter, WordDetectionLesson.chapter_id == WordDetectionChapter.id)
             .join(WordDetectionUnit, WordDetectionChapter.unit_id == WordDetectionUnit.id)
-            .where(WordDetectionLessonWord.word_id == word_id)
-            .order_by(
-                WordDetectionUnit.order_index,
-                WordDetectionChapter.order_index,
-                WordDetectionLesson.order_index,
-            )
-        )
-        if active_only:
-            stmt = stmt.where(
+            .where(
+                WordDetectionLessonWord.word_id.in_(word_ids),
                 live(WordDetectionLesson),
                 live(WordDetectionChapter),
                 live(WordDetectionUnit),
             )
-        return list(self.db.execute(stmt).all())
+            .order_by(WordDetectionUnit.order_index, WordDetectionChapter.order_index, WordDetectionLesson.order_index)
+        )
+        for word_id, lesson, chapter, unit in self.db.execute(stmt).all():
+            result[word_id].append((lesson, chapter, unit))
+        return result
 
     def list_lesson_ids_for_chapter(
         self, chapter_id: int, *, active_only: bool = True

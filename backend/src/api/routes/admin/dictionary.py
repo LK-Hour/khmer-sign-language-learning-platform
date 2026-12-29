@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 import redis as redis_lib
 
 from src.api.deps import get_admin_user, get_db
-from src.core.cache import cache_get, cache_set
+from src.core.cache import cache_get, cache_invalidate_pattern, cache_set
 from src.core.redis import get_redis
 from src.models.finger_spelling import FingerLetter, FingerLetterMedia
 from src.models.media import Media
@@ -54,6 +54,12 @@ class WordPayload(BaseModel):
 
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
+
+def _clear_caches(rc: redis_lib.Redis) -> None:
+    """The dictionary, the lesson trees and the admin lists all show these texts."""
+    for pattern in ("dict", "public:dict", "public:letter", "public:fs", "public:wd"):
+        cache_invalidate_pattern(rc, f"ksl:cache:{pattern}:*")
+
 
 def _serialize_media(media: Media) -> dict:
     return {
@@ -245,6 +251,7 @@ def create_character(
     body: LetterPayload,
     db: Session = Depends(get_db),
     _: User = Depends(get_admin_user),
+    rc: redis_lib.Redis = Depends(get_redis),
 ):
     """Create a new letter."""
     letter = FingerLetter(
@@ -256,6 +263,7 @@ def create_character(
     )
     db.add(letter)
     db.commit()
+    _clear_caches(rc)
     db.refresh(letter)
     return _letter_detail(letter, db)
 
@@ -266,6 +274,7 @@ def update_character(
     body: LetterPayload,
     db: Session = Depends(get_db),
     _: User = Depends(get_admin_user),
+    rc: redis_lib.Redis = Depends(get_redis),
 ):
     """Update an existing letter."""
     letter = db.query(FingerLetter).filter(FingerLetter.id == character_id).first()
@@ -282,6 +291,7 @@ def update_character(
     letter.is_active = body.is_active
 
     db.commit()
+    _clear_caches(rc)
     db.refresh(letter)
     return _letter_detail(letter, db)
 
@@ -307,6 +317,7 @@ def create_word(
     body: WordPayload,
     db: Session = Depends(get_db),
     _: User = Depends(get_admin_user),
+    rc: redis_lib.Redis = Depends(get_redis),
 ):
     """Create a new word."""
     word = WordDetectionWord(
@@ -318,6 +329,7 @@ def create_word(
     )
     db.add(word)
     db.commit()
+    _clear_caches(rc)
     db.refresh(word)
     return _word_detail(word, db)
 
@@ -328,6 +340,7 @@ def update_word(
     body: WordPayload,
     db: Session = Depends(get_db),
     _: User = Depends(get_admin_user),
+    rc: redis_lib.Redis = Depends(get_redis),
 ):
     """Update an existing word."""
     word = db.query(WordDetectionWord).filter(WordDetectionWord.id == word_id).first()
@@ -344,5 +357,6 @@ def update_word(
     word.is_active = body.is_active
 
     db.commit()
+    _clear_caches(rc)
     db.refresh(word)
     return _word_detail(word, db)

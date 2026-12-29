@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.models.finger_spelling import FingerLesson, FingerLetter, FingerUnit
@@ -18,13 +18,11 @@ from src.repositories.word_detection.word_detection_curriculum_repository import
     WordDetectionCurriculumRepository,
 )
 from src.repositories.dictionary.dictionary_order import (
-    build_word_dictionary_id_maps,
     dictionary_unit_rank,
     pick_primary_lesson_path,
     pick_primary_word_lesson_path,
     sort_dictionary_rows,
     word_detection_unit_rank,
-    word_id_from_dictionary_entry_id,
 )
 
 
@@ -47,70 +45,37 @@ class DictionaryRepository:
         self._finger = FingerCurriculumRepository(db)
         self._word_detection = WordDetectionCurriculumRepository(db)
 
-    def list_all_letters(self, *, active_only: bool = True) -> list[FingerLetter]:
-        stmt = select(FingerLetter)
-        if active_only:
-            stmt = stmt.where(FingerLetter.is_active.is_(True))
-        return list(self.db.scalars(stmt).all())
-
-    def max_letter_id(self, *, active_only: bool = True) -> int:
-        stmt = select(func.max(FingerLetter.id))
-        if active_only:
-            stmt = stmt.where(FingerLetter.is_active.is_(True))
-        return int(self.db.scalar(stmt) or 0)
-
-    def _build_word_id_maps(
-        self, *, active_only: bool = True
-    ) -> tuple[dict[int, int], dict[int, int]]:
-        word_rows = [
-            self._build_word_entry_row(word, dictionary_id=0, active_only=active_only)
-            for word in self._word_detection.list_all_words(active_only=active_only)
-        ]
-        return build_word_dictionary_id_maps(word_rows, self.max_letter_id(active_only=active_only))
-
-    def get_entry_row(
-        self, entry_id: int, *, active_only: bool = True
-    ) -> DictionaryEntryRow | None:
-        letter = self._finger.get_letter_by_id(entry_id, active_only=active_only)
-        if letter is not None:
-            return self._build_character_entry_row(letter)
-
-        _word_to_dict, dict_to_word = self._build_word_id_maps(active_only=active_only)
-        word_id = word_id_from_dictionary_entry_id(entry_id, dict_to_word)
-        if word_id is None:
-            return None
-
-        word = self._word_detection.get_word_by_id(word_id, active_only=active_only)
-        if word is None:
-            return None
-        return self._build_word_entry_row(
-            word,
-            dictionary_id=entry_id,
-            active_only=active_only,
+    def list_entry_rows(self) -> list[DictionaryEntryRow]:
+        """Every active letter and word in dictionary order, in six queries."""
+        letters = list(
+            self.db.scalars(select(FingerLetter).where(FingerLetter.is_active.is_(True)))
         )
-
-    def list_entry_rows(self, *, active_only: bool = True) -> list[DictionaryEntryRow]:
+        letter_ids = [letter.id for letter in letters]
+        medias = self._finger.list_medias_for_letters(letter_ids)
+        paths = self._finger.list_lesson_paths_for_letters(letter_ids)
         character_rows = [
-            self._build_character_entry_row(letter)
-            for letter in self.list_all_letters(active_only=active_only)
+            self._build_character_entry_row(letter, medias.get(letter.id, []), paths[letter.id])
+            for letter in letters
         ]
-        word_rows = [
-            self._build_word_entry_row(word, dictionary_id=0, active_only=active_only)
-            for word in self._word_detection.list_all_words(active_only=active_only)
-        ]
-        word_to_dict, _ = build_word_dictionary_id_maps(
-            word_rows, self.max_letter_id(active_only=active_only)
-        )
-        for row in word_rows:
-            if row.word is not None:
-                row.dictionary_id = word_to_dict[row.word.id]
+
+        words = self._word_detection.list_all_words()
+        word_ids = [word.id for word in words]
+        medias = self._word_detection.list_medias_for_words(word_ids)
+        paths = self._word_detection.list_lesson_paths_for_words(word_ids)
+        word_rows = sort_dictionary_rows([
+            self._build_word_entry_row(word, medias.get(word.id, []), paths[word.id])
+            for word in words
+        ])
+        # Word ids continue right after the highest letter id.
+        for dictionary_id, row in enumerate(word_rows, start=max(letter_ids, default=0) + 1):
+            row.dictionary_id = dictionary_id
 
         return sort_dictionary_rows(character_rows + word_rows)
 
-    def _build_character_entry_row(self, letter: FingerLetter) -> DictionaryEntryRow:
-        medias = self._finger.list_medias_for_letter(letter.id)
-        media = medias[0] if medias else None
-        paths = self._finger.list_lesson_paths_for_letter(letter.id)
+    @staticmethod
+    def _build_character_entry_row(
+        letter: FingerLetter, medias: list[Media], paths: list
+    ) -> DictionaryEntryRow:
         lesson, unit = pick_primary_lesson_path(paths)
         level = None
         if paths:
@@ -123,24 +88,16 @@ class DictionaryRepository:
             entry_type="character",
             dictionary_id=letter.id,
             letter=letter,
-            media=media,
+            media=medias[0] if medias else None,
             unit=unit,
             lesson=lesson,
             level=level,
         )
 
+    @staticmethod
     def _build_word_entry_row(
-        self,
-        word: WordDetectionWord,
-        *,
-        dictionary_id: int,
-        active_only: bool = True,
+        word: WordDetectionWord, medias: list[Media], paths: list
     ) -> DictionaryEntryRow:
-        medias = self._word_detection.list_medias_for_word(word.id)
-        media = medias[0] if medias else None
-        paths = self._word_detection.list_lesson_paths_for_word(
-            word.id, active_only=active_only
-        )
         lesson, unit, lesson_order = pick_primary_word_lesson_path(paths)
         level = None
         if paths:
@@ -155,9 +112,9 @@ class DictionaryRepository:
             level = int(chapter.level)
         return DictionaryEntryRow(
             entry_type="word",
-            dictionary_id=dictionary_id,
+            dictionary_id=0,
             word=word,
-            media=media,
+            media=medias[0] if medias else None,
             unit=unit,
             lesson=lesson,
             lesson_order=lesson_order,

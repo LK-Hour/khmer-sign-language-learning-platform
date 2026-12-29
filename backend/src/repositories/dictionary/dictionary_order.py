@@ -130,33 +130,6 @@ def word_detection_unit_rank(unit: WordDetectionUnit | None) -> int:
     return WORD_DETECTION_UNIT_ORDER.get(unit.name_en, _UNKNOWN_UNIT_RANK)
 
 
-def build_word_dictionary_id_maps(
-    word_rows: list,
-    max_letter_id: int,
-) -> tuple[dict[int, int], dict[int, int]]:
-    """Map word_detection_words.id ↔ public dictionary id (after finger letters)."""
-    sorted_rows = sorted(word_rows, key=dictionary_sort_key)
-    word_id_to_dictionary_id: dict[int, int] = {}
-    dictionary_id_to_word_id: dict[int, int] = {}
-
-    for index, row in enumerate(sorted_rows, start=1):
-        word = row.word
-        if word is None:
-            continue
-        dictionary_id = max_letter_id + index
-        word_id_to_dictionary_id[word.id] = dictionary_id
-        dictionary_id_to_word_id[dictionary_id] = word.id
-
-    return word_id_to_dictionary_id, dictionary_id_to_word_id
-
-
-def word_id_from_dictionary_entry_id(
-    entry_id: int,
-    dictionary_id_to_word_id: dict[int, int],
-) -> int | None:
-    return dictionary_id_to_word_id.get(entry_id)
-
-
 def dictionary_sort_key(row) -> tuple[int, int, str]:
     if getattr(row, "entry_type", "character") == "word":
         unit = row.unit
@@ -177,8 +150,3 @@ def dictionary_sort_key(row) -> tuple[int, int, str]:
 
 def sort_dictionary_rows(rows: list) -> list:
     return sorted(rows, key=dictionary_sort_key)
-
-
-def khmer_character_sort_key(row) -> tuple[int, int, str]:
-    """Khmer A–Z / Z–A: category order, then Khmer teaching order within each group."""
-    return dictionary_sort_key(row)

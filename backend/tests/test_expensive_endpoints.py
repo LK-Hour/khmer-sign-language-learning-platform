@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy import event
 
 from src.core.rate_limit import RateLimiter
+from src.core.redis import get_redis_client
 from src.models.finger_spelling import (
     FingerChapter,
     FingerLesson,
@@ -18,6 +19,7 @@ from src.models.word_detection import (
     WordDetectionLesson,
     WordDetectionUnit,
     WordDetectionUserLessonProgress,
+    WordDetectionWord,
 )
 from src.services.finger_spelling import FingerLockingService
 from src.services.word_detection import WordDetectionLockingService
@@ -153,3 +155,49 @@ def test_lock_rules(db, track):
     assert s.is_chapter_completed(user.id, c1) and not s.is_chapter_completed(user.id, c2)
     assert not s.is_chapter_completed(user.id, empty)
     assert not s.is_unit_completed(user.id, unit)
+
+
+# ------------------------------------------------------------ 8.1 dictionary
+def test_a_new_search_text_costs_no_query_and_no_new_key(client, db, queries):
+    _, first = queries(lambda: client.get("/api/dictionary"))
+    assert first <= 6
+    keys = {*get_redis_client().scan_iter("ksl:cache:*")}
+
+    def attack():
+        for i in range(20):
+            url = f"/api/dictionary?search={uuid.uuid4().hex}&page={i + 1}&page_size={i + 1}"
+            assert client.get(url).json()["total"] == 0
+            client.get(f"/api/dictionary/{10**20 + i}")
+    assert queries(attack)[1] == 0
+    assert {*get_redis_client().scan_iter("ksl:cache:*")} == keys
+
+
+@pytest.mark.parametrize("query,status", [
+    ("search=" + "a" * 100, 200), ("search=" + "a" * 101, 422),
+    ("page=1000", 200), ("page=1001", 422), ("page_size=501", 422),
+])
+def test_dictionary_limits(client, query, status):
+    assert client.get(f"/api/dictionary?{query}").status_code == status
+
+
+def test_an_admin_edit_shows_in_the_dictionary_at_once(client, db):
+    _, admin = _person(db, "admin")
+    name = f"zz{uuid.uuid4().hex}"
+
+    def total(text):
+        return client.get(f"/api/dictionary?search={text}").json()["total"]
+    assert total(name) == 0
+    made = client.post("/api/admin/dictionary/words", headers=admin,
+                       json={"word_kh": name, "word_en": name.upper()})
+    assert made.status_code == 201
+    assert total(name) == 1
+    client.put(f"/api/admin/dictionary/words/{made.json()['id']}", headers=admin,
+               json={"word_kh": name, "is_active": False})
+    assert total(name) == 0
+    assert db.query(WordDetectionWord).filter_by(word_kh=name).one().is_active is False
+
+
+def test_list_and_detail_agree(client):
+    items = client.get("/api/dictionary?page_size=500").json()["items"]
+    for item in items[:: max(1, len(items) // 10)]:
+        assert client.get(f"/api/dictionary/{item['id']}").json() == item

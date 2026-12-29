@@ -2,100 +2,83 @@
 
 from __future__ import annotations
 
+import redis as redis_lib
 from sqlalchemy.orm import Session
 
+from src.core.cache import cache_get, cache_set
 from src.repositories.dictionary.dictionary_repository import (
     DictionaryEntryRow,
     DictionaryRepository,
 )
 from src.schemas.dictionary import DictionaryEntryResponse, DictionaryListResponse
-from src.repositories.dictionary.dictionary_order import (
-    khmer_character_sort_key,
-    sort_dictionary_rows,
-)
 
 DEFAULT_PAGE_SIZE = 10
 MAX_PAGE_SIZE = 500
 
+# One key for the whole dictionary. What a visitor searches for is never part
+# of a key, so nobody can fill Redis or force a new read of the database.
+# Admin changes clear it with the pattern "ksl:cache:public:dict:*".
+_CACHE_KEY = "ksl:cache:public:dict:all"
+_CACHE_TTL_SECONDS = 900
+
 
 class DictionaryService:
-    def __init__(self, db: Session) -> None:
+    def __init__(self, db: Session, rc: redis_lib.Redis) -> None:
         self.repository = DictionaryRepository(db)
+        self.rc = rc
+
+    def _load(self) -> list[dict]:
+        """Every entry in dictionary order, with the lowercase texts search looks in."""
+        entries = cache_get(self.rc, _CACHE_KEY)
+        if entries is None:
+            entries = [
+                {
+                    "entry": self.to_entry_response(row).model_dump(mode="json"),
+                    "search": self._search_texts(row),
+                }
+                for row in self.repository.list_entry_rows()
+            ]
+            cache_set(self.rc, _CACHE_KEY, entries, ttl=_CACHE_TTL_SECONDS)
+        return entries
 
     def list_entries(
         self,
         search: str | None = None,
-        entry_type: str | None = None,
+        entry_type: str = "all",
         sort: str = "default",
         page: int = 1,
         page_size: int = DEFAULT_PAGE_SIZE,
-        *,
-        active_only: bool = True,
     ) -> DictionaryListResponse:
-        rows = self.repository.list_entry_rows(active_only=active_only)
-        sorted_rows = sort_dictionary_rows(rows)
-
-        character_count = sum(
-            1 for row in sorted_rows if self._entry_type(row) == "character"
-        )
-        word_count = sum(
-            1 for row in sorted_rows if self._entry_type(row) == "word"
-        )
+        entries = self._load()
+        word_count = sum(e["entry"]["entry_type"] == "word" for e in entries)
+        character_count = len(entries) - word_count
 
         query = (search or "").strip().lower()
-        filtered_rows = sorted_rows
+        found = [
+            e["entry"]
+            for e in entries
+            if (entry_type == "all" or e["entry"]["entry_type"] == entry_type)
+            and (not query or any(query in text for text in e["search"]))
+        ]
+        # "default" and "az" are both the Khmer teaching order, as loaded.
+        if sort == "za":
+            found.reverse()
 
-        if query:
-            filtered_rows = [
-                row for row in filtered_rows if self._matches_query(row, query)
-            ]
-
-        normalized_type = (entry_type or "all").strip().lower()
-        if normalized_type not in ("all", ""):
-            filtered_rows = [
-                row
-                for row in filtered_rows
-                if self._entry_type(row) == normalized_type
-            ]
-
-        filtered_rows = self._sort_rows(filtered_rows, sort)
-
-        safe_page = max(1, page)
-        safe_page_size = min(max(1, page_size), MAX_PAGE_SIZE)
-        total = len(filtered_rows)
-        start = (safe_page - 1) * safe_page_size
-        page_rows = filtered_rows[start : start + safe_page_size]
-
-        items = [self.to_entry_response(row) for row in page_rows]
+        start = (page - 1) * page_size
         return DictionaryListResponse(
-            items=items,
-            total=total,
-            page=safe_page,
-            page_size=safe_page_size,
+            items=found[start : start + page_size],
+            total=len(found),
+            page=page,
+            page_size=page_size,
             character_count=character_count,
             word_count=word_count,
         )
 
-    def get_entry(
-        self, entry_id: int, *, active_only: bool = True
-    ) -> DictionaryEntryResponse | None:
-        row = self.repository.get_entry_row(entry_id, active_only=active_only)
-        if row is None:
-            return None
-        return self.to_entry_response(row)
-
-    @staticmethod
-    def _entry_type(row: DictionaryEntryRow) -> str:
-        return row.entry_type
-
-    @classmethod
-    def _sort_rows(cls, rows: list[DictionaryEntryRow], sort: str) -> list[DictionaryEntryRow]:
-        normalized_sort = (sort or "default").strip().lower()
-        if normalized_sort == "az":
-            return sorted(rows, key=khmer_character_sort_key)
-        if normalized_sort == "za":
-            return sorted(rows, key=khmer_character_sort_key, reverse=True)
-        return sort_dictionary_rows(rows)
+    def get_entry(self, entry_id: int) -> DictionaryEntryResponse | None:
+        for e in self._load():
+            if e["entry"]["id"] == entry_id:
+                return DictionaryEntryResponse(**e["entry"])
+        return None
 
     @staticmethod
     def to_entry_response(row: DictionaryEntryRow) -> DictionaryEntryResponse:
@@ -147,31 +130,12 @@ class DictionaryService:
         )
 
     @staticmethod
-    def _matches_query(row: DictionaryEntryRow, query: str) -> bool:
-        unit = row.unit
-
-        if row.entry_type == "word" and row.word is not None:
-            word = row.word
-            fields = (
-                word.word_en,
-                word.word_kh,
-                word.description_en,
-                word.description_kh,
-                unit.name_en if unit else None,
-                unit.name_kh if unit else None,
-            )
-            return any(query in (value or "").lower() for value in fields)
-
-        letter = row.letter
-        if letter is None:
-            return False
-
-        fields = (
-            letter.letter_en,
-            letter.letter_kh,
-            letter.description_en,
-            letter.description_kh,
-            unit.name_en if unit else None,
-            unit.name_kh if unit else None,
-        )
-        return any(query in (value or "").lower() for value in fields)
+    def _search_texts(row: DictionaryEntryRow) -> list[str]:
+        unit = (row.unit.name_en, row.unit.name_kh) if row.unit else ()
+        if row.word is not None:
+            own = (row.word.word_en, row.word.word_kh,
+                   row.word.description_en, row.word.description_kh)
+        else:
+            own = (row.letter.letter_en, row.letter.letter_kh,
+                   row.letter.description_en, row.letter.description_kh)
+        return [text.lower() for text in (*own, *unit) if text]
