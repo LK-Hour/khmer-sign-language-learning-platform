@@ -33,6 +33,7 @@ import {
   loginWithFacebook,
   loginWithGoogle,
 } from '@/features/auth/api/auth';
+import { safeRedirectPath } from '@/features/auth/utils/safeRedirectPath';
 import type { AuthTokenResponse } from '@/store/auth.store';
 import { useLocaleStore } from '@/store/locale.store';
 import { useTranslation } from '@/i18n/useTranslation';
@@ -143,14 +144,9 @@ export function LoginView() {
     [locale]
   );
 
-  const safeRedirectPath = useCallback(
-    (fallback: string) => {
-      const redirectTo = searchParams.get('redirect_to');
-      if (!redirectTo?.startsWith(`/${locale}/`) && redirectTo !== `/${locale}`) {
-        return fallback;
-      }
-      return redirectTo;
-    },
+  const pathAfterLogin = useCallback(
+    (fallback: string) =>
+      safeRedirectPath(searchParams.get('redirect_to'), locale, fallback),
     [locale, searchParams]
   );
 
@@ -182,9 +178,9 @@ export function LoginView() {
         });
       }
 
-      router.push(safeRedirectPath(localizedPath(ROUTES.home)));
+      router.push(pathAfterLogin(localizedPath(ROUTES.home)));
     },
-    [localizedPath, router, safeRedirectPath, setAuth]
+    [localizedPath, pathAfterLogin, router, setAuth]
   );
 
   useEffect(() => {
@@ -341,7 +337,7 @@ export function LoginView() {
           is_guest: profile?.is_guest,
         },
       });
-      router.push(safeRedirectPath(localizedPath(ROUTES.admin.exercise)));
+      router.push(pathAfterLogin(localizedPath(ROUTES.admin.exercise)));
     } catch {
       setAuthError(t("LOGIN.INVALID_CREDENTIALS"));
     } finally {
