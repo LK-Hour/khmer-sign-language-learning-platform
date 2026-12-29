@@ -219,6 +219,13 @@ class FingerCurriculumRepository:
             stmt = stmt.where(FingerLetter.is_active.is_(True))
         return self.db.scalars(stmt).first()
 
+    def get_letters_by_kh(self, letters_kh: list[str]) -> dict[str, FingerLetter]:
+        """Active letters by their Khmer text, in one query."""
+        stmt = select(FingerLetter).where(
+            FingerLetter.letter_kh.in_(letters_kh), FingerLetter.is_active.is_(True)
+        )
+        return {letter.letter_kh: letter for letter in self.db.scalars(stmt)}
+
     def letter_belongs_to_lesson(
         self, lesson_id: int, letter_id: int, *, active_only: bool = True
     ) -> bool:

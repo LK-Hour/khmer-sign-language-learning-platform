@@ -37,12 +37,14 @@ class FingerLetterMediaService:
         if not unique:
             return {}
 
-        letters = {ch: self.curriculum.get_letter_by_kh(ch) for ch in unique}
-        letter_ids = [letter.id for letter in letters.values() if letter is not None]
-        medias_by_id = self.curriculum.list_medias_for_letters(letter_ids)
+        letters = self.curriculum.get_letters_by_kh(unique)
+        medias_by_id = self.curriculum.list_medias_for_letters(
+            [letter.id for letter in letters.values()]
+        )
 
         result: dict[str, str] = {}
-        for ch, letter in letters.items():
+        for ch in unique:
+            letter = letters.get(ch)
             medias = medias_by_id.get(letter.id, []) if letter is not None else []
             image_url = media_file_url_to_serve_url(medias[0].file_url) if medias else None
             if image_url is None:

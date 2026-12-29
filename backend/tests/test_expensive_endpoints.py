@@ -25,6 +25,7 @@ from src.services.finger_spelling import FingerLockingService
 from src.services.word_detection import WordDetectionLockingService
 from src.utils.jwt_utils import create_access_token
 
+LETTERS = "/api/finger_spelling/letters/media"
 TRACKS = {
     "finger_spelling": (FingerUnit, FingerChapter, FingerLesson, FingerUserLessonProgress,
                         "finger_lesson_id", FingerLockingService),
@@ -201,3 +202,19 @@ def test_list_and_detail_agree(client):
     items = client.get("/api/dictionary?page_size=500").json()["items"]
     for item in items[:: max(1, len(items) // 10)]:
         assert client.get(f"/api/dictionary/{item['id']}").json() == item
+
+
+# ------------------------------------------------------------ 8.3 letter images
+def test_letter_images_use_the_same_queries_for_any_number(client, db, queries):
+    counts = [queries(lambda n=n: client.get(LETTERS, params={"chars": [f"x{i}" for i in range(n)]}))
+              for n in (2, 100)]
+    assert [r.status_code for r, _ in counts] == [200, 200]
+    assert len(counts[1][0].json()["items"]) == 100
+    assert counts[0][1] == counts[1][1] <= 2
+
+
+@pytest.mark.parametrize("chars,status", [
+    (["ក"] * 101, 422), (["ក" * 10], 200), (["ក" * 11], 422), (["a\x00"], 422), ([], 422),
+])
+def test_letter_image_limits(client, chars, status):
+    assert client.get(LETTERS, params={"chars": chars}).status_code == status

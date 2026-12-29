@@ -8,7 +8,10 @@ GET /api/finger_spelling/letters/media
 
 from __future__ import annotations
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, Query
+from pydantic import Field
 from sqlalchemy.orm import Session
 
 from src.api.deps import get_db
@@ -26,7 +29,10 @@ router = APIRouter(
 
 @router.get("/letters/media", response_model=FsLetterMediaResponse)
 def get_letters_media(
-    chars: list[str] = Query(..., description="Khmer characters to resolve images for"),
+    chars: Annotated[
+        list[Annotated[str, Field(max_length=10, pattern=r"^[^\x00]*$")]],
+        Query(max_length=100, description="Khmer characters to resolve images for"),
+    ],
     db: Session = Depends(get_db),
 ) -> FsLetterMediaResponse:
     svc = FingerLetterMediaService(db)
