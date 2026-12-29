@@ -43,6 +43,14 @@ class FingerProgressService:
         progress = self.progress.get_or_create_lesson_progress(user_id, lesson_id)
         self.update_last_practice_progress(progress)
 
+        if progress.source is not None:
+            # Practised for real now: drop what the guest's browser claimed, so
+            # only this attempt counts in the statistics.
+            progress.source = None
+            progress.attempts = 0
+            progress.created_at = progress.last_practiced_at
+            progress.completed_at = None
+
         progress.attempts = (progress.attempts or 0) + 1
 
         # Always record predicted_confidence (running average across attempts)

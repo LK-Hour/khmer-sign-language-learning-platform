@@ -8,32 +8,25 @@ from typing import Optional
 from datetime import datetime
 from uuid import uuid4
 
-from sqlalchemy import func
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..models.user import User
 from ..models.user_oauth_provider import UserOAuthProvider
 from ..models.finger_spelling import (
+    GUEST_IMPORT,
     FingerChapter,
     FingerLesson,
+    FingerPractice,
     FingerUnit,
     FingerUserExerciseProgress,
     FingerUserLessonProgress,
+    FingerUserPracticeProgress,
 )
-from ..repositories.finger_spelling.finger_chapter_practice_repository import (
-    FingerChapterPracticeRepository,
-)
-from ..repositories.finger_spelling.finger_curriculum_repository import (
-    FingerCurriculumRepository,
-)
-from ..schemas.oauth import GuestProgressImportRequest
-
-
-def _naive_datetime(value: datetime | None) -> datetime | None:
-    if value is None:
-        return None
-    return value.replace(tzinfo=None)
+from ..models.publishable import live
+from ..schemas.oauth import MAX_IMPORT_ATTEMPTS, GuestProgressImportRequest
+from .finger_spelling.finger_locking_service import FingerLockingService
 
 
 def _find_user_by_email(db: Session, email: str) -> User | None:
@@ -237,6 +230,28 @@ def migrate_guest_progress_to_user(
     return True
 
 
+def _best_by(items: list, key, rank) -> dict:
+    """One item per key: the one with the highest rank."""
+    best: dict = {}
+    for item in items:
+        k = key(item)
+        if k not in best or rank(item) > rank(best[k]):
+            best[k] = item
+    return best
+
+
+def _earliest(*dates: datetime | None) -> datetime | None:
+    return min((d for d in dates if d), default=None)
+
+
+def _latest(*dates: datetime | None) -> datetime | None:
+    return max((d for d in dates if d), default=None)
+
+
+def _existing_ids(db: Session, model, ids: set[int]) -> set[int]:
+    return set(db.scalars(select(model.id).where(model.id.in_(ids)))) if ids else set()
+
+
 def import_local_guest_progress(
     db: Session,
     *,
@@ -245,133 +260,177 @@ def import_local_guest_progress(
 ) -> tuple[int, int, int, int]:
     """Merge browser-local guest progress into a signed-in user.
 
+    The numbers come from the browser, so they only fill gaps: progress made
+    while signed in is never changed. Importing the same data again changes
+    nothing.
+
     Returns (imported_lessons, skipped_lessons, imported_chapter_practices, imported_unit_exercises).
     """
-    lesson_ids = {
-        item.lesson_id for item in payload.lessons
-    } | {
-        item.lesson_id for item in payload.practice_summaries
-    }
+    # One import at a time per person, so two tabs cannot both add the same rows.
+    db.execute(select(User.id).where(User.id == target_user_id).with_for_update())
+
+    imported, skipped = _import_lessons(db, target_user_id, payload)
+    chapters = _import_chapter_practices(db, target_user_id, payload)
+    units = _import_unit_exercises(db, target_user_id, payload)
+    db.commit()
+    # Imported lessons can unlock the next ones.
+    FingerLockingService.clear_cache()
+    return imported, skipped, chapters, units
+
+
+def _import_lessons(
+    db: Session, user_id: uuid.UUID, payload: GuestProgressImportRequest
+) -> tuple[int, int]:
+    lessons = _best_by(
+        payload.lessons, lambda i: i.lesson_id, lambda i: (i.is_completed, i.attempt_count)
+    )
+    summaries = _best_by(
+        payload.practice_summaries, lambda i: i.lesson_id, lambda i: i.attempt_count
+    )
+    wanted = lessons.keys() | summaries.keys()
     if payload.last_accessed_lesson_id is not None:
-        lesson_ids.add(payload.last_accessed_lesson_id)
-
-    valid_lesson_ids = {
-        row[0]
-        for row in db.query(FingerLesson.id)
-        .filter(FingerLesson.id.in_(lesson_ids))
-        .all()
-    } if lesson_ids else set()
-
-    target_progress_map = {
+        wanted = wanted | {payload.last_accessed_lesson_id}
+    valid = _existing_ids(db, FingerLesson, wanted)
+    rows = {
         row.finger_lesson_id: row
-        for row in db.query(FingerUserLessonProgress)
-        .filter(
-            FingerUserLessonProgress.user_id == target_user_id,
-            FingerUserLessonProgress.finger_lesson_id.in_(valid_lesson_ids),
-        )
-        .all()
-    } if valid_lesson_ids else {}
-
-    imported = 0
-    skipped = len(lesson_ids - valid_lesson_ids)
-
-    def get_progress(lesson_id: int) -> FingerUserLessonProgress:
-        progress = target_progress_map.get(lesson_id)
-        if progress is not None:
-            return progress
-        progress = FingerUserLessonProgress(
-            user_id=target_user_id,
-            finger_lesson_id=lesson_id,
-        )
-        db.add(progress)
-        db.flush()
-        target_progress_map[lesson_id] = progress
-        return progress
-
-    for item in payload.lessons:
-        if item.lesson_id not in valid_lesson_ids:
-            continue
-        progress = get_progress(item.lesson_id)
-        progress.is_completed = bool(progress.is_completed or item.is_completed)
-        progress.attempts = (progress.attempts or 0) + max(item.attempt_count, 0)
-        completed_at = _naive_datetime(item.completed_at)
-        if completed_at and (
-            progress.completed_at is None or completed_at < progress.completed_at
-        ):
-            progress.completed_at = completed_at
-        imported += 1
-
-    for summary in payload.practice_summaries:
-        if summary.lesson_id not in valid_lesson_ids:
-            continue
-        progress = get_progress(summary.lesson_id)
-        progress.attempts = (progress.attempts or 0) + max(summary.attempt_count, 0)
-        completed_at = _naive_datetime(summary.completed_at)
-        if completed_at and (
-            progress.last_practiced_at is None or completed_at > progress.last_practiced_at
-        ):
-            progress.last_practiced_at = completed_at
-        imported += 1
-
-    if (
-        payload.last_accessed_lesson_id is not None
-        and payload.last_accessed_lesson_id in valid_lesson_ids
-    ):
-        get_progress(payload.last_accessed_lesson_id)
-
-    imported_chapter_practices = 0
-    chapter_ids = {item.chapter_id for item in payload.chapter_practices}
-    valid_chapter_ids = {
-        row[0]
-        for row in db.query(FingerChapter.id)
-        .filter(FingerChapter.id.in_(chapter_ids))
-        .all()
-    } if chapter_ids else set()
-
-    practice_repo = FingerChapterPracticeRepository(db)
-    curriculum = FingerCurriculumRepository(db)
-    for item in payload.chapter_practices:
-        if item.chapter_id not in valid_chapter_ids:
-            continue
-        lessons = curriculum.list_lessons_by_chapter(item.chapter_id)
-        practice = practice_repo.get_or_create_practice(item.chapter_id, len(lessons))
-        db.flush()
-        practice_repo.upsert_user_progress(
-            user_id=target_user_id,
-            practice_id=practice.id,
-            avg_score=float(item.avg_score or 0),
-            is_complete=True,
-        )
-        imported_chapter_practices += 1
-
-    imported_unit_exercises = 0
-    unit_ids = {item.unit_id for item in payload.unit_exercises}
-    valid_unit_ids = {
-        row[0]
-        for row in db.query(FingerUnit.id)
-        .filter(FingerUnit.id.in_(unit_ids))
-        .all()
-    } if unit_ids else set()
-
-    for item in payload.unit_exercises:
-        if item.unit_id not in valid_unit_ids:
-            continue
-        question_ids = list(item.question_ids or [])
-        max_score = max(item.max_score, len(question_ids), 1)
-        score = max(0, min(item.score, max_score))
-        completed_at = _naive_datetime(item.completed_at) or datetime.utcnow()
-        db.add(
-            FingerUserExerciseProgress(
-                id=uuid4(),
-                user_id=target_user_id,
-                unit_id=item.unit_id,
-                score=score,
-                max_score=max_score,
-                is_completed=True,
-                completed_at=completed_at,
+        for row in db.scalars(
+            select(FingerUserLessonProgress).where(
+                FingerUserLessonProgress.user_id == user_id,
+                FingerUserLessonProgress.finger_lesson_id.in_(valid),
             )
         )
-        imported_unit_exercises += 1
+    } if valid else {}
 
-    db.commit()
-    return imported, skipped, imported_chapter_practices, imported_unit_exercises
+    for lesson_id in valid:
+        lesson, summary = lessons.get(lesson_id), summaries.get(lesson_id)
+        completed = lesson is not None and lesson.is_completed
+        row = rows.get(lesson_id)
+        if row is None:
+            row = FingerUserLessonProgress(
+                user_id=user_id,
+                finger_lesson_id=lesson_id,
+                is_completed=False,
+                attempts=0,
+                source=GUEST_IMPORT,
+            )
+            db.add(row)
+        elif row.source is None:
+            if row.is_completed or not completed:
+                continue
+            # Started while signed in, finished as a guest.
+            row.source = GUEST_IMPORT
+
+        attempts = sum(item.attempt_count for item in (lesson, summary) if item)
+        lesson_date = lesson.completed_at if lesson else None
+        row.is_completed = bool(row.is_completed or completed)
+        row.attempts = max(row.attempts or 0, min(attempts, MAX_IMPORT_ATTEMPTS))
+        row.completed_at = _earliest(row.completed_at, lesson_date)
+        if row.is_completed and row.completed_at is None:
+            row.completed_at = datetime.now()
+        practiced_at = _latest(
+            row.last_practiced_at, lesson_date, summary.completed_at if summary else None
+        )
+        if practiced_at is not None:
+            row.last_practiced_at = practiced_at
+
+    return len(valid & lessons.keys()) + len(valid & summaries.keys()), len(wanted - valid)
+
+
+def _import_chapter_practices(
+    db: Session, user_id: uuid.UUID, payload: GuestProgressImportRequest
+) -> int:
+    items = _best_by(payload.chapter_practices, lambda i: i.chapter_id, lambda i: i.avg_score)
+    valid = _existing_ids(db, FingerChapter, set(items))
+    if not valid:
+        return 0
+
+    practices = {
+        row.chapter_id: row
+        for row in db.scalars(select(FingerPractice).where(FingerPractice.chapter_id.in_(valid)))
+    }
+    missing = valid - practices.keys()
+    if missing:
+        lesson_counts = dict(
+            db.execute(
+                select(FingerLesson.chapter_id, func.count())
+                .where(FingerLesson.chapter_id.in_(missing), live(FingerLesson))
+                .group_by(FingerLesson.chapter_id)
+            ).all()
+        )
+        for chapter_id in missing:
+            practices[chapter_id] = FingerPractice(
+                chapter_id=chapter_id,
+                lesson_count=lesson_counts.get(chapter_id, 0),
+                is_active=True,
+            )
+        db.add_all(practices[chapter_id] for chapter_id in missing)
+        db.flush()
+
+    rows = {
+        row.finger_practice_id: row
+        for row in db.scalars(
+            select(FingerUserPracticeProgress).where(
+                FingerUserPracticeProgress.user_id == user_id,
+                FingerUserPracticeProgress.finger_practice_id.in_(
+                    [practice.id for practice in practices.values()]
+                ),
+            )
+        )
+    }
+    for chapter_id in valid:
+        item, practice = items[chapter_id], practices[chapter_id]
+        row = rows.get(practice.id)
+        if row is None:
+            row = FingerUserPracticeProgress(
+                user_id=user_id, finger_practice_id=practice.id, attempts=1, is_locked=False
+            )
+            db.add(row)
+        elif row.is_complete:
+            continue
+        row.is_complete = True
+        row.avg_score = item.avg_score
+        row.completed_at = item.completed_at or datetime.now()
+    return len(valid)
+
+
+def _import_unit_exercises(
+    db: Session, user_id: uuid.UUID, payload: GuestProgressImportRequest
+) -> int:
+    def result(item) -> tuple[int, int]:
+        max_score = max(item.max_score, len(item.question_ids), 1)
+        return min(item.score, max_score), max_score
+
+    def rank(item) -> float:
+        score, max_score = result(item)
+        return score / max_score
+
+    items = _best_by(payload.unit_exercises, lambda i: i.unit_id, rank)
+    valid = _existing_ids(db, FingerUnit, set(items))
+    if not valid:
+        return 0
+
+    # At most one imported result per unit. Quizzes taken while signed in stay
+    # as they are, next to it.
+    rows = {
+        row.unit_id: row
+        for row in db.scalars(
+            select(FingerUserExerciseProgress).where(
+                FingerUserExerciseProgress.user_id == user_id,
+                FingerUserExerciseProgress.unit_id.in_(valid),
+                FingerUserExerciseProgress.source == GUEST_IMPORT,
+            )
+        )
+    }
+    for unit_id in valid:
+        item = items[unit_id]
+        row = rows.get(unit_id)
+        if row is None:
+            row = FingerUserExerciseProgress(
+                user_id=user_id, unit_id=unit_id, is_completed=True, source=GUEST_IMPORT
+            )
+            db.add(row)
+        elif rank(item) <= row.score / max(row.max_score, 1):
+            continue
+        row.score, row.max_score = result(item)
+        row.completed_at = item.completed_at or datetime.now()
+    return len(valid)

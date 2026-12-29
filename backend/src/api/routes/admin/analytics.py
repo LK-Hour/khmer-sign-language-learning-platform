@@ -36,7 +36,7 @@ from src.schemas.admin.analytics import (
     OverviewStats,
     TrackCompletionStats,
 )
-from src.services.admin.analytics_service import AnalyticsService
+from src.services.admin.analytics_service import AnalyticsService, verified
 
 router = APIRouter(
     prefix="/api/admin/analytics",
@@ -73,6 +73,7 @@ def get_overview_stats(
     finger_completed = (
         db.query(func.count(FingerUserLessonProgress.id))
         .join(User, User.id == FingerUserLessonProgress.user_id)
+        .filter(verified(FingerUserLessonProgress))
         .filter(FingerUserLessonProgress.is_completed.is_(True), student_filter)
         .scalar()
         or 0
@@ -101,6 +102,7 @@ def get_overview_stats(
     finger_active = (
         db.query(FingerUserLessonProgress.user_id.label("uid"))
         .join(User, User.id == FingerUserLessonProgress.user_id)
+        .filter(verified(FingerUserLessonProgress))
         .filter(FingerUserLessonProgress.last_practiced_at >= twenty_four_hours_ago, student_filter)
     )
 
@@ -141,6 +143,7 @@ def get_track_completion(
     finger_completed_lessons = (
         db.query(func.count(distinct(FingerUserLessonProgress.finger_lesson_id)))
         .join(User, User.id == FingerUserLessonProgress.user_id)
+        .filter(verified(FingerUserLessonProgress))
         .filter(FingerUserLessonProgress.is_completed.is_(True), student_filter)
         .scalar()
         or 0
@@ -200,7 +203,9 @@ def get_leaderboard(
             FingerUserLessonProgress.user_id.label("user_id"),
             func.count(FingerUserLessonProgress.id).label("completed"),
         )
-        .filter(FingerUserLessonProgress.is_completed.is_(True))
+        .filter(
+            FingerUserLessonProgress.is_completed.is_(True), verified(FingerUserLessonProgress)
+        )
         .group_by(FingerUserLessonProgress.user_id)
         .subquery()
     )
@@ -228,6 +233,7 @@ def get_leaderboard(
             FingerUserLessonProgress.user_id.label("user_id"),
             func.max(FingerUserLessonProgress.last_practiced_at).label("last_active"),
         )
+        .filter(verified(FingerUserLessonProgress))
         .group_by(FingerUserLessonProgress.user_id)
         .subquery()
     )
@@ -320,6 +326,7 @@ def get_lesson_difficulty(
                 FingerLesson.id == FingerUserLessonProgress.finger_lesson_id,
             )
             .join(User, User.id == FingerUserLessonProgress.user_id)
+            .filter(verified(FingerUserLessonProgress))
             .filter(student_filter)
             .group_by(FingerLesson.id, FingerLesson.name_kh)
             .all()

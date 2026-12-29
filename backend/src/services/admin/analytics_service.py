@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import distinct, func, and_, cast, union_all, Float as SAFloat
+from sqlalchemy import distinct, func, and_, cast, true, union_all, Float as SAFloat
 from sqlalchemy.orm import Session
 
 from src.models.feedback import LessonFeedback
@@ -33,12 +33,21 @@ from src.schemas.admin.analytics import (
 )
 
 
+def verified(model):
+    """SQL filter: leave out progress that a guest's browser reported at login.
+
+    Word detection has no import, so all of its progress counts.
+    """
+    return model.source.is_(None) if hasattr(model, "source") else true()
+
+
 class AnalyticsService:
     """Encapsulates all analytics queries for the admin dashboard.
 
     Every metric is scoped to learner accounts (``User.account_type ==
     "student"``) so an admin's own logins, progress, or activity never
-    skews the numbers. ``lesson_feedback`` has no ``user_id`` column (it's
+    skews the numbers. Imported guest progress is left out too, see
+    :func:`verified`. ``lesson_feedback`` has no ``user_id`` column (it's
     anonymous), so ``_feedback_distribution`` is the one metric that can't
     be scoped this way.
     """
@@ -197,6 +206,7 @@ class AnalyticsService:
         query = (
             self.db.query(func.count(model.id))
             .join(User, User.id == model.user_id)
+            .filter(verified(model))
             .filter(model.is_completed == True, self.STUDENT_FILTER)  # noqa: E712
         )
         if start is not None:
@@ -235,6 +245,7 @@ class AnalyticsService:
         current_count = (
             self.db.query(func.count(FingerUserExerciseProgress.id))
             .join(User, User.id == FingerUserExerciseProgress.user_id)
+            .filter(verified(FingerUserExerciseProgress))
             .filter(ts >= current_start, self.STUDENT_FILTER)
             .scalar()
         ) or 0
@@ -242,6 +253,7 @@ class AnalyticsService:
         previous_count = (
             self.db.query(func.count(FingerUserExerciseProgress.id))
             .join(User, User.id == FingerUserExerciseProgress.user_id)
+            .filter(verified(FingerUserExerciseProgress))
             .filter(ts >= previous_start, ts < previous_end, self.STUDENT_FILTER)
             .scalar()
         ) or 0
@@ -274,6 +286,7 @@ class AnalyticsService:
         current_avg = (
             self.db.query(func.avg(score_expr))
             .join(User, User.id == FingerUserExerciseProgress.user_id)
+            .filter(verified(FingerUserExerciseProgress))
             .filter(base_filter)
             .filter(ts >= current_start, self.STUDENT_FILTER)
             .scalar()
@@ -282,6 +295,7 @@ class AnalyticsService:
         previous_avg = (
             self.db.query(func.avg(score_expr))
             .join(User, User.id == FingerUserExerciseProgress.user_id)
+            .filter(verified(FingerUserExerciseProgress))
             .filter(base_filter)
             .filter(ts >= previous_start, ts < previous_end, self.STUDENT_FILTER)
             .scalar()
@@ -307,6 +321,7 @@ class AnalyticsService:
                     func.count(model.id),
                 )
                 .join(User, User.id == model.user_id)
+                .filter(verified(model))
                 .filter(
                     model.predicted_confidence.between(0, 1),
                     model.created_at >= start,
@@ -382,6 +397,7 @@ class AnalyticsService:
                 ),
                 self.db.query(FingerUserLessonProgress.user_id.label("user_id"))
                 .join(User, User.id == FingerUserLessonProgress.user_id)
+                .filter(verified(FingerUserLessonProgress))
                 .filter(
                     FingerUserLessonProgress.last_practiced_at >= month_start,
                     FingerUserLessonProgress.last_practiced_at < month_end,
@@ -396,6 +412,7 @@ class AnalyticsService:
                 ),
                 self.db.query(FingerUserExerciseProgress.user_id.label("user_id"))
                 .join(User, User.id == FingerUserExerciseProgress.user_id)
+                .filter(verified(FingerUserExerciseProgress))
                 .filter(
                     quiz_ts >= month_start,
                     quiz_ts < month_end,
@@ -425,6 +442,7 @@ class AnalyticsService:
         completed = (
             self.db.query(progress_model.user_id, lesson_id_col)
             .join(User, User.id == progress_model.user_id)
+            .filter(verified(progress_model))
             .filter(progress_model.is_completed == True, self.STUDENT_FILTER)  # noqa: E712
             .distinct()
             .count()
@@ -507,6 +525,7 @@ class AnalyticsService:
             )
             .join(FingerLesson, FingerLesson.id == FingerUserLessonProgress.finger_lesson_id)
             .join(User, User.id == FingerUserLessonProgress.user_id)
+            .filter(verified(FingerUserLessonProgress))
             .filter(self.STUDENT_FILTER)
             .group_by(FingerUserLessonProgress.finger_lesson_id, FingerLesson.name_kh)
         )
@@ -555,6 +574,7 @@ class AnalyticsService:
             )
             .join(FingerLesson, FingerLesson.id == FingerUserLessonProgress.finger_lesson_id)
             .join(User, User.id == FingerUserLessonProgress.user_id)
+            .filter(verified(FingerUserLessonProgress))
             .filter(
                 FingerUserLessonProgress.predicted_confidence.between(0, 1),
                 FingerUserLessonProgress.last_practiced_at >= cutoff,

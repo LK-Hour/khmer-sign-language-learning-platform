@@ -32,6 +32,11 @@ from src.models.media import Media
 from src.models.publishable import PublishableMixin
 
 
+# ``source`` of progress that a guest's browser reported at login. It counts for
+# the learner's own progress, but nobody checked it, so statistics leave it out.
+GUEST_IMPORT = "guest_import"
+
+
 class FingerExerciseType(str, Enum):
     """Exercise question types for the unit exercise session."""
     MULTIPLE_CHOICE = "multiple_choice"
@@ -296,6 +301,8 @@ class FingerUserLessonProgress(Base):
     is_locked: Mapped[bool] = mapped_column(Boolean, server_default="true")
     attempts: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     predicted_confidence: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    # NULL: practised while signed in. See GUEST_IMPORT.
+    source: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     last_practiced_at: Mapped[Optional[datetime]] = mapped_column(DateTime, server_default=func.now())
     completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
@@ -327,6 +334,8 @@ class FingerUserExerciseProgress(Base):
     score: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     max_score: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     is_completed: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    # NULL: graded by the server. See GUEST_IMPORT.
+    source: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
