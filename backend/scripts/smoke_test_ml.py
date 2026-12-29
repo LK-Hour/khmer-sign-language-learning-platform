@@ -10,16 +10,8 @@ import urllib.request
 BASE = "http://localhost:8000"
 
 
-def get_token() -> str:
-    req = urllib.request.Request(
-        f"{BASE}/api/auth/login/guest",
-        method="POST",
-        headers={"Content-Type": "application/json"},
-        data=b"{}",
-    )
-    with urllib.request.urlopen(req) as resp:
-        data = json.loads(resp.read().decode())
-    return data["access_token"]
+# A guest is only an id that the browser makes up; there is no guest login.
+GUEST_HEADERS = {"X-KSL-Guest-Id": "guest_smoke-test"}
 
 
 def main() -> int:
@@ -29,12 +21,9 @@ def main() -> int:
         units = json.loads(resp.read().decode())
     print(f"OK units: {len(units)}")
 
-    token = get_token()
-    print("OK guest login")
-
     req = urllib.request.Request(
         f"{BASE}/api/finger_spelling/practice/predict/status",
-        headers={"Authorization": f"Bearer {token}"},
+        headers={**GUEST_HEADERS},
     )
     with urllib.request.urlopen(req) as resp:
         status = json.loads(resp.read().decode())
@@ -46,7 +35,7 @@ def main() -> int:
         data=body,
         method="POST",
         headers={
-            "Authorization": f"Bearer {token}",
+            **GUEST_HEADERS,
             "Content-Type": "application/json",
         },
     )

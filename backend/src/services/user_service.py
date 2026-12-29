@@ -100,17 +100,6 @@ class UserService:
         self.db.refresh(user)
         return user
 
-    def create_guest(self) -> User:
-        """Create a guest user with a random identifier."""
-        guest_id = str(uuid.uuid4())[:8]
-        return self.create(
-            username=f"guest_{guest_id}",
-            display_name=f"Guest {guest_id}",
-            account_type="student",
-            auth_provider="guest",
-            is_guest=True,
-        )
-
     def update(
         self,
         user: User,

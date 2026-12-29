@@ -498,18 +498,6 @@ def telegram_login(
         ) from exc
 
 
-@router.post("/guest", response_model=AuthTokenResponse)
-def guest_login(db: Session = Depends(get_db)):
-    """Create a guest user and return JWT. Persisted in database."""
-    svc = UserService(db)
-    user = svc.create_guest()
-
-    access_token = create_access_token(
-        data={"sub": str(user.id), "provider": "guest"}
-    )
-    return AuthTokenResponse(access_token=access_token, token_type="bearer", user=_user_response(user))
-
-
 @router.post("/email", response_model=AuthTokenResponse, dependencies=[Depends(auth_rate_limiter)])
 def email_login(
     body: EmailLoginRequest,
