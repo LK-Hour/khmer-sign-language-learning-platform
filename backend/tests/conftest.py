@@ -7,6 +7,7 @@ import uuid
 # Tests share the dev database; never let the app's background trash purge
 # run against it. Must be set before `src.main` (and settings) are imported.
 os.environ.setdefault("CONTRIBUTION_TRASH_PURGE_ENABLED", "false")
+os.environ["ALLOWED_HOSTS"] = "testserver"
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 import redis as redis_lib
 
 from src.api.deps import GUEST_ID_HEADER, get_db, get_optional_user, require_user_or_guest
+from src.api.rate_limits import contribution_limiters
 from src.core.cache import cache_invalidate
 from src.core.redis import get_redis
 from src.models.user import User
@@ -19,7 +20,11 @@ from src.services.word_detection.word_detection_contribution_service import (
 router = APIRouter(prefix="/api/word_detection", tags=["word-detection"])
 
 
-@router.post("/contributions", response_model=WdContributionUploadResponse)
+@router.post(
+    "/contributions",
+    response_model=WdContributionUploadResponse,
+    dependencies=contribution_limiters,
+)
 def upload_contribution(
     video: UploadFile = File(...),
     lesson_id: int | None = Form(default=None),

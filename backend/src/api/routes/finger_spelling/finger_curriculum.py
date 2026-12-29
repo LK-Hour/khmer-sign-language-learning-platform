@@ -13,6 +13,7 @@ import redis as redis_lib
 
 from src.api.deps import get_db
 from src.api.deps import get_optional_user
+from src.api.rate_limits import public_read_limiter
 from src.core.cache import cache_get, cache_set
 from src.core.redis import get_redis
 from src.models.user import User
@@ -30,7 +31,10 @@ from src.services.finger_spelling.finger_exercise_attempt_service import FingerE
 
 from .finger_shared import lesson_detail_to_response, to_fs_lesson
 
-router = APIRouter(prefix="/api/finger_spelling", tags=["finger-spelling"])
+router = APIRouter(
+    prefix="/api/finger_spelling", tags=["finger-spelling"],
+    dependencies=[Depends(public_read_limiter)],
+)
 
 
 # ── Aggregated tree (eliminates N+1 waterfall) ────────────────────────────────

@@ -48,6 +48,8 @@ class Settings(BaseSettings):
     debug_errors: bool = Field(default=False, validation_alias="DEBUG_ERRORS")
     frontend_url: str = "http://localhost:3000"
     allowed_origins: str | list[str] = Field(default="")
+    # Host names this API answers to, without port ("*.example.com" also works).
+    allowed_hosts: str | list[str] = Field(default="", validation_alias="ALLOWED_HOSTS")
     database_url: str = "postgresql://admin:admin@localhost:5432/khmer_sign_db"
     database_timezone: str = "Asia/Phnom_Penh"
     redis_url: str = Field(default="redis://localhost:6379/0", validation_alias="REDIS_URL")
@@ -119,9 +121,9 @@ class Settings(BaseSettings):
         populate_by_name=True,
     )
 
-    @field_validator("allowed_origins", mode="before")
+    @field_validator("allowed_origins", "allowed_hosts", mode="before")
     @classmethod
-    def parse_allowed_origins(cls, value: object) -> list[str]:
+    def parse_comma_separated(cls, value: object) -> list[str]:
         if isinstance(value, str):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         if isinstance(value, list):
@@ -145,6 +147,11 @@ class Settings(BaseSettings):
         if not path.is_absolute():
             return (_BACKEND_ROOT / path).resolve()
         return path.resolve()
+
+    @property
+    def trusted_hosts(self) -> list[str]:
+        """Local names always work: the container's health check uses one."""
+        return ["localhost", "127.0.0.1", *self.allowed_hosts]
 
     def validate_runtime_security(self) -> None:
         """Validate security-critical settings at startup."""
@@ -170,6 +177,10 @@ class Settings(BaseSettings):
             if not self.allowed_origins:
                 raise RuntimeError(
                     "ALLOWED_ORIGINS must be set in production."
+                )
+            if not self.allowed_hosts:
+                raise RuntimeError(
+                    "ALLOWED_HOSTS must be set in production, e.g. api.example.com."
                 )
         elif not self.jwt_secret_key:
             # Outside production a missing/empty signing key would otherwise be

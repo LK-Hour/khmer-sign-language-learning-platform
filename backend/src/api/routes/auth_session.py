@@ -9,9 +9,9 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
 from src.api.deps import get_current_user, get_db
+from src.api.rate_limits import progress_import_limiter, refresh_limiters
 from src.api.routes.oauth import _user_response
 from src.core.config import settings
-from src.core.rate_limit import auth_rate_limiter
 from src.models.user import User
 from src.schemas.oauth import AccessTokenResponse, GuestProgressImportRequest, GuestProgressImportResponse
 from src.services.oauth_user_service import import_local_guest_progress
@@ -41,7 +41,7 @@ def _client_ip(request: Request) -> str | None:
     return request.client.host
 
 
-@router.post("/refresh", response_model=AccessTokenResponse, dependencies=[Depends(auth_rate_limiter)])
+@router.post("/refresh", response_model=AccessTokenResponse, dependencies=refresh_limiters)
 def refresh_access_token(
     request: Request,
     response: Response,
@@ -110,7 +110,11 @@ def logout_all_devices(
     return {"detail": "All sessions revoked"}
 
 
-@router.post("/import-guest-progress", response_model=GuestProgressImportResponse)
+@router.post(
+    "/import-guest-progress",
+    response_model=GuestProgressImportResponse,
+    dependencies=[Depends(progress_import_limiter)],
+)
 def import_guest_progress(
     payload: GuestProgressImportRequest,
     user: User = Depends(get_current_user),

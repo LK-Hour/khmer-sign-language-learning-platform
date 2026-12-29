@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 import redis as redis_lib
 
 from src.api.deps import get_db, get_optional_user
+from src.api.rate_limits import public_read_limiter
 from src.core.cache import cache_get, cache_set
 from src.core.redis import get_redis
 from src.models.user import User
@@ -37,7 +38,10 @@ from src.services.word_detection.word_detection_progress_service import (
 
 from .word_detection_shared import lesson_detail_to_response, to_wd_lesson
 
-router = APIRouter(prefix="/api/word_detection", tags=["word-detection"])
+router = APIRouter(
+    prefix="/api/word_detection", tags=["word-detection"],
+    dependencies=[Depends(public_read_limiter)],
+)
 
 
 # ── Aggregated tree (eliminates N+1 waterfall) ────────────────────────────────

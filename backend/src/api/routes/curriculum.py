@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 import redis as redis_lib
 
 from src.api.deps import get_db
+from src.api.rate_limits import public_read_limiter
 from src.core.cache import cache_get, cache_set
 from src.core.redis import get_redis
 from src.schemas.finger_spelling import (
@@ -30,7 +31,10 @@ from src.schemas.finger_spelling import (
 from src.schemas.media import MediaResponse
 from src.services.finger_spelling.finger_curriculum_service import FingerCurriculumService
 
-router = APIRouter(prefix="/api/curriculum", tags=["curriculum"])
+router = APIRouter(
+    prefix="/api/curriculum", tags=["curriculum"],
+    dependencies=[Depends(public_read_limiter)],
+)
 
 
 def _to_preview_src(file_url: str) -> str:

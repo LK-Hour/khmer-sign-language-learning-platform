@@ -10,6 +10,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 
 from src.api.deps import GUEST_ID_HEADER, get_optional_user, require_user_or_guest
+from src.api.rate_limits import prediction_limiters
 from src.core.inference_pool import BUSY_DETAIL, InferenceBusy, sign_inference_pool
 from src.models.user import User
 from src.schemas.word_detection import (
@@ -74,7 +75,7 @@ def word_sign_status(
     return WordSignStatusResponse(domain=domain, available=True, label_count=len(labels), labels=labels)
 
 
-@router.post("/predict/sign", response_model=WordSignPredictResponse)
+@router.post("/predict/sign", response_model=WordSignPredictResponse, dependencies=prediction_limiters)
 def predict_sign(
     body: WordSignPredictRequest,
     user: User | None = Depends(get_optional_user),

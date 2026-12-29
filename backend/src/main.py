@@ -5,6 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 import logging
 import os
 import time
@@ -92,6 +93,11 @@ app.add_middleware(
     allow_headers=["*"],
     # Let the admin UI read download metadata (contribution ZIP export).
     expose_headers=["Content-Disposition", "X-Export-Video-Count", "X-Export-Missing-Count"],
+)
+
+# Outermost: refuse requests for a host name that is not ours.
+app.add_middleware(
+    TrustedHostMiddleware, allowed_hosts=settings.trusted_hosts, www_redirect=False
 )
 
 register_exception_handlers(app)

@@ -21,9 +21,9 @@ from sqlalchemy.orm import Session
 
 from src.api.deps import get_db
 from src.api.deps import get_current_user
+from src.api.rate_limits import PasswordAttempt, email_login_limiter, oauth_login_limiter
 from src.core.config import settings
 from src.core.errors import DATABASE_UNAVAILABLE_ERRORS, error_detail
-from src.core.rate_limit import auth_rate_limiter, oauth_rate_limiter
 from src.core.redis import get_redis
 from src.schemas.oauth import OAuthLoginRequest, AuthTokenResponse, EmailLoginRequest
 from src.schemas.user import UserResponse
@@ -317,7 +317,11 @@ def telegram_widget_redirect(
         return _redirect_with_params(redirect_url, {"error": "telegram_failed"})
 
 
-@router.post("/telegram/exchange", response_model=AuthTokenResponse)
+@router.post(
+    "/telegram/exchange",
+    response_model=AuthTokenResponse,
+    dependencies=[Depends(oauth_login_limiter)],
+)
 def telegram_exchange(
     body: TelegramExchangeRequest,
     request: Request,
@@ -342,7 +346,7 @@ def telegram_exchange(
     )
 
 
-@router.post("/google", response_model=AuthTokenResponse, dependencies=[Depends(oauth_rate_limiter)])
+@router.post("/google", response_model=AuthTokenResponse, dependencies=[Depends(oauth_login_limiter)])
 def google_login(
     body: OAuthLoginRequest,
     response: Response,
@@ -391,7 +395,7 @@ def google_login(
         ) from exc
 
 
-@router.post("/facebook", response_model=AuthTokenResponse)
+@router.post("/facebook", response_model=AuthTokenResponse, dependencies=[Depends(oauth_login_limiter)])
 def facebook_login(
     body: OAuthLoginRequest,
     response: Response,
@@ -440,7 +444,7 @@ def facebook_login(
         ) from exc
 
 
-@router.post("/telegram", response_model=AuthTokenResponse)
+@router.post("/telegram", response_model=AuthTokenResponse, dependencies=[Depends(oauth_login_limiter)])
 def telegram_login(
     body: OAuthLoginRequest,
     response: Response,
@@ -498,14 +502,16 @@ def telegram_login(
         ) from exc
 
 
-@router.post("/email", response_model=AuthTokenResponse, dependencies=[Depends(auth_rate_limiter)])
+@router.post("/email", response_model=AuthTokenResponse, dependencies=[Depends(email_login_limiter)])
 def email_login(
     body: EmailLoginRequest,
     response: Response,
     request: Request,
     db: Session = Depends(get_db),
+    rc: redis_lib.Redis = Depends(get_redis),
 ):
     """Email/password login. Body: {"email": "...", "password": "..."}"""
+    attempt = PasswordAttempt(rc, request, body.email)
     svc = UserService(db)
     user = svc.get_by_email(body.email, active_only=True)
     password_hash = user.password_hash if user else None
@@ -513,6 +519,7 @@ def email_login(
     # email and an account without a password must look and time the same.
     if not verify_password_or_dummy(body.password, password_hash) or user is None:
         raise HTTPException(status_code=401, detail="Invalid credentials")
+    attempt.succeeded()
 
     return _auth_response_for_user(
         db=db,

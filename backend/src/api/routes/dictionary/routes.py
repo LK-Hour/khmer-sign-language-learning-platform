@@ -8,13 +8,17 @@ from sqlalchemy.orm import Session
 import redis as redis_lib
 
 from src.api.deps import get_db
+from src.api.rate_limits import public_read_limiter
 from src.core.cache import cache_get, cache_set
 from src.core.redis import get_redis
 from src.schemas.dictionary import DictionaryEntryResponse, DictionaryListResponse
 from src.services.dictionary import DictionaryService
 from src.services.dictionary.dictionary_service import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
 
-router = APIRouter(prefix="/api/dictionary", tags=["dictionary"])
+router = APIRouter(
+    prefix="/api/dictionary", tags=["dictionary"],
+    dependencies=[Depends(public_read_limiter)],
+)
 
 _VALID_ENTRY_TYPES = {"all", "character", "word"}
 _VALID_SORT = {"default", "az", "za"}

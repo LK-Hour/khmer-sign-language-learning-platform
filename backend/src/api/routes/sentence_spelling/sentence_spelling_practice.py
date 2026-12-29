@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from src.api.deps import get_db
 from src.api.deps import get_current_user
+from src.api.rate_limits import practice_attempt_limiter
 from src.models.sentence_spelling import SentenceSpellingSource
 from src.models.user import User
 from src.schemas.sentence_spelling import (
@@ -22,7 +23,11 @@ MAX_CUSTOM_HISTORY = 20
 router = APIRouter(prefix="/api/sentence_spelling/practice", tags=["sentence-spelling-practice"])
 
 
-@router.post("/attempts", response_model=PracticeAttemptResponse)
+@router.post(
+    "/attempts",
+    response_model=PracticeAttemptResponse,
+    dependencies=[Depends(practice_attempt_limiter)],
+)
 def record_practice_attempt(
     body: PracticeAttemptRequest,
     db: Session = Depends(get_db),

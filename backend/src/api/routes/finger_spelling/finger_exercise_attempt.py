@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from src.api.deps import get_current_user, get_db, get_optional_user
+from src.api.rate_limits import guest_grading_limiter
 from src.models.user import User
 from src.schemas.finger_spelling import (
     ExerciseSessionResponse,
@@ -134,6 +135,7 @@ def submit_exercise(
 @router.post(
     "/units/{unit_id}/exercise/guest/grade",
     response_model=ExerciseSessionResponse,
+    dependencies=[Depends(guest_grading_limiter)],
 )
 def grade_guest_exercise(
     unit_id: int,

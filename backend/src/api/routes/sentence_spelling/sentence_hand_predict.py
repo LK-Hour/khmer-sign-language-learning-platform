@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, status
 
 from src.core.errors import error_detail
 from src.api.deps import GUEST_ID_HEADER, get_optional_user, require_user_or_guest
+from src.api.rate_limits import prediction_limiters
 from src.models.user import User
 from src.schemas.sentence_spelling import (
     HandPredictFeaturesRequest,
@@ -51,7 +52,7 @@ def sentence_predict_status(
     )
 
 
-@router.post("/predict/features", response_model=HandPredictResponse)
+@router.post("/predict/features", response_model=HandPredictResponse, dependencies=prediction_limiters)
 def sentence_predict_from_features(
     body: HandPredictFeaturesRequest,
     user: User | None = Depends(get_optional_user),

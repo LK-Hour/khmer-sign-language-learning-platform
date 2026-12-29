@@ -12,12 +12,16 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from src.api.deps import get_db
+from src.api.rate_limits import public_read_limiter
 from src.schemas.finger_spelling import FsLetterMediaItem, FsLetterMediaResponse
 from src.services.finger_spelling.finger_letter_media_service import (
     FingerLetterMediaService,
 )
 
-router = APIRouter(prefix="/api/finger_spelling", tags=["finger-spelling-letters"])
+router = APIRouter(
+    prefix="/api/finger_spelling", tags=["finger-spelling-letters"],
+    dependencies=[Depends(public_read_limiter)],
+)
 
 
 @router.get("/letters/media", response_model=FsLetterMediaResponse)
