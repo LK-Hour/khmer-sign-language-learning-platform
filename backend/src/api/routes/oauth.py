@@ -24,7 +24,7 @@ from src.core.errors import (
     DATABASE_UNAVAILABLE_ERRORS,
     error_detail,
 )
-from src.core.rate_limit import auth_rate_limiter
+from src.core.rate_limit import auth_rate_limiter, oauth_rate_limiter
 from src.core.redis import get_redis
 from src.schemas.oauth import OAuthLoginRequest, AuthTokenResponse, EmailLoginRequest
 from src.schemas.user import UserResponse
@@ -277,7 +277,7 @@ def telegram_exchange(
     )
 
 
-@router.post("/google", response_model=AuthTokenResponse)
+@router.post("/google", response_model=AuthTokenResponse, dependencies=[Depends(oauth_rate_limiter)])
 def google_login(
     body: OAuthLoginRequest,
     response: Response,

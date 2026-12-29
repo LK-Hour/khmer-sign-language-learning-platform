@@ -81,3 +81,6 @@ class RateLimiter:
 
 # Pre-configured limiters for common use cases
 auth_rate_limiter = RateLimiter(max_requests=10, window_seconds=60, key_prefix="ksl:rate:auth")
+# Higher, because a whole class may sign in from one address. There is no
+# password to guess here; the limit only protects the server.
+oauth_rate_limiter = RateLimiter(max_requests=60, window_seconds=60, key_prefix="ksl:rate:oauth")
